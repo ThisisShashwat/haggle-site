@@ -10,3 +10,10 @@ venv/
 node_modules/
 .DS_Store
 Thumbs.db
+
+# Real or sensitive data must never be committed (git add -f only for reviewed public samples)
+data/
+*.csv
+*.parquet
+*.sqlite
+*.db
