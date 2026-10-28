@@ -5,10 +5,11 @@ from . import catalog, leaderboard
 
 # Placeholder prize road (ship N weeks, unlock the prize). Real milestones are not decided yet.
 PRIZE_ROAD = (
-    (1, "Stickers", "bg-hc-yellow text-base-content lg:h-40 lg:-rotate-2"),
-    (2, "Hoodie", "bg-hc-orange text-white lg:h-48 lg:rotate-1"),
-    (3, "Raspberry Pi 5", "bg-hc-blue text-white lg:h-56 lg:-rotate-1"),
-    (4, "Jetson Orin Nano", "bg-hc-purple text-white lg:h-64 lg:rotate-2"),
+    # (weeks shipped, total hours, prize, tile style, photo in assets/prizes/ or "")
+    (1, 5, "Stickers", "bg-hc-yellow text-base-content lg:-rotate-2", ""),
+    (2, 15, "Hoodie", "bg-hc-orange text-white lg:rotate-1", ""),
+    (3, 30, "Raspberry Pi 5", "bg-hc-blue text-white lg:-rotate-1", ""),
+    (4, 60, "Jetson Orin Nano", "bg-hc-purple text-white lg:rotate-2", ""),
 )
 
 # Placeholder signup goals: more RSVPs, bigger prizes.

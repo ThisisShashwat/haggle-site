@@ -1,9 +1,13 @@
 <c-vars road />
-<div class="grid gap-3 lg:grid-cols-4 lg:items-end">
-  {% for weeks, prize, style in road %}
-  <div class="flex flex-col justify-between rounded-box p-5 {{ style }}">
-    <p class="text-sm font-bold uppercase tracking-wider opacity-80">Ship {{ weeks }} week{{ weeks|pluralize }}</p>
-    <p class="mt-6 text-2xl font-bold leading-tight">{{ prize }}</p>
+<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+  {% for weeks, hours, prize, style, photo in road %}
+  <div class="flex flex-col rounded-box p-4 {{ style }}">
+    <p class="text-xs font-bold uppercase tracking-wider opacity-80">Ship {{ weeks }} week{{ weeks|pluralize }} · {{ hours }} hrs</p>
+    <div class="mt-3 grid aspect-[4/3] place-items-center overflow-hidden rounded-field bg-white">
+      {% if photo %}<img src="{% static photo %}" alt="{{ prize }}" class="size-full object-contain p-3">{% else %}{% icon "badge-award" "size-12 text-base-content/20" %}{% endif %}
+    </div>
+    <p class="mt-3 text-xl font-bold leading-tight">{{ prize }}</p>
   </div>
   {% endfor %}
 </div>
+<p class="mt-5 text-base-content/70">Every week you ship counts. No streak, so joining late is fine. Top 3 each week win extra.</p>

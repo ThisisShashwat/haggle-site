@@ -3,8 +3,10 @@
 {% block content %}
 <section id="rsvp" class="mt-4 grid scroll-mt-20 items-center gap-8 overflow-hidden rounded-box bg-primary p-8 text-primary-content sm:p-12 lg:grid-cols-[1.3fr_1fr]">
   <div>
-    <h1 class="text-5xl font-bold leading-[1.05] tracking-tight text-primary-content sm:text-7xl">Catch the<br>cheaters.</h1>
-    <p class="mt-4 text-xl opacity-90">Build a model that spots faked coding hours. Weekly ML challenges, ages 13 to 18, free.</p>
+    <p class="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-sm font-bold">{% icon "search" "size-4" %} Week 1: Hour Detective</p>
+    <h1 class="mt-4 text-5xl font-bold leading-[1.05] tracking-tight text-primary-content sm:text-6xl">Catch fraud with<br>machine learning.</h1>
+    <p class="mt-4 text-xl opacity-90">A new challenge every week. Climb the leaderboard, unlock prizes.</p>
+    <p class="mt-1 opacity-70">Ages 13 to 18 · free</p>
 
     <form class="mt-8 flex max-w-md gap-2" onsubmit="return false">
       <input type="email" required placeholder="you@email.com" class="input input-lg flex-1 border-0 text-base-content">
@@ -21,7 +23,7 @@
 </section>
 
 <section class="mt-6 grid grid-cols-[1fr_auto_1fr_auto_1fr] items-center gap-2 rounded-box border border-base-300 p-6 text-center sm:gap-4">
-  <div><span class="mx-auto grid size-14 place-items-center rounded-full bg-hc-yellow text-base-content">{% icon "download" "size-7" %}</span><p class="mt-2 text-sm font-bold sm:text-base">Get the logs</p></div>
+  <div><span class="mx-auto grid size-14 place-items-center rounded-full bg-hc-yellow text-base-content">{% icon "download" "size-7" %}</span><p class="mt-2 text-sm font-bold sm:text-base">Get the data</p></div>
   {% icon "right-caret" "size-6 opacity-30" %}
   <div><span class="mx-auto grid size-14 place-items-center rounded-full bg-hc-orange text-white">{% icon "search" "size-7" %}</span><p class="mt-2 text-sm font-bold sm:text-base">Build a detector</p></div>
   {% icon "right-caret" "size-6 opacity-30" %}
