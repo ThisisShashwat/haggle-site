@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+
+{% block title %}Prizes{% endblock %}
+
+{% block content %}
+<section class="pt-10">
+  <h1 class="text-5xl font-bold tracking-tight">Ship every week.<br><span class="text-primary">Unlock more.</span></h1>
+</section>
+
+<section class="mt-10">
+  <c-prize-road :road="prize_road" />
+</section>
+
+<section class="mt-6 flex items-center gap-4 rounded-box bg-neutral p-6 text-neutral-content">
+  {% icon "trophy" "size-10 text-hc-yellow" %}
+  <p class="text-2xl font-bold">Top 3 every week win extra.</p>
+</section>
+
+<section class="mt-16">
+  <h2 class="text-3xl font-bold">More signups, bigger prizes.</h2>
+  <div class="mt-6 rounded-box border border-base-300 p-6">
+    <p class="text-4xl font-bold">{{ rsvp.count|intcomma }} <span class="text-lg font-normal text-base-content/50">signed up</span></p>
+    <progress class="progress progress-primary mt-4 h-4 w-full" value="{{ rsvp.count }}" max="{{ stretch_goals|last|first }}"></progress>
+    <ul class="mt-6 grid gap-3 sm:grid-cols-3">
+      {% for goal, reward in stretch_goals %}
+      <li class="flex items-center gap-3 rounded-field border px-4 py-3 {% if rsvp.count >= goal %}border-success bg-success/10{% else %}border-base-300{% endif %}">
+        <span class="font-bold tabular-nums">{{ goal|intcomma }}</span>
+        <span class="text-base-content/70">{{ reward }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+  <a href="{% url 'home' %}#rsvp" class="btn btn-primary btn-lg mt-6">RSVP</a>
+</section>
+
+<p class="mt-10 text-sm text-base-content/40">Prizes are a draft and may change.</p>
+{% endblock %}

@@ -1,0 +1,9 @@
+<c-vars road />
+<div class="grid gap-3 lg:grid-cols-4 lg:items-end">
+  {% for weeks, prize, style in road %}
+  <div class="flex flex-col justify-between rounded-box p-5 {{ style }}">
+    <p class="text-sm font-bold uppercase tracking-wider opacity-80">Ship {{ weeks }} week{{ weeks|pluralize }}</p>
+    <p class="mt-6 text-2xl font-bold leading-tight">{{ prize }}</p>
+  </div>
+  {% endfor %}
+</div>
