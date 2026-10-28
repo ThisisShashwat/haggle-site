@@ -1,0 +1,24 @@
+{% load tailwind_cli %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Weekly ML competitions{% endblock %} · {% site_name %}</title>
+  <meta name="description" content="Weekly machine learning competitions for teenagers, run by Hack Club.">
+  <link rel="icon" type="image/svg+xml" href="https://assets.hackclub.com/icon-rounded.svg">
+  <link rel="preload" href="https://assets.hackclub.com/fonts/Phantom_Sans_0.7/Regular.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="https://assets.hackclub.com/fonts/Phantom_Sans_0.7/Bold.woff2" as="font" type="font/woff2" crossorigin>
+  {% tailwind_css %}
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.17.5/dist/cdn.min.js"></script>
+</head>
+<body x-data="{ drawer: false }" @keydown.escape.window="drawer = false">
+  {% include "partials/sidebar.html" %}
+  <div class="flex min-h-dvh flex-col lg:pl-60">
+    {% include "partials/topbar.html" %}
+    <main class="mx-auto w-full max-w-[1180px] flex-1 px-4 pb-20 sm:px-8">
+      {% block content %}{% endblock %}
+    </main>
+    {% include "partials/footer.html" %}
+  </div>
+</body>
+</html>

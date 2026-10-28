@@ -1,0 +1,27 @@
+<div x-cloak x-show="drawer" x-transition.opacity class="fixed inset-0 z-40 bg-ink/40 lg:hidden" @click="drawer = false"></div>
+<aside
+  :class="drawer ? 'translate-x-0' : '-translate-x-full'"
+  class="fixed inset-y-0 left-0 z-50 flex w-60 -translate-x-full flex-col bg-white transition-transform duration-200 lg:translate-x-0"
+>
+  <div class="flex h-16 shrink-0 items-center gap-2 px-5">
+    {% include "partials/wordmark.html" %}
+    <button type="button" class="ml-auto grid size-10 place-items-center rounded-full text-ink hover:bg-wash lg:hidden" @click="drawer = false" aria-label="Close menu">
+      {% icon "view-close" %}
+    </button>
+  </div>
+
+  <nav class="flex flex-1 flex-col gap-1 px-3 pt-3" aria-label="Main">
+    <c-nav-link href="{% url 'home' %}" icon="home" name="home">Home</c-nav-link>
+    <c-nav-link href="{% url 'competitions' %}" icon="trophy" name="competitions">Competitions</c-nav-link>
+    <c-nav-link href="{% url 'home' %}#how-it-works" icon="help" name="how">How it works</c-nav-link>
+
+    <p class="mt-6 px-4 pb-1 text-xs font-bold uppercase tracking-wider text-hc-muted">Community</p>
+    <c-nav-link href="https://hackclub.com/slack/" icon="slack" external>Hack Club Slack</c-nav-link>
+    <c-nav-link href="https://hackclub.com/conduct/" icon="docs" external>Code of conduct</c-nav-link>
+  </nav>
+
+  <a href="https://hackclub.com" class="m-5 flex items-center gap-3 rounded-xl border border-line p-3 text-sm leading-snug text-ink-soft hover:border-hc-red/40">
+    <img src="https://assets.hackclub.com/flag-standalone.svg" alt="" class="h-7">
+    <span>A program by <strong class="text-ink">Hack Club</strong></span>
+  </a>
+</aside>
