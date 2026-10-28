@@ -1,0 +1,15 @@
+[project]
+name = "haggle"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "django>=6.1,<6.2",
+    "django-cotton>=2.8",
+    "django-tailwind-cli>=4.8",
+    "markdown>=3.11",
+]
+
+[dependency-groups]
+dev = [
+    "django-browser-reload>=1.21",
+]

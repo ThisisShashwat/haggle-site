@@ -1,0 +1,84 @@
+@import "tailwindcss";
+@plugin "@tailwindcss/typography";
+
+@font-face {
+  font-family: "Phantom Sans";
+  src: url("https://assets.hackclub.com/fonts/Phantom_Sans_0.7/Regular.woff2") format("woff2"),
+       url("https://assets.hackclub.com/fonts/Phantom_Sans_0.7/Regular.woff") format("woff");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Phantom Sans";
+  src: url("https://assets.hackclub.com/fonts/Phantom_Sans_0.7/Italic.woff2") format("woff2"),
+       url("https://assets.hackclub.com/fonts/Phantom_Sans_0.7/Italic.woff") format("woff");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Phantom Sans";
+  src: url("https://assets.hackclub.com/fonts/Phantom_Sans_0.7/Bold.woff2") format("woff2"),
+       url("https://assets.hackclub.com/fonts/Phantom_Sans_0.7/Bold.woff") format("woff");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Brand palette from hackclub.com/brand. Neutrals follow Hack Club's site theme. */
+@theme {
+  --font-sans: "Phantom Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace;
+
+  --color-hc-red: #ec3750;
+  --color-hc-orange: #ff8c37;
+  --color-hc-yellow: #f1c40f;
+  --color-hc-green: #33d6a6;
+  --color-hc-cyan: #5bc0de;
+  --color-hc-blue: #338eda;
+  --color-hc-purple: #a633d6;
+  --color-hc-muted: #8492a6;
+
+  --color-ink: #1f2d3d;
+  --color-ink-soft: #3c4858;
+  --color-line: #e0e6ed;
+  --color-wash: #f9fafc;
+  --color-night: #17171d;
+  --color-silver: #a9b4c2;
+}
+
+@layer base {
+  body {
+    @apply bg-white font-sans text-ink-soft antialiased;
+  }
+
+  h1, h2, h3, h4 {
+    @apply text-ink;
+  }
+
+  [x-cloak] {
+    display: none !important;
+  }
+}
+
+@utility prose-brand {
+  --tw-prose-body: var(--color-ink-soft);
+  --tw-prose-headings: var(--color-ink);
+  --tw-prose-lead: var(--color-ink-soft);
+  --tw-prose-links: var(--color-hc-red);
+  --tw-prose-bold: var(--color-ink);
+  --tw-prose-counters: var(--color-hc-muted);
+  --tw-prose-bullets: var(--color-hc-muted);
+  --tw-prose-hr: var(--color-line);
+  --tw-prose-quotes: var(--color-ink);
+  --tw-prose-quote-borders: var(--color-hc-red);
+  --tw-prose-captions: var(--color-hc-muted);
+  --tw-prose-code: var(--color-ink);
+  --tw-prose-pre-code: var(--color-line);
+  --tw-prose-pre-bg: var(--color-night);
+  --tw-prose-th-borders: var(--color-line);
+  --tw-prose-td-borders: var(--color-line);
+}

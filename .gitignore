@@ -17,3 +17,9 @@ data/
 *.parquet
 *.sqlite
 *.db
+
+# Django and Tailwind build output
+*.sqlite3
+.django_tailwind_cli/
+web/assets/css/
+staticfiles/
