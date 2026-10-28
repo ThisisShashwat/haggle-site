@@ -112,13 +112,6 @@ def all_competitions():
             ),
             participants=137, submissions=642, **_week(0),
         ),
-        Competition(
-            slug="shape-shift", round_label="Week 2", title="Shape Shift",
-            subtitle="Five shapes, clean training images, and a test set that plays dirty.",
-            kind="Image classification", tags=("Computer vision", "Distribution shift"),
-            metric=Metric("Macro F1", True, 0.52, 0.97),
-            id_column="id", target_column="shape", test_rows=5_000, **_week(1),
-        ),
     )
 
 
