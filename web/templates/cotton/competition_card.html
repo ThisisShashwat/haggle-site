@@ -1,0 +1,14 @@
+<c-vars competition />
+<a href="{% url 'overview' competition.slug %}" class="card border border-base-300 overflow-hidden bg-base-100 transition hover:border-base-content/25 hover:shadow-md">
+  <figure class="aspect-video"><img src="{% static competition.cover %}" alt="" class="size-full object-cover"></figure>
+  <div class="card-body gap-1.5 p-4">
+    <p class="flex items-center gap-1.5 text-xs text-base-content/60">{% icon "trophy" "size-4" %}{{ competition.round_label }} · {{ competition.kind }}</p>
+    <h3 class="text-base font-bold leading-snug">{{ competition.title }}</h3>
+    <p class="line-clamp-2 text-sm text-base-content/70">{{ competition.subtitle }}</p>
+    {% if competition.participants %}<p class="text-xs text-base-content/60">{{ competition.participants|intcomma }} participants</p>{% endif %}
+  </div>
+  <div class="flex items-center justify-between gap-3 border-t border-base-300 px-4 py-3">
+    <span class="text-sm font-bold">{{ competition.metric.name }}</span>
+    <c-status :competition="competition" />
+  </div>
+</a>

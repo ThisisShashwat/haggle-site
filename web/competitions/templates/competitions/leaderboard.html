@@ -1,0 +1,69 @@
+{% extends "competitions/competition_base.html" %}
+
+{% block tab %}
+{% if not boards %}
+<div class="rounded-box border border-dashed border-base-300 p-12 text-center">
+  {% icon "leader" "mx-auto size-8 text-base-content/40" %}
+  <p class="mt-3 font-bold">The leaderboard opens with the round on {{ competition.opens_at|date:"l, F j" }}.</p>
+</div>
+{% else %}
+<div class="flex flex-wrap items-center justify-between gap-4">
+  <div role="tablist" class="tabs tabs-box tabs-sm">
+    <a role="tab" href="?board=public" class="tab {% if board == 'public' %}tab-active{% endif %}">Public</a>
+    {% if 'private' in boards %}
+    <a role="tab" href="?board=private" class="tab {% if board == 'private' %}tab-active{% endif %}">Private</a>
+    {% else %}
+    <span role="tab" class="tab tooltip tab-disabled gap-1.5" data-tip="Revealed after the round closes">{% icon "private" "size-4" %} Private</span>
+    {% endif %}
+  </div>
+  <form class="w-full sm:w-64">
+    <input type="hidden" name="board" value="{{ board }}">
+    <label class="input input-sm w-full">
+      {% icon "search" "size-4 opacity-50" %}
+      <input type="search" name="player" value="{{ player }}" placeholder="Find a participant">
+    </label>
+  </form>
+</div>
+
+<p class="mt-4 text-sm text-base-content/60">
+  {% if board == "public" %}Scored on 30 percent of the test set. The final ranking uses the other 70 percent.
+  {% else %}Final standings, scored on the hidden 70 percent of the test set. The second column shows how far each person moved from the public leaderboard.{% endif %}
+</p>
+
+<div class="mt-4 overflow-x-auto rounded-box border border-base-300">
+  <table class="table">
+    <thead>
+      <tr>
+        <th class="w-16">#</th>
+        {% if board == "private" %}<th class="w-16"></th>{% endif %}
+        <th>Participant</th>
+        <th class="text-right">{{ competition.metric.name }}</th>
+        <th class="text-right">Entries</th>
+        <th class="text-right">Last</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for e in entries %}
+      <tr class="hover:bg-base-200">
+        <td>
+          <span class="inline-grid size-7 place-items-center rounded-full font-bold
+            {% if e.rank == 1 %}bg-warning text-warning-content{% elif e.rank == 2 %}bg-base-300{% elif e.rank == 3 %}bg-accent text-accent-content{% endif %}">{{ e.rank }}</span>
+        </td>
+        {% if board == "private" %}
+        <td class="text-xs font-bold tabular-nums {% if e.delta > 0 %}text-success{% elif e.delta < 0 %}text-error{% else %}text-base-content/30{% endif %}">
+          {% if e.delta %}{{ e.delta|stringformat:"+d" }}{% else %}={% endif %}
+        </td>
+        {% endif %}
+        <td><span class="flex items-center gap-3"><c-avatar :handle="e.handle" />{{ e.handle }}</span></td>
+        <td class="text-right font-bold tabular-nums">{{ e.score|floatformat:4 }}</td>
+        <td class="text-right tabular-nums">{{ e.entries }}</td>
+        <td class="text-right whitespace-nowrap text-base-content/60">{{ e.last_at|date:"M j" }}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="6" class="py-10 text-center text-base-content/60">Nobody called "{{ player }}" on this leaderboard.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endblock %}

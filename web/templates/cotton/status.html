@@ -1,0 +1,5 @@
+<c-vars competition />
+<span class="inline-flex items-center gap-2 text-sm whitespace-nowrap">
+  {% if competition.status == "active" %}<span class="status status-success animate-pulse"></span>{% elif competition.status == "upcoming" %}<span class="status status-secondary"></span>{% endif %}
+  {{ competition.deadline_label }}
+</span>

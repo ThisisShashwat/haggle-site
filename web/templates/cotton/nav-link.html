@@ -1,7 +1,0 @@
-<c-vars href icon name external />
-<a href="{{ href }}"{% if external %} target="_blank" rel="noopener"{% endif %}
-  class="flex h-11 items-center gap-3.5 rounded-full px-4 text-[15px] transition-colors {% if name and nav == name %}bg-hc-red/10 font-bold text-hc-red{% else %}text-ink-soft hover:bg-wash hover:text-ink{% endif %}">
-  {% icon icon "size-6" %}
-  <span class="flex-1">{{ slot }}</span>
-  {% if external %}{% icon "external" "size-4 text-hc-muted" %}{% endif %}
-</a>

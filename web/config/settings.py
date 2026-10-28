@@ -47,7 +47,11 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
             ],
-            "builtins": ["competitions.templatetags.ui"],
+            "builtins": [
+                "django.templatetags.static",
+                "django.contrib.humanize.templatetags.humanize",
+                "competitions.templatetags.ui",
+            ],
         },
     },
 ]
@@ -69,8 +73,7 @@ USE_TZ = True
 STATIC_URL = "static/"
 STATICFILES_DIRS = [BASE_DIR / "assets"]
 
-TAILWIND_CLI_VERSION = "4.3.3"
+TAILWIND_CLI_USE_DAISY_UI = True
+TAILWIND_CLI_VERSION = "2.10.34"  # tailwind-cli-extra: Tailwind 4.3.3 + daisyUI 5.7.50
 TAILWIND_CLI_SRC_CSS = "styles/app.css"
 TAILWIND_CLI_DIST_CSS = "css/app.css"
-
-SITE_NAME = "haggle"

@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+
+{% block title %}{{ competition.title }}{% endblock %}
+
+{% block content %}
+<header class="pt-6">
+  <div class="flex flex-wrap items-center justify-between gap-4">
+    <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-base-content/60">
+      <img src="https://assets.hackclub.com/icon-rounded.svg" alt="" class="size-6">
+      Hack Club · {{ competition.round_label }} · {{ competition.kind }} ·
+      <c-status :competition="competition" />
+    </p>
+    {% if competition.status == "active" %}
+    <a href="{% url 'submit' competition.slug %}" class="btn btn-primary">{% icon "cloud-upload" "size-5" %} Submit predictions</a>
+    {% endif %}
+  </div>
+  <div class="mt-4 flex items-start justify-between gap-8">
+    <div class="min-w-0">
+      <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">{{ competition.title }}</h1>
+      <p class="mt-2 text-lg text-base-content/70">{{ competition.subtitle }}</p>
+    </div>
+    <img src="{% static competition.cover %}" alt="" class="hidden aspect-video w-52 shrink-0 rounded-box object-cover md:block">
+  </div>
+</header>
+
+<nav role="tablist" class="tabs tabs-border mt-6 flex-nowrap overflow-x-auto border-b border-base-300">
+  <c-tab name="overview" label="Overview" />
+  <c-tab name="data" label="Data" />
+  <c-tab name="leaderboard" label="Leaderboard" />
+  <c-tab name="rules" label="Rules" />
+  <c-tab name="submit" label="Submit" />
+</nav>
+
+<div class="py-8">{% block tab %}{% endblock %}</div>
+{% endblock %}

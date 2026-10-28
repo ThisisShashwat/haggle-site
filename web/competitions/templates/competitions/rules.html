@@ -1,0 +1,39 @@
+{% extends "competitions/competition_base.html" %}
+
+{% block tab %}
+<article class="prose max-w-3xl prose-headings:text-base-content prose-a:text-primary">
+  <h2>Rules</h2>
+
+  <h3>Who can enter</h3>
+  <p>Anyone aged 13 to 18 with a Hack Club account. One account per person. Entries are individual, no teams.</p>
+
+  <h3>Submissions</h3>
+  <p>
+    You get {{ daily_limit }} submissions a day, reset at 00:00 UTC. Each one is scored on the public 30 percent of the test set.
+    Before the deadline, pick up to two for final judging. If you don't pick, we use your two best public scores.
+  </p>
+
+  <h3>Data and models</h3>
+  <p>
+    Any public, free dataset or pretrained model is allowed. Say what you used in your README.
+    Labelling the test set by hand, or by any means other than your model, gets you disqualified.
+  </p>
+
+  <h3>Sharing</h3>
+  <p>
+    Share ideas and code in Slack as much as you like, as long as you share it publicly.
+    Passing code or predictions privately to another participant counts as teaming up, and teams aren't allowed.
+  </p>
+
+  <h3>Shipping and verification</h3>
+  <p>
+    To count, ship a public GitHub repository with your training code, your model weights, a README, and a
+    <code>predict.py</code> that turns a folder of test inputs into a predictions CSV.
+    Before winners are announced, we run the top three's <code>predict.py</code> on a fresh hidden set.
+    If it doesn't reproduce its leaderboard score, it doesn't win.
+  </p>
+
+  <h3>Be kind</h3>
+  <p>The <a href="https://hackclub.com/conduct/">Hack Club code of conduct</a> applies everywhere, including the leaderboard.</p>
+</article>
+{% endblock %}
