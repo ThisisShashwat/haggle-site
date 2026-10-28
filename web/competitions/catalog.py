@@ -10,6 +10,11 @@ from django.utils.timesince import timesince, timeuntil
 CONTENT_DIR = Path(__file__).parent / "content"
 DAILY_LIMIT = 5
 
+# Pilot state. Before launch the site only collects RSVPs; rounds unlock when the goal is hit.
+LAUNCHED = False
+RSVP_COUNT = 212
+RSVP_GOAL = 500
+
 
 @dataclass(frozen=True)
 class Metric:
@@ -46,6 +51,8 @@ class Competition:
 
     @property
     def status(self):
+        if not LAUNCHED:
+            return "upcoming"
         now = timezone.now()
         if now < self.opens_at:
             return "upcoming"
@@ -53,6 +60,8 @@ class Competition:
 
     @property
     def deadline_label(self):
+        if not LAUNCHED:
+            return "Starts at launch"
         if self.status == "upcoming":
             return f"Opens in {timeuntil(self.opens_at, depth=1)}"
         if self.status == "active":
@@ -90,20 +99,6 @@ STARTER = DataFile("starter.ipynb", 19_456, "Starter notebook")
 def all_competitions():
     return (
         Competition(
-            slug="digits-in-the-dark", round_label="Warm-up", title="Digits in the Dark",
-            subtitle="Classify handwritten digits photographed in terrible light.",
-            kind="Image classification", tags=("Computer vision", "Classification", "Beginner"),
-            metric=Metric("Accuracy", True, 0.71, 0.993),
-            id_column="id", target_column="label", test_rows=10_000,
-            files=(
-                DataFile("train.zip", 14_870_112, "54,000 labelled images"),
-                DataFile("test.zip", 2_811_904, "10,000 images, no labels"),
-                DataFile("sample_submission.csv", 78_893, "Example submission"),
-                STARTER,
-            ),
-            participants=214, submissions=1_873, **_week(-1),
-        ),
-        Competition(
             slug="hour-detective", round_label="Week 1", title="Hour Detective",
             subtitle="Some coding projects logged more hours than they worked. Find them.",
             kind="Tabular classification", tags=("Tabular", "Imbalanced", "Synthetic data"),
@@ -124,20 +119,6 @@ def all_competitions():
             metric=Metric("Macro F1", True, 0.52, 0.97),
             id_column="id", target_column="shape", test_rows=5_000, **_week(1),
         ),
-        Competition(
-            slug="count-me-in", round_label="Week 3", title="Count Me In",
-            subtitle="How many objects are in the picture? Off by one costs you.",
-            kind="Counting", tags=("Computer vision", "Regression"),
-            metric=Metric("MAE", False, 6.4, 0.41),
-            id_column="id", target_column="count", test_rows=4_000, **_week(2),
-        ),
-        Competition(
-            slug="boxed-in", round_label="Week 4", title="Boxed In",
-            subtitle="Find the object and draw a box around it. Tight boxes win.",
-            kind="Object localization", tags=("Computer vision", "Localization"),
-            metric=Metric("Mean IoU", True, 0.31, 0.88),
-            id_column="id", target_column="box", test_rows=4_000, **_week(3),
-        ),
     )
 
 
@@ -149,10 +130,6 @@ def live():
     return next((c for c in all_competitions() if c.status == "active"), None)
 
 
-def search(query="", status=""):
-    query = query.lower()
-    return [
-        c for c in all_competitions()
-        if (not status or c.status == status)
-        and (not query or query in f"{c.title} {c.subtitle} {c.kind} {' '.join(c.tags)}".lower())
-    ]
+def current():
+    """The round the Leaderboard link points at: the live one, else the first."""
+    return live() or all_competitions()[0]

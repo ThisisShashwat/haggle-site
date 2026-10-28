@@ -1,10 +1,10 @@
 {% extends "competitions/competition_base.html" %}
 
 {% block tab %}
-{% if not competition.files %}
+{% if competition.status == "upcoming" %}
 <div class="rounded-box border border-dashed border-base-300 p-12 text-center">
   {% icon "private" "mx-auto size-8 text-base-content/40" %}
-  <p class="mt-3 font-bold">Unlocks {{ competition.opens_at|date:"M j" }}</p>
+  <p class="mt-3 font-bold">{{ competition.deadline_label }}</p>
 </div>
 {% else %}
 <div class="grid gap-10 lg:grid-cols-[1fr_300px]">

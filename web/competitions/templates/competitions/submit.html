@@ -4,7 +4,7 @@
 {% if competition.status != "active" %}
 <div role="alert" class="alert alert-soft {% if competition.status == 'upcoming' %}alert-info{% endif %}">
   {% icon "clock" "size-5" %}
-  {% if competition.status == "upcoming" %}Opens {{ competition.opens_at|date:"M j" }}{% else %}Closed{% endif %}
+  {% if competition.status == "upcoming" %}{{ competition.deadline_label }}{% else %}Closed{% endif %}
 </div>
 {% else %}
 <div class="grid gap-10 lg:grid-cols-[1fr_300px]">

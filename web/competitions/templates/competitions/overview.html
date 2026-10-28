@@ -9,18 +9,20 @@
   </div>
   <div class="stat">
     <div class="stat-title">{% if competition.status == "upcoming" %}Opens{% else %}Closes{% endif %}</div>
-    <div class="stat-value text-2xl">{% if competition.status == "upcoming" %}{{ competition.opens_at|date:"M j" }}{% else %}{{ competition.closes_at|date:"M j" }}{% endif %}</div>
+    <div class="stat-value text-2xl">{% if competition.status == "upcoming" %}Soon{% else %}{{ competition.closes_at|date:"M j" }}{% endif %}</div>
     <div class="stat-desc">{{ competition.deadline_label }}</div>
   </div>
+  {% if competition.status != "upcoming" %}
   <div class="stat">
     <div class="stat-title">Players</div>
     <div class="stat-value text-2xl">{{ competition.participants|intcomma }}</div>
     <div class="stat-desc">{{ competition.submissions|intcomma }} submissions</div>
   </div>
+  {% endif %}
   <div class="stat">
     <div class="stat-title">Prize</div>
     <div class="stat-value text-2xl">Top 3</div>
-    <div class="stat-desc">win extra</div>
+    <div class="stat-desc"><a href="{% url 'prizes' %}" class="link">win extra</a></div>
   </div>
 </div>
 

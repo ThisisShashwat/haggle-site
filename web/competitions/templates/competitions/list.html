@@ -11,37 +11,13 @@
   <img src="{% static 'covers/hero.svg' %}" alt="" class="hidden h-56 w-full object-cover md:block">
 </section>
 
-<div class="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
-  <form role="search" class="flex-1">
-    <label class="input w-full">
-      {% icon "search" "size-5 opacity-50" %}
-      <input type="search" name="q" value="{{ query }}" placeholder="Search">
-    </label>
-    {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
-  </form>
-  <nav class="flex gap-2" aria-label="Filter by status">
-    <a href="?q={{ query|urlencode }}" class="btn btn-sm {% if not status %}btn-neutral{% else %}btn-ghost{% endif %}">All</a>
-    {% for key, label in statuses %}
-    <a href="?status={{ key }}&q={{ query|urlencode }}" class="btn btn-sm {% if status == key %}btn-neutral{% else %}btn-ghost{% endif %}">{{ label }}</a>
-    {% endfor %}
-  </nav>
-</div>
-
-{% for label, comps in groups %}
-  {% if comps %}
-  <section class="mt-10">
-    <h2 class="text-2xl font-bold">{{ label }}</h2>
-    <div class="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-      {% for c in comps %}<c-competition-card :competition="c" />{% endfor %}
+<div class="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+  {% for c in weeks %}<c-competition-card :competition="c" />{% endfor %}
+  <div class="card grid min-h-64 place-items-center rounded-box border-2 border-dashed border-base-300 p-6 text-center">
+    <div>
+      <p class="text-4xl font-bold text-base-content/20">?</p>
+      <p class="mt-2 font-bold text-base-content/50">More weeks coming</p>
     </div>
-  </section>
-  {% endif %}
-{% endfor %}
-
-{% if not found %}
-<div class="mt-10 rounded-box border border-dashed border-base-300 p-12 text-center">
-  <p class="font-bold">No matches.</p>
-  <a href="{% url 'competitions' %}" class="link mt-1 inline-block text-sm">Clear search</a>
+  </div>
 </div>
-{% endif %}
 {% endblock %}
