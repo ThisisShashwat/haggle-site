@@ -4,38 +4,33 @@
 {% if not boards %}
 <div class="rounded-box border border-dashed border-base-300 p-12 text-center">
   {% icon "leader" "mx-auto size-8 text-base-content/40" %}
-  <p class="mt-3 font-bold">The leaderboard opens with the round on {{ competition.opens_at|date:"l, F j" }}.</p>
+  <p class="mt-3 font-bold">Opens {{ competition.opens_at|date:"M j" }}</p>
 </div>
 {% else %}
-<div class="flex flex-wrap items-center justify-between gap-4">
-  <div role="tablist" class="tabs tabs-box tabs-sm">
-    <a role="tab" href="?board=public" class="tab {% if board == 'public' %}tab-active{% endif %}">Public</a>
+<div class="flex flex-col gap-3 sm:flex-row">
+  <nav class="flex h-11 flex-1 overflow-hidden rounded-field border border-base-300 text-sm font-bold" aria-label="Leaderboard">
+    <a href="?board=public" class="flex w-[30%] items-center justify-center {% if board == 'public' %}bg-secondary text-secondary-content{% else %}hover:bg-base-200{% endif %}">Public 30%</a>
     {% if 'private' in boards %}
-    <a role="tab" href="?board=private" class="tab {% if board == 'private' %}tab-active{% endif %}">Private</a>
+    <a href="?board=private" class="flex flex-1 items-center justify-center border-l border-base-300 {% if board == 'private' %}bg-neutral text-neutral-content{% else %}hover:bg-base-200{% endif %}">Final 70%</a>
     {% else %}
-    <span role="tab" class="tab tooltip tab-disabled gap-1.5" data-tip="Revealed after the round closes">{% icon "private" "size-4" %} Private</span>
+    <span class="flex flex-1 items-center justify-center gap-2 border-l border-base-300 text-base-content/40">{% icon "private" "size-4" %} Final 70%, hidden until close</span>
     {% endif %}
-  </div>
-  <form class="w-full sm:w-64">
+  </nav>
+  <form class="sm:w-56">
     <input type="hidden" name="board" value="{{ board }}">
-    <label class="input input-sm w-full">
+    <label class="input w-full">
       {% icon "search" "size-4 opacity-50" %}
-      <input type="search" name="player" value="{{ player }}" placeholder="Find a participant">
+      <input type="search" name="player" value="{{ player }}" placeholder="Find someone">
     </label>
   </form>
 </div>
-
-<p class="mt-4 text-sm text-base-content/60">
-  {% if board == "public" %}Scored on 30 percent of the test set. The final ranking uses the other 70 percent.
-  {% else %}Final standings, scored on the hidden 70 percent of the test set. The second column shows how far each person moved from the public leaderboard.{% endif %}
-</p>
 
 <div class="mt-4 overflow-x-auto rounded-box border border-base-300">
   <table class="table">
     <thead>
       <tr>
         <th class="w-16">#</th>
-        {% if board == "private" %}<th class="w-16"></th>{% endif %}
+        {% if board == "private" %}<th class="w-16">Moved</th>{% endif %}
         <th>Participant</th>
         <th class="text-right">{{ competition.metric.name }}</th>
         <th class="text-right">Entries</th>

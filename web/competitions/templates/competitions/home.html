@@ -1,101 +1,75 @@
 {% extends "base.html" %}
 
 {% block content %}
-<section class="grid items-center gap-10 py-10 lg:grid-cols-[1.1fr_1fr] lg:py-14">
+<section class="grid items-center gap-10 py-10 lg:grid-cols-[1.1fr_1fr] lg:py-16">
   <div>
-    <a href="https://hackclub.com" class="inline-flex items-center gap-2 text-sm font-bold text-primary">
-      <img src="https://assets.hackclub.com/icon-rounded.svg" alt="" class="size-5"> A Hack Club program
-    </a>
-    <h1 class="mt-4 text-4xl font-bold leading-[1.08] tracking-tight sm:text-5xl">A new machine learning problem every week.</h1>
-    <p class="mt-5 max-w-lg text-lg text-base-content/75">
-      Download the data, train a model, submit predictions. You're ranked on test data nobody gets to see,
-      so the only way up is a model that actually generalises. Free, for teenagers, and beginners are welcome.
+    <p class="inline-flex items-center gap-2 text-sm font-bold text-primary">
+      <img src="https://assets.hackclub.com/icon-rounded.svg" alt="" class="size-5"> Hack Club · for teens
     </p>
+    <h1 class="mt-4 text-5xl font-bold leading-[1.05] tracking-tight sm:text-6xl">Train a model.<br>Beat everyone.</h1>
+    <p class="mt-4 text-xl text-base-content/70">A new ML challenge every week.</p>
+
+    <ol class="mt-8 flex flex-wrap items-center gap-2 text-sm font-bold">
+      <li class="badge badge-lg badge-outline gap-2 py-4">{% icon "download" "size-5 text-primary" %} Get the data</li>
+      {% icon "right-caret" "size-4 opacity-30" %}
+      <li class="badge badge-lg badge-outline gap-2 py-4">{% icon "terminal" "size-5 text-primary" %} Train a model</li>
+      {% icon "right-caret" "size-4 opacity-30" %}
+      <li class="badge badge-lg badge-outline gap-2 py-4">{% icon "leader" "size-5 text-primary" %} Climb the board</li>
+    </ol>
+
     <div class="mt-8 flex flex-wrap gap-3">
-      {% if live %}<a href="{% url 'overview' live.slug %}" class="btn btn-primary btn-lg">This week: {{ live.title }}</a>{% endif %}
-      <a href="#how-it-works" class="btn btn-outline btn-lg">How it works</a>
+      {% if live %}<a href="{% url 'overview' live.slug %}" class="btn btn-primary btn-lg">Join this week</a>{% endif %}
+      <a href="#prizes" class="btn btn-ghost btn-lg">See prizes</a>
     </div>
   </div>
 
   {% if live %}
-  <div class="card border border-base-300 bg-base-100">
+  <a href="{% url 'leaderboard' live.slug %}" class="card border border-base-300 bg-base-100 transition hover:shadow-md">
     <figure class="aspect-[16/6]"><img src="{% static live.cover %}" alt="" class="size-full object-cover"></figure>
     <div class="card-body gap-3 p-5">
-      <div class="flex items-start justify-between gap-4">
-        <div>
-          <p class="text-xs font-bold uppercase tracking-wider text-primary">Live now · {{ live.round_label }}</p>
-          <h2 class="mt-1 text-xl font-bold">{{ live.title }}</h2>
-        </div>
+      <div class="flex items-center justify-between gap-4">
+        <h2 class="text-xl font-bold">{{ live.title }}</h2>
         <c-status :competition="live" />
       </div>
       <table class="table table-sm">
-        <thead><tr><th class="w-8">#</th><th>Participant</th><th class="text-right">{{ live.metric.name }}</th></tr></thead>
         <tbody>
           {% for e in top %}
           <tr>
-            <td class="font-bold">{{ e.rank }}</td>
+            <td class="w-8 font-bold">{{ e.rank }}</td>
             <td><span class="flex items-center gap-2"><c-avatar :handle="e.handle" size="size-6" />{{ e.handle }}</span></td>
-            <td class="text-right tabular-nums">{{ e.score|floatformat:4 }}</td>
+            <td class="text-right tabular-nums">{{ e.score|floatformat:3 }}</td>
           </tr>
           {% endfor %}
         </tbody>
       </table>
-      <a href="{% url 'leaderboard' live.slug %}" class="inline-flex items-center gap-1 self-start text-sm font-bold link-hover">
-        Full leaderboard {% icon "right-caret" "size-4" %}
-      </a>
     </div>
-  </div>
+  </a>
   {% endif %}
 </section>
 
-<section id="how-it-works" class="scroll-mt-20 border-t border-base-300 py-14">
-  <h2 class="text-2xl font-bold">How a week works</h2>
-  <p class="mt-2 text-base-content/70">Every round runs Monday to Sunday, UTC.</p>
-  <ul class="timeline timeline-vertical mt-4 lg:timeline-horizontal">
-    {% for when, what, detail in steps %}
-    <li>
-      {% if not forloop.first %}<hr class="bg-base-300">{% endif %}
-      <div class="timeline-start text-xs font-bold uppercase tracking-wider text-base-content/50 lg:mb-3">{{ when }}</div>
-      <div class="timeline-middle grid size-7 place-items-center rounded-full bg-primary text-xs font-bold text-primary-content">{{ forloop.counter }}</div>
-      <div class="timeline-end mb-8 ml-3 lg:mb-0 lg:ml-0 lg:mt-3 lg:justify-self-center lg:px-3 lg:text-center">
-        <p class="font-bold">{{ what }}</p>
-        <p class="mt-1 max-w-56 text-sm text-base-content/70 lg:mx-auto">{{ detail }}</p>
-      </div>
-      {% if not forloop.last %}<hr class="bg-base-300">{% endif %}
+<section id="prizes" class="scroll-mt-20 border-t border-base-300 py-14">
+  <h2 class="text-3xl font-bold">Ship every week. Win bigger.</h2>
+  <ul class="steps steps-vertical mt-10 w-full lg:steps-horizontal">
+    {% for weeks, prize in prize_road %}
+    <li class="step step-primary" data-content="{{ weeks }}">
+      <span class="lg:mt-2"><span class="block text-lg font-bold">{{ prize }}</span><span class="text-sm text-base-content/50">{{ weeks }} week{{ weeks|pluralize }}</span></span>
     </li>
     {% endfor %}
   </ul>
-</section>
-
-<section class="grid items-center gap-10 border-t border-base-300 py-14 lg:grid-cols-2">
-  <div>
-    <h2 class="text-2xl font-bold">Why your public score can lie</h2>
-    <p class="mt-3 text-base-content/75">
-      The leaderboard you see during the week only uses 30 percent of the test set. Tune your model against it
-      too hard and you're fitting noise. The final ranking uses the other 70 percent, revealed after the round closes.
-      Every week somebody drops twenty places. Every week somebody climbs them.
-    </p>
-  </div>
-  <div>
-    <div class="flex h-16 overflow-hidden rounded-box text-sm font-bold">
-      <div class="flex w-[30%] items-center justify-center bg-secondary text-secondary-content">Public 30%</div>
-      <div class="flex flex-1 items-center justify-center gap-2 bg-neutral text-neutral-content">{% icon "private" "size-5" %} Private 70%</div>
-    </div>
-    <p class="mt-3 text-sm text-base-content/60">One test set, split once before the round starts. Nobody sees the labels.</p>
-  </div>
+  <p class="mt-10 flex items-center gap-2 font-bold">{% icon "trophy" "size-6 text-warning" %} Top 3 every week win extra.</p>
 </section>
 
 <section class="border-t border-base-300 py-14">
   <div class="flex items-end justify-between gap-4">
-    <h2 class="text-2xl font-bold">This season</h2>
-    <a href="{% url 'competitions' %}" class="btn btn-ghost btn-sm">All competitions {% icon "right-caret" "size-4" %}</a>
+    <h2 class="text-3xl font-bold">This season</h2>
+    <a href="{% url 'competitions' %}" class="btn btn-ghost btn-sm">All {% icon "right-caret" "size-4" %}</a>
   </div>
   <div class="list mt-6 rounded-box border border-base-300">
     {% for c in season %}
       <a href="{% url 'overview' c.slug %}" class="list-row items-center hover:bg-base-200">
-        <img src="{% static c.cover %}" alt="" class="h-12 w-20 rounded-lg object-cover sm:h-14 sm:w-24">
+        <img src="{% static c.cover %}" alt="" class="h-12 w-20 rounded-lg object-cover">
         <div class="min-w-0">
-          <p class="text-xs text-base-content/60">{{ c.round_label }} · {{ c.kind }}</p>
+          <p class="text-xs text-base-content/50">{{ c.round_label }}</p>
           <p class="truncate font-bold">{{ c.title }}</p>
         </div>
         <c-status :competition="c" />

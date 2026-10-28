@@ -4,43 +4,34 @@
 
 {% block content %}
 <section class="mt-4 grid overflow-hidden rounded-box bg-base-200 md:grid-cols-[1.25fr_1fr]">
-  <div class="p-8 sm:p-10">
+  <div class="flex flex-col justify-center p-8 sm:p-10">
     <h1 class="text-4xl font-bold tracking-tight">Competitions</h1>
-    <p class="mt-3 max-w-md text-base-content/75">
-      One problem a week. Train on the public data, get ranked on data you never see.
-      Every round comes with a starter notebook, so you can submit in your first ten minutes.
-    </p>
-    <a href="{% url 'home' %}#how-it-works" class="btn btn-neutral mt-6">How it works</a>
+    <p class="mt-2 text-lg text-base-content/70">One problem a week.</p>
   </div>
-  <img src="{% static 'covers/hero.svg' %}" alt="" class="hidden size-full object-cover md:block">
+  <img src="{% static 'covers/hero.svg' %}" alt="" class="hidden h-56 w-full object-cover md:block">
 </section>
 
-<form class="mt-8" role="search">
-  <label class="input input-lg w-full">
-    {% icon "search" "size-5 opacity-50" %}
-    <input type="search" name="q" value="{{ query }}" placeholder="Search competitions">
-  </label>
-  {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
-</form>
-
-<nav class="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Filter by status">
-  <a href="?q={{ query|urlencode }}" class="card border p-4 {% if not status %}border-primary bg-primary/5{% else %}border-base-300 hover:border-base-content/25{% endif %}">
-    <span class="flex items-center justify-between font-bold">All {% icon "grid" "size-5" %}</span>
-    <span class="text-sm text-base-content/60">Every round, past and future</span>
-  </a>
-  {% for key, label, about, icon_name in statuses %}
-  <a href="?status={{ key }}&q={{ query|urlencode }}" class="card border p-4 {% if status == key %}border-primary bg-primary/5{% else %}border-base-300 hover:border-base-content/25{% endif %}">
-    <span class="flex items-center justify-between font-bold">{{ label }} {% icon icon_name "size-5" %}</span>
-    <span class="text-sm text-base-content/60">{{ about }}</span>
-  </a>
-  {% endfor %}
-</nav>
+<div class="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
+  <form role="search" class="flex-1">
+    <label class="input w-full">
+      {% icon "search" "size-5 opacity-50" %}
+      <input type="search" name="q" value="{{ query }}" placeholder="Search">
+    </label>
+    {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
+  </form>
+  <nav class="flex gap-2" aria-label="Filter by status">
+    <a href="?q={{ query|urlencode }}" class="btn btn-sm {% if not status %}btn-neutral{% else %}btn-ghost{% endif %}">All</a>
+    {% for key, label in statuses %}
+    <a href="?status={{ key }}&q={{ query|urlencode }}" class="btn btn-sm {% if status == key %}btn-neutral{% else %}btn-ghost{% endif %}">{{ label }}</a>
+    {% endfor %}
+  </nav>
+</div>
 
 {% for label, comps in groups %}
   {% if comps %}
-  <section class="mt-12">
+  <section class="mt-10">
     <h2 class="text-2xl font-bold">{{ label }}</h2>
-    <div class="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+    <div class="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
       {% for c in comps %}<c-competition-card :competition="c" />{% endfor %}
     </div>
   </section>
@@ -48,9 +39,9 @@
 {% endfor %}
 
 {% if not found %}
-<div class="mt-12 rounded-box border border-dashed border-base-300 p-12 text-center">
-  <p class="font-bold">Nothing matches "{{ query }}".</p>
-  <a href="{% url 'competitions' %}" class="link mt-2 inline-block text-sm">Show every competition</a>
+<div class="mt-10 rounded-box border border-dashed border-base-300 p-12 text-center">
+  <p class="font-bold">No matches.</p>
+  <a href="{% url 'competitions' %}" class="link mt-1 inline-block text-sm">Clear search</a>
 </div>
 {% endif %}
 {% endblock %}

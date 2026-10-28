@@ -1,34 +1,30 @@
 {% extends "competitions/competition_base.html" %}
 
 {% block tab %}
-<div class="grid gap-10 lg:grid-cols-[1fr_250px]">
-  <article class="prose max-w-none prose-headings:text-base-content prose-a:text-primary prose-pre:bg-neutral">
-    {% if competition.status == "upcoming" %}
-    <div role="alert" class="alert alert-soft alert-info not-prose mb-8">
-      {% icon "clock" "size-5" %} This round opens on {{ competition.opens_at|date:"l, F j" }}. Data and submissions unlock then.
-    </div>
-    {% endif %}
-    {{ competition.overview|markdown }}
-  </article>
-
-  <aside class="space-y-6 text-sm">
-    <c-meta title="Host">
-      <span class="flex items-center gap-2"><img src="https://assets.hackclub.com/icon-rounded.svg" alt="" class="size-5"> Hack Club</span>
-    </c-meta>
-    <c-meta title="Metric">
-      {{ competition.metric.name }}, {% if competition.metric.higher_is_better %}higher{% else %}lower{% endif %} is better
-    </c-meta>
-    <c-meta title="Dates">
-      {{ competition.opens_at|date:"M j" }} to {{ competition.closes_at|date:"M j, H:i" }} UTC
-    </c-meta>
-    {% if competition.participants %}
-    <c-meta title="Participation">
-      {{ competition.participants|intcomma }} participants<br>{{ competition.submissions|intcomma }} submissions
-    </c-meta>
-    {% endif %}
-    <c-meta title="Tags">
-      <div class="mt-2 flex flex-wrap gap-2">{% for tag in competition.tags %}<span class="badge badge-outline">{{ tag }}</span>{% endfor %}</div>
-    </c-meta>
-  </aside>
+<div class="stats stats-vertical w-full border border-base-300 sm:stats-horizontal">
+  <div class="stat">
+    <div class="stat-title">Scored by</div>
+    <div class="stat-value text-2xl">{{ competition.metric.name }}</div>
+    <div class="stat-desc">{% if competition.metric.higher_is_better %}Higher{% else %}Lower{% endif %} wins</div>
+  </div>
+  <div class="stat">
+    <div class="stat-title">{% if competition.status == "upcoming" %}Opens{% else %}Closes{% endif %}</div>
+    <div class="stat-value text-2xl">{% if competition.status == "upcoming" %}{{ competition.opens_at|date:"M j" }}{% else %}{{ competition.closes_at|date:"M j" }}{% endif %}</div>
+    <div class="stat-desc">{{ competition.deadline_label }}</div>
+  </div>
+  <div class="stat">
+    <div class="stat-title">Players</div>
+    <div class="stat-value text-2xl">{{ competition.participants|intcomma }}</div>
+    <div class="stat-desc">{{ competition.submissions|intcomma }} submissions</div>
+  </div>
+  <div class="stat">
+    <div class="stat-title">Prize</div>
+    <div class="stat-value text-2xl">Top 3</div>
+    <div class="stat-desc">win extra</div>
+  </div>
 </div>
+
+<article class="prose mt-8 max-w-3xl prose-headings:text-base-content prose-pre:bg-neutral">
+  {{ competition.overview|markdown }}
+</article>
 {% endblock %}

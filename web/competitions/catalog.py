@@ -84,7 +84,7 @@ def _week(offset):
     return {"opens_at": opens, "closes_at": opens + timedelta(days=7, minutes=-1)}
 
 
-STARTER = DataFile("starter.ipynb", 19_456, "Baseline notebook. Runs on Colab in about ten minutes.")
+STARTER = DataFile("starter.ipynb", 19_456, "Starter notebook")
 
 
 def all_competitions():
@@ -96,9 +96,9 @@ def all_competitions():
             metric=Metric("Accuracy", True, 0.71, 0.993),
             id_column="id", target_column="label", test_rows=10_000,
             files=(
-                DataFile("train.zip", 14_870_112, "54,000 labelled 28 by 28 PNGs plus train.csv."),
-                DataFile("test.zip", 2_811_904, "10,000 unlabelled PNGs."),
-                DataFile("sample_submission.csv", 78_893, "A valid submission that predicts 0 for everything."),
+                DataFile("train.zip", 14_870_112, "54,000 labelled images"),
+                DataFile("test.zip", 2_811_904, "10,000 images, no labels"),
+                DataFile("sample_submission.csv", 78_893, "Example submission"),
                 STARTER,
             ),
             participants=214, submissions=1_873, **_week(-1),
@@ -110,9 +110,9 @@ def all_competitions():
             metric=Metric("PR-AUC", True, 0.18, 0.86),
             id_column="project_id", target_column="is_padded", test_rows=10_000,
             files=(
-                DataFile("train.csv", 3_048_217, "40,000 projects with the is_padded label."),
-                DataFile("test.csv", 711_530, "10,000 projects without labels."),
-                DataFile("sample_submission.csv", 98_901, "A valid submission that predicts 0.5 for everything."),
+                DataFile("train.csv", 3_048_217, "40,000 labelled rows"),
+                DataFile("test.csv", 711_530, "10,000 rows, no labels"),
+                DataFile("sample_submission.csv", 98_901, "Example submission"),
                 STARTER,
             ),
             participants=137, submissions=642, **_week(0),

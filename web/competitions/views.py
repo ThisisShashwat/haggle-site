@@ -3,17 +3,14 @@ from django.shortcuts import render
 
 from . import catalog, leaderboard
 
-STATUSES = (
-    ("active", "Live now", "Open for submissions", "bolt"),
-    ("upcoming", "Coming up", "The rest of the season", "clock"),
-    ("finished", "Finished", "Final standings", "trophy"),
-)
+STATUSES = (("active", "Live"), ("upcoming", "Upcoming"), ("finished", "Finished"))
 
-WEEK = (
-    ("Monday 00:00", "Data drops", "A new problem, a training set, and a test set with the labels removed."),
-    ("All week", "Submit and climb", "Up to 5 submissions a day, each scored on the public 30 percent of the test set."),
-    ("Sunday 23:59", "Submissions close", "Pick the two submissions you trust most for final judging."),
-    ("Next Monday", "Final standings", "The private 70 percent decides the ranking. The top three get verified."),
+# Placeholder prize road (ship N weeks, unlock the prize). Real milestones are not decided yet.
+PRIZE_ROAD = (
+    (1, "Stickers"),
+    (3, "Hoodie"),
+    (6, "Raspberry Pi 5"),
+    (10, "Jetson Orin Nano"),
 )
 
 
@@ -24,7 +21,7 @@ def home(request):
         "live": live,
         "top": leaderboard.standings(live, "public")[:5] if live else [],
         "season": catalog.all_competitions(),
-        "steps": WEEK,
+        "prize_road": PRIZE_ROAD,
     })
 
 
@@ -37,7 +34,7 @@ def competition_list(request):
         "query": query,
         "status": status,
         "statuses": STATUSES,
-        "groups": [(label, [c for c in found if c.status == key]) for key, label, *_ in STATUSES],
+        "groups": [(label, [c for c in found if c.status == key]) for key, label in STATUSES],
         "found": found,
     })
 
