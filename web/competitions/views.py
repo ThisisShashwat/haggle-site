@@ -3,12 +3,15 @@ from django.shortcuts import redirect, render
 
 from . import catalog, leaderboard
 
-# Placeholder prize road (ship N weeks, unlock the prize). Real milestones are not decided yet.
-PRIZE_ROAD = (
-    (1, "Stickers", "bg-hc-yellow text-base-content lg:h-40 lg:-rotate-2"),
-    (2, "Hoodie", "bg-hc-orange text-white lg:h-48 lg:rotate-1"),
-    (3, "Raspberry Pi 5", "bg-hc-blue text-white lg:h-56 lg:-rotate-1"),
-    (4, "Jetson Orin Nano", "bg-hc-purple text-white lg:h-64 lg:rotate-2"),
+# Draft reward model (D20): points = approved hours x rank multiplier. Numbers are placeholders.
+MULTIPLIERS = (("1x", "Everyone"), ("1.5x", "Top 25%"), ("2x", "Top 3"))
+MILESTONES = ((2, "Stickers"), (10, "Hack Club hoodie"), (20, "Raspberry Pi 5"), (62, "Jetson Orin Nano"))
+
+SECTIONS = (
+    ("competitions", "Competitions", "This season's rounds", "trophy"),
+    ("current_leaderboard", "Leaderboard", "Opens at launch", "leader"),
+    ("prizes", "Prizes", "Hours x rank", "badge-award"),
+    ("guides", "Guides", "New to ML? Start here", "docs"),
 )
 
 # Placeholder signup goals: more RSVPs, bigger prizes.
@@ -17,7 +20,7 @@ STRETCH_GOALS = ((250, "Stickers for everyone"), (500, "We launch"), (1000, "Big
 FAQ = (
     ("Who can join?", "Anyone 13 to 18. It's free."),
     ("Do I need to know ML?", "No. Every week has a starter notebook and guides."),
-    ("What do I win?", "Prizes for shipping every week, extra for the top 3."),
+    ("What do I win?", "Points for every hour, multiplied by your rank. Prizes at milestones."),
     ("Teams?", "Solo only."),
     ("When does it start?", f"When {catalog.RSVP_GOAL} people RSVP. You'll get a Slack ping."),
 )
@@ -51,7 +54,7 @@ def home(request):
         "nav": "home",
         "rsvp": _rsvp(),
         "weeks": catalog.all_competitions(),
-        "prize_road": PRIZE_ROAD,
+        "sections": SECTIONS,
         "faq": FAQ,
     })
 
@@ -60,7 +63,8 @@ def prizes(request):
     return render(request, "competitions/prizes.html", {
         "nav": "prizes",
         "rsvp": _rsvp(),
-        "prize_road": PRIZE_ROAD,
+        "multipliers": MULTIPLIERS,
+        "milestones": MILESTONES,
         "stretch_goals": STRETCH_GOALS,
     })
 

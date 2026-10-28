@@ -3,35 +3,50 @@
 {% block title %}Prizes{% endblock %}
 
 {% block content %}
-<section class="pt-10">
-  <h1 class="text-5xl font-bold tracking-tight">Ship every week.<br><span class="text-primary">Unlock more.</span></h1>
+<section class="mt-4 grid overflow-hidden rounded-box bg-base-200 md:grid-cols-[1.25fr_1fr]">
+  <div class="flex flex-col justify-center p-8 sm:p-10">
+    <h1 class="text-4xl font-bold tracking-tight">Prizes</h1>
+    <p class="mt-2 text-base-content/60">Points = hours x rank multiplier</p>
+  </div>
+  <img src="{% static 'covers/shape-shift.svg' %}" alt="" class="hidden h-48 w-full object-cover md:block">
+</section>
+
+<section class="stats stats-vertical mt-4 w-full border border-base-300 sm:stats-horizontal">
+  {% for value, who in multipliers %}
+  <div class="stat">
+    <div class="stat-title">{{ who }}</div>
+    <div class="stat-value text-3xl {% if forloop.last %}text-primary{% endif %}">{{ value }}</div>
+    <div class="stat-desc">points per hour</div>
+  </div>
+  {% endfor %}
 </section>
 
 <section class="mt-10">
-  <c-prize-road :road="prize_road" />
+  <h2 class="flex items-center gap-2 text-2xl font-bold">{% icon "badge-award" "size-6" %} Prizes & Awards</h2>
+  <div class="mt-5 overflow-x-auto rounded-box border border-base-300">
+    <table class="table">
+      <thead><tr><th class="w-32">Points</th><th>Prize</th></tr></thead>
+      <tbody>
+        {% for points, prize in milestones %}
+        <tr><td class="font-bold tabular-nums">{{ points }}</td><td>{{ prize }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
 </section>
 
-<section class="mt-6 flex items-center gap-4 rounded-box bg-neutral p-6 text-neutral-content">
-  {% icon "trophy" "size-10 text-hc-yellow" %}
-  <p class="text-2xl font-bold">Top 3 every week win extra.</p>
-</section>
-
-<section class="mt-16">
-  <h2 class="text-3xl font-bold">More signups, bigger prizes.</h2>
-  <div class="mt-6 rounded-box border border-base-300 p-6">
-    <p class="text-4xl font-bold">{{ rsvp.count|intcomma }} <span class="text-lg font-normal text-base-content/50">signed up</span></p>
-    <progress class="progress progress-primary mt-4 h-4 w-full" value="{{ rsvp.count }}" max="{{ stretch_goals|last|first }}"></progress>
-    <ul class="mt-6 grid gap-3 sm:grid-cols-3">
+<section class="mt-10">
+  <h2 class="flex items-center gap-2 text-2xl font-bold">{% icon "people-2" "size-6" %} Signup goals</h2>
+  <div class="mt-5 rounded-box border border-base-300 p-5">
+    <p class="text-sm text-base-content/60">{{ rsvp.count|intcomma }} signed up</p>
+    <progress class="progress progress-primary mt-2 w-full" value="{{ rsvp.count }}" max="{{ stretch_goals|last|first }}"></progress>
+    <ul class="mt-4 grid gap-2 sm:grid-cols-3 text-sm">
       {% for goal, reward in stretch_goals %}
-      <li class="flex items-center gap-3 rounded-field border px-4 py-3 {% if rsvp.count >= goal %}border-success bg-success/10{% else %}border-base-300{% endif %}">
-        <span class="font-bold tabular-nums">{{ goal|intcomma }}</span>
-        <span class="text-base-content/70">{{ reward }}</span>
-      </li>
+      <li class="flex gap-2"><span class="font-bold tabular-nums">{{ goal|intcomma }}</span><span class="text-base-content/60">{{ reward }}</span></li>
       {% endfor %}
     </ul>
   </div>
-  <a href="{% url 'home' %}#rsvp" class="btn btn-primary btn-lg mt-6">RSVP</a>
 </section>
 
-<p class="mt-10 text-sm text-base-content/40">Prizes are a draft and may change.</p>
+<p class="mt-8 text-sm text-base-content/40">Draft. Numbers will change.</p>
 {% endblock %}
