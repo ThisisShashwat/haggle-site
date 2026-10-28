@@ -5,19 +5,19 @@ from . import catalog, leaderboard
 
 # Placeholder prize road (ship N weeks, unlock the prize). Real milestones are not decided yet.
 PRIZE_ROAD = (
-    (1, "Stickers", "bg-hc-yellow text-base-content lg:h-40"),
-    (2, "Hoodie", "bg-hc-orange text-white lg:h-48"),
-    (3, "Raspberry Pi 5", "bg-hc-red text-white lg:h-56"),
-    (4, "Jetson Orin Nano", "bg-hc-purple text-white lg:h-64"),
+    (1, "Stickers", "bg-hc-yellow text-base-content lg:h-40 lg:-rotate-2"),
+    (2, "Hoodie", "bg-hc-orange text-white lg:h-48 lg:rotate-1"),
+    (3, "Raspberry Pi 5", "bg-hc-blue text-white lg:h-56 lg:-rotate-1"),
+    (4, "Jetson Orin Nano", "bg-hc-purple text-white lg:h-64 lg:rotate-2"),
 )
 
 # Placeholder signup goals: more RSVPs, bigger prizes.
 STRETCH_GOALS = ((250, "Stickers for everyone"), (500, "We launch"), (1000, "Bigger grand prize"))
 
 FAQ = (
-    ("Who can join?", "Anyone 13 to 18."),
+    ("Who can join?", "Anyone 13 to 18. It's free."),
     ("Do I need to know ML?", "No. Every week has a starter notebook and guides."),
-    ("Does it cost anything?", "No. It's free."),
+    ("What do I win?", "Prizes for shipping every week, extra for the top 3."),
     ("Teams?", "Solo only."),
     ("When does it start?", f"When {catalog.RSVP_GOAL} people RSVP. You'll get a Slack ping."),
 )
@@ -30,7 +30,16 @@ OUR_GUIDES = (
 )
 
 # Verified 2026-10-29, see docs/05-research-notes.md.
-KAGGLE_GUIDES = ()
+KAGGLE_GUIDES = (
+    ("Intro to Programming", "https://www.kaggle.com/learn/intro-to-programming", "bg-hc-yellow"),
+    ("Python", "https://www.kaggle.com/learn/python", "bg-hc-orange"),
+    ("Pandas", "https://www.kaggle.com/learn/pandas", "bg-hc-red"),
+    ("Intro to Machine Learning", "https://www.kaggle.com/learn/intro-to-machine-learning", "bg-hc-green"),
+    ("Intermediate Machine Learning", "https://www.kaggle.com/learn/intermediate-machine-learning", "bg-hc-cyan"),
+    ("Intro to Deep Learning", "https://www.kaggle.com/learn/intro-to-deep-learning", "bg-hc-blue"),
+    ("Computer Vision", "https://www.kaggle.com/learn/computer-vision", "bg-hc-purple"),
+    ("Kaggle competition docs", "https://www.kaggle.com/docs/competitions", "bg-base-300"),
+)
 
 
 def _rsvp():

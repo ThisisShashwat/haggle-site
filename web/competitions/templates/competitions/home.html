@@ -1,80 +1,65 @@
 {% extends "base.html" %}
 
 {% block content %}
-<section class="grid items-center gap-10 py-10 lg:grid-cols-[1.1fr_1fr] lg:py-16">
+<section id="rsvp" class="mt-4 grid scroll-mt-20 items-center gap-8 overflow-hidden rounded-box bg-primary p-8 text-primary-content sm:p-12 lg:grid-cols-[1.3fr_1fr]">
   <div>
-    <p class="inline-flex items-center gap-2 text-sm font-bold text-primary">
-      <img src="https://assets.hackclub.com/icon-rounded.svg" alt="" class="size-5"> Hack Club · for teens
-    </p>
-    <h1 class="mt-4 text-5xl font-bold leading-[1.05] tracking-tight sm:text-6xl">Train a model.<br>Beat everyone.</h1>
-    <p class="mt-4 text-xl text-base-content/70">A new ML challenge every week.</p>
+    <h1 class="text-5xl font-bold leading-[1.05] tracking-tight text-primary-content sm:text-7xl">Train a model.<br>Beat everyone.</h1>
+    <p class="mt-4 text-xl opacity-90">Weekly ML challenges. Ages 13 to 18, free.</p>
 
-    <ol class="mt-8 flex flex-wrap items-center gap-2 text-sm font-bold">
-      <li class="badge badge-lg badge-outline gap-2 py-4">{% icon "download" "size-5 text-primary" %} Get the data</li>
-      {% icon "right-caret" "size-4 opacity-30" %}
-      <li class="badge badge-lg badge-outline gap-2 py-4">{% icon "terminal" "size-5 text-primary" %} Train a model</li>
-      {% icon "right-caret" "size-4 opacity-30" %}
-      <li class="badge badge-lg badge-outline gap-2 py-4">{% icon "leader" "size-5 text-primary" %} Climb the board</li>
-    </ol>
-
-    <div class="mt-8 flex flex-wrap gap-3">
-      {% if live %}<a href="{% url 'overview' live.slug %}" class="btn btn-primary btn-lg">Join this week</a>{% endif %}
-      <a href="#prizes" class="btn btn-ghost btn-lg">See prizes</a>
+    <form class="mt-8 flex max-w-md gap-2" onsubmit="return false">
+      <input type="email" required placeholder="you@email.com" class="input input-lg flex-1 border-0 text-base-content">
+      <button class="btn btn-lg border-0 bg-white text-primary hover:bg-white/90">RSVP</button>
+    </form>
+    <div class="mt-6 max-w-md">
+      <progress class="progress h-3 w-full bg-white/25 text-white" value="{{ rsvp.count }}" max="{{ rsvp.goal }}"></progress>
+      <p class="mt-2 font-bold">{{ rsvp.count|intcomma }} / {{ rsvp.goal|intcomma }} <span class="font-normal opacity-80">signed up. We launch at {{ rsvp.goal|intcomma }}.</span></p>
     </div>
   </div>
-
-  {% if live %}
-  <a href="{% url 'leaderboard' live.slug %}" class="card border border-base-300 bg-base-100 transition hover:shadow-md">
-    <figure class="aspect-[16/6]"><img src="{% static live.cover %}" alt="" class="size-full object-cover"></figure>
-    <div class="card-body gap-3 p-5">
-      <div class="flex items-center justify-between gap-4">
-        <h2 class="text-xl font-bold">{{ live.title }}</h2>
-        <c-status :competition="live" />
-      </div>
-      <table class="table table-sm">
-        <tbody>
-          {% for e in top %}
-          <tr>
-            <td class="w-8 font-bold">{{ e.rank }}</td>
-            <td><span class="flex items-center gap-2"><c-avatar :handle="e.handle" size="size-6" />{{ e.handle }}</span></td>
-            <td class="text-right tabular-nums">{{ e.score|floatformat:3 }}</td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-  </a>
-  {% endif %}
-</section>
-
-<section id="prizes" class="scroll-mt-20 border-t border-base-300 py-14">
-  <h2 class="text-3xl font-bold">Ship every week. Win bigger.</h2>
-  <ul class="steps steps-vertical mt-10 w-full lg:steps-horizontal">
-    {% for weeks, prize in prize_road %}
-    <li class="step step-primary" data-content="{{ weeks }}">
-      <span class="lg:mt-2"><span class="block text-lg font-bold">{{ prize }}</span><span class="text-sm text-base-content/50">{{ weeks }} week{{ weeks|pluralize }}</span></span>
-    </li>
+  <div class="relative hidden h-72 lg:block" aria-hidden="true">
+    {% for c in weeks|slice:":2" %}
+    <img src="{% static c.cover %}" alt="" class="absolute w-64 rounded-box border-4 border-white shadow-xl {% cycle 'right-4 top-0 rotate-6' 'bottom-0 left-0 -rotate-6' %}">
     {% endfor %}
-  </ul>
-  <p class="mt-10 flex items-center gap-2 font-bold">{% icon "trophy" "size-6 text-warning" %} Top 3 every week win extra.</p>
+  </div>
 </section>
 
-<section class="border-t border-base-300 py-14">
+<section class="mt-6 grid grid-cols-[1fr_auto_1fr_auto_1fr] items-center gap-2 rounded-box border border-base-300 p-6 text-center sm:gap-4">
+  <div><span class="mx-auto grid size-14 place-items-center rounded-full bg-hc-yellow text-base-content">{% icon "download" "size-7" %}</span><p class="mt-2 text-sm font-bold sm:text-base">Get the data</p></div>
+  {% icon "right-caret" "size-6 opacity-30" %}
+  <div><span class="mx-auto grid size-14 place-items-center rounded-full bg-hc-orange text-white">{% icon "terminal" "size-7" %}</span><p class="mt-2 text-sm font-bold sm:text-base">Train a model</p></div>
+  {% icon "right-caret" "size-6 opacity-30" %}
+  <div><span class="mx-auto grid size-14 place-items-center rounded-full bg-hc-blue text-white">{% icon "leader" "size-7" %}</span><p class="mt-2 text-sm font-bold sm:text-base">Climb the board</p></div>
+</section>
+
+<section class="mt-16">
   <div class="flex items-end justify-between gap-4">
-    <h2 class="text-3xl font-bold">This season</h2>
-    <a href="{% url 'competitions' %}" class="btn btn-ghost btn-sm">All {% icon "right-caret" "size-4" %}</a>
+    <h2 class="text-3xl font-bold">Ship every week. Unlock more.</h2>
+    <a href="{% url 'prizes' %}" class="btn btn-ghost btn-sm">Prizes {% icon "right-caret" "size-4" %}</a>
   </div>
-  <div class="list mt-6 rounded-box border border-base-300">
-    {% for c in season %}
-      <a href="{% url 'overview' c.slug %}" class="list-row items-center hover:bg-base-200">
-        <img src="{% static c.cover %}" alt="" class="h-12 w-20 rounded-lg object-cover">
-        <div class="min-w-0">
-          <p class="text-xs text-base-content/50">{{ c.round_label }}</p>
-          <p class="truncate font-bold">{{ c.title }}</p>
-        </div>
-        <c-status :competition="c" />
-      </a>
+  <div class="mt-6"><c-prize-road :road="prize_road" /></div>
+</section>
+
+<section class="mt-16">
+  <h2 class="text-3xl font-bold">The weeks</h2>
+  <div class="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+    {% for c in weeks %}<c-competition-card :competition="c" />{% endfor %}
+    <c-more-weeks />
+  </div>
+</section>
+
+<section class="mt-16">
+  <h2 class="text-3xl font-bold">Questions</h2>
+  <div class="mt-6 space-y-2">
+    {% for question, answer in faq %}
+    <details class="collapse collapse-arrow rounded-box border border-base-300">
+      <summary class="collapse-title text-lg font-bold">{{ question }}</summary>
+      <div class="collapse-content text-base-content/70">{{ answer }}</div>
+    </details>
     {% endfor %}
   </div>
+</section>
+
+<section class="mt-16 flex flex-col items-start gap-4 rounded-box bg-neutral p-8 text-neutral-content sm:flex-row sm:items-center sm:justify-between">
+  <p class="text-3xl font-bold">Grab your spot.</p>
+  <a href="#rsvp" class="btn btn-primary btn-lg">RSVP</a>
 </section>
 {% endblock %}
