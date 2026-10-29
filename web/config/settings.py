@@ -63,6 +63,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "rsvp.context_processors.admin",
+                "rsvp.context_processors.links",
             ],
             "builtins": [
                 "django.templatetags.static",
@@ -133,3 +134,5 @@ ADMIN_SESSION_HOURS = 8
 SLACK_BOT_TOKEN = os.environ.get("SLACK_BOT_TOKEN", "")
 SLACK_CHANNELS = [c for c in os.environ.get("SLACK_CHANNELS", "").split(",") if c]
 SLACK_LOG_CHANNEL = os.environ.get("SLACK_LOG_CHANNEL", "")
+# The program's channel, linked from the sidebar, the home page and the thanks page.
+SLACK_CHANNEL_URL = os.environ.get("SLACK_CHANNEL_URL", "https://hackclub.slack.com/channels/haggle")

@@ -140,7 +140,7 @@ def done(request):
         return redirect("/#rsvp")
     number = RSVP.objects.filter(signed_in_at__lte=rsvp.signed_in_at).count()
     show_button = rsvp.slack_id and slack.ready() and not request.session.get("slack_failed")
-    return render(request, "rsvp/done.html", {"rsvp": rsvp, "number": number, "channels": slack.channel_links(), "show_button": show_button})
+    return render(request, "rsvp/done.html", {"rsvp": rsvp, "number": number, "show_button": show_button})
 
 
 @require_POST

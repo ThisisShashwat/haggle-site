@@ -48,6 +48,3 @@ def log_signup(rsvp, number):
     except Exception as error:  # never let Slack break someone's sign-up
         log.warning("Slack sign-up log failed: %r", error)
 
-
-def channel_links():
-    return [f"https://hackclub.slack.com/archives/{channel}" for channel in settings.SLACK_CHANNELS]

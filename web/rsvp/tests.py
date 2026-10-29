@@ -93,7 +93,8 @@ class SignUp(TestCase):
         page = self.client.get("/rsvp/done/").content.decode()
         self.assertIn("Thanks, Ada!", page)
         self.assertNotIn("Add me to the Slack channels", page)  # no bot token here, so a link instead
-        self.assertIn("Join Hack Club Slack", page)
+        self.assertIn("https://hackclub.slack.com/channels/haggle", page)
+        self.assertNotIn("Join Hack Club Slack", page)  # she already has Slack
         with override_settings(SLACK_BOT_TOKEN="xoxb-test", SLACK_CHANNELS=["C1"]):
             self.assertIn("Add me to the Slack channels", self.client.get("/rsvp/done/").content.decode())
         with mock.patch("rsvp.slack.invite", return_value=[]) as invite:
@@ -132,8 +133,7 @@ class SignUp(TestCase):
         with mock.patch("rsvp.slack.invite", return_value=["cant_invite"]):
             page = self.client.post("/rsvp/slack/", follow=True).content.decode()
         self.assertNotIn("Add me to the Slack channels", page)
-        self.assertIn("https://hackclub.com/slack/", page)
-        self.assertIn("https://hackclub.slack.com/archives/C1", page)
+        self.assertIn("Open #haggle", page)
         self.assertIsNone(RSVP.objects.get().slack_joined_at)
 
     @override_settings(SLACK_BOT_TOKEN="xoxb-test", SLACK_CHANNELS=["C1"], SLACK_LOG_CHANNEL="C2")
@@ -144,12 +144,14 @@ class SignUp(TestCase):
             with mock.patch("rsvp.hackclub.finish_signin", return_value=PERSON):
                 self.assertRedirects(self.client.get("/auth/callback/?code=x&state=y"), "/rsvp/done/")
             page = self.client.post("/rsvp/slack/", follow=True).content.decode()
-        self.assertIn("Join Hack Club Slack", page)
+        self.assertIn("Open #haggle", page)
         self.assertEqual(Event.objects.get(name="slack_fail").data["errors"], "slack_unreachable")
 
     def test_no_slack_linked(self):
         self.rsvp_and_sign_in({k: v for k, v in PERSON.items() if k != "slack_id"})
-        self.assertIn("Join Hack Club Slack", self.client.get("/rsvp/done/").content.decode())
+        page = self.client.get("/rsvp/done/").content.decode()
+        self.assertIn("Join Hack Club Slack", page)  # no Slack yet: join first, then the channel
+        self.assertIn("https://hackclub.slack.com/channels/haggle", page)
 
     def test_home_count_is_cached_and_cleared_by_a_new_sign_up(self):
         self.assertEqual(self.client.get("/").context["rsvp"]["count"], 0)
