@@ -1,19 +1,9 @@
-// haggle's own analytics. Sends small JSON events to /t/ on this site; nothing goes to a third party.
-// The server keeps a random visitor id and session id in cookies and skips bots and admins.
-//
-// What it collects (the same list is on the site at /privacy/):
-// - Where you came from: landing page, referrer site, campaign tags (utm_*) and ?ref= links.
-// - Where and when: timezone, UTC offset, languages, and country (worked out from the timezone, never the IP).
-// - Your device, so we know what computers our community has and can plan weekly challenges that run on them:
-//   device type, browser and operating system with their versions, phone model, screen and window size,
-//   orientation, dark mode, reduced-motion setting, installed as an app, touch or mouse, CPU cores, memory,
-//   network type, bandwidth and data saver.
-// - How the pages are used, for analytics: page views and how they were opened (link, reload, back), clicks,
-//   scrolling, time on each page and section, hovers on prize cards, copying (character count only), the steps
-//   of the sign-up box (never the text before it is sent), page speed and errors.
-//
-// What it never collects: IP addresses (rate limits only hold them in memory), the email text before it is
-// sent, keystrokes, mouse trails or recordings. No third-party trackers.
+// haggle's own analytics: small events sent to /t/ on this site, never to a third party.
+// It collects where visitors came from, their timezone, languages and country (worked out from the timezone),
+// device details, and how the pages are used (page views, clicks, scrolling, time on page, sign-up steps).
+// Full list: https://haggle.hackclub.com/privacy/
+// It never collects IP addresses (rate limits only hold them in memory), the email text before it is sent,
+// keystrokes, mouse trails or recordings. No third-party trackers.
 (() => {
   const pv = crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2);
   const t0 = performance.now();
