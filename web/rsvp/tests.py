@@ -168,6 +168,16 @@ class SignUp(TestCase):
         self.assertIn("Open #haggle", page)
         self.assertEqual(Event.objects.get(name="slack_fail").data["errors"], "slack_unreachable")
 
+    @override_settings(SLACK_BOT_TOKEN="xoxb-test", SLACK_CHANNELS=["C1"])
+    def test_the_bot_joins_the_channel_before_inviting(self):
+        from slack_sdk import WebClient
+        from .slack import invite
+        calls = []
+        with mock.patch.object(WebClient, "conversations_join", side_effect=lambda **kw: calls.append(("join", kw))), \
+                mock.patch.object(WebClient, "conversations_invite", side_effect=lambda **kw: calls.append(("invite", kw))):
+            self.assertEqual(invite("U0ADA"), [])
+        self.assertEqual(calls, [("join", {"channel": "C1"}), ("invite", {"channel": "C1", "users": "U0ADA"})])
+
     def test_no_slack_linked(self):
         self.rsvp_and_sign_in({k: v for k, v in PERSON.items() if k != "slack_id"})
         page = self.client.get("/rsvp/done/").content.decode()

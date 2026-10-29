@@ -19,6 +19,15 @@ def _client():
     return WebClient(token=settings.SLACK_BOT_TOKEN, timeout=5) if settings.SLACK_BOT_TOKEN else None
 
 
+def _join(client, channel):
+    """A bot can only invite people into channels it is in. Join public channels itself (needs channels:join);
+    private channels need the bot added by hand, so a failure here is ignored."""
+    try:
+        client.conversations_join(channel=channel)
+    except SlackApiError:
+        pass
+
+
 def invite(slack_id):
     """Add the user to every channel in SLACK_CHANNELS. Returns Slack's error codes; empty means it all worked."""
     client = _client()
@@ -27,6 +36,7 @@ def invite(slack_id):
     errors = []
     for channel in settings.SLACK_CHANNELS:
         try:
+            _join(client, channel)
             client.conversations_invite(channel=channel, users=slack_id)
         except SlackApiError as error:
             if error.response["error"] != "already_in_channel":
