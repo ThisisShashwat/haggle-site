@@ -139,7 +139,8 @@ def done(request):
     if not rsvp:
         return redirect("/#rsvp")
     number = RSVP.objects.filter(signed_in_at__lte=rsvp.signed_in_at).count()
-    return render(request, "rsvp/done.html", {"rsvp": rsvp, "number": number, "channels": slack.channel_links()})
+    show_button = rsvp.slack_id and slack.ready() and not request.session.get("slack_failed")
+    return render(request, "rsvp/done.html", {"rsvp": rsvp, "number": number, "channels": slack.channel_links(), "show_button": show_button})
 
 
 @require_POST
@@ -152,8 +153,10 @@ def join_slack(request):
     errors = slack.invite(rsvp.slack_id)
     if errors:
         tracking.track(request, "slack_fail", errors=",".join(errors))
-        messages.error(request, "Couldn't add you to every channel. We'll sort it out and DM you.")
+        request.session["slack_failed"] = True  # the thanks page swaps the button for links
+        messages.error(request, "Couldn't add you automatically. Join with the links below.")
     else:
+        request.session.pop("slack_failed", None)
         rsvp.slack_joined_at = rsvp.slack_joined_at or timezone.now()
         rsvp.save()
         tracking.track(request, "slack_joined")
@@ -164,7 +167,7 @@ def join_slack(request):
 def dashboard_view(request):
     days = request.GET.get("days", "30")
     days = int(days) if days in dashboard.RANGES else 30
-    return render(request, "rsvp/dashboard.html", dashboard.build(days))
+    return render(request, "rsvp/dashboard.html", {**dashboard.build(days), "nav": "admin"})
 
 
 @admin_only
@@ -174,6 +177,7 @@ def visitor_view(request, vid):
     browsers = Visitor.objects.filter(hca_id=visitor.hca_id) if visitor.hca_id else Visitor.objects.filter(pk=vid)
     rsvp = RSVP.objects.filter(hca_id=visitor.hca_id).first() if visitor.hca_id else RSVP.objects.filter(visitor=visitor).first()
     return render(request, "rsvp/visitor.html", {
+        "nav": "admin",
         "visitor": visitor,
         "browsers": browsers.order_by("first_seen"),
         "first_seen": min(b.first_seen for b in browsers), "last_seen": max(b.last_seen for b in browsers),

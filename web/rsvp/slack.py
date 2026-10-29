@@ -10,6 +10,11 @@ from slack_sdk.errors import SlackApiError
 log = logging.getLogger(__name__)
 
 
+def ready():
+    """The "add me" button can work: a bot token and at least one channel."""
+    return bool(settings.SLACK_BOT_TOKEN and settings.SLACK_CHANNELS)
+
+
 def _client():
     return WebClient(token=settings.SLACK_BOT_TOKEN) if settings.SLACK_BOT_TOKEN else None
 

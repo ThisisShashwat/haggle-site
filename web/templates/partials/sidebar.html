@@ -6,6 +6,7 @@
     <c-nav-link href="{% url 'current_leaderboard' %}" icon="leader" name="leaderboard">Leaderboard</c-nav-link>
     <c-nav-link href="{% url 'prizes' %}" icon="badge-award" name="prizes">Prizes</c-nav-link>
     <c-nav-link href="{% url 'guides' %}" icon="docs" name="guides">Guides</c-nav-link>
+    {% if is_admin %}<c-nav-link href="{% url 'dashboard' %}" icon="analytics" name="admin">Admin</c-nav-link>{% endif %}
     <li class="menu-title mt-5">Community</li>
     <c-nav-link href="https://hackclub.com/slack/" icon="slack" external>Hack Club Slack</c-nav-link>
     <c-nav-link href="https://hackclub.com/conduct/" icon="flag" external>Code of conduct</c-nav-link>

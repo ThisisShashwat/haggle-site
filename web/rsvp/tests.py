@@ -82,7 +82,10 @@ class SignUp(TestCase):
         log.assert_called_once_with(rsvp, 1)
         page = self.client.get("/rsvp/done/").content.decode()
         self.assertIn("Thanks, Ada!", page)
-        self.assertIn("Add me to the Slack channels", page)
+        self.assertNotIn("Add me to the Slack channels", page)  # no bot token here, so a link instead
+        self.assertIn("Join Hack Club Slack", page)
+        with override_settings(SLACK_BOT_TOKEN="xoxb-test", SLACK_CHANNELS=["C1"]):
+            self.assertIn("Add me to the Slack channels", self.client.get("/rsvp/done/").content.decode())
         with mock.patch("rsvp.slack.invite", return_value=[]) as invite:
             self.client.post("/rsvp/slack/")
         invite.assert_called_once_with("U0ADA")
@@ -112,6 +115,16 @@ class SignUp(TestCase):
         self.assertEqual({e.visitor_id for e in page.context["events"]}, set(browsers.values_list("id", flat=True)))
         row = self.client.get("/admin/").context["rsvps"][0]
         self.assertEqual((row["browsers"], row["visits"]), (2, 2))
+
+    @override_settings(SLACK_BOT_TOKEN="xoxb-test", SLACK_CHANNELS=["C1"])
+    def test_failed_slack_join_swaps_the_button_for_links(self):
+        self.rsvp_and_sign_in()
+        with mock.patch("rsvp.slack.invite", return_value=["cant_invite"]):
+            page = self.client.post("/rsvp/slack/", follow=True).content.decode()
+        self.assertNotIn("Add me to the Slack channels", page)
+        self.assertIn("https://hackclub.com/slack/", page)
+        self.assertIn("https://hackclub.slack.com/archives/C1", page)
+        self.assertIsNone(RSVP.objects.get().slack_joined_at)
 
     def test_no_slack_linked(self):
         self.rsvp_and_sign_in({k: v for k, v in PERSON.items() if k != "slack_id"})
@@ -156,6 +169,13 @@ class Dashboard(TestCase):
     def test_needs_hack_club_sign_in(self):
         self.assertTrue(self.client.get("/admin/").url.startswith("/auth/admin/"))
         self.assertTrue(self.client.get("/admin/db/").url.startswith("/admin/db/login/"))
+
+    def test_admin_button_only_for_admins(self):
+        self.assertNotContains(self.client.get("/"), 'href="/admin/"')
+        self.sign_in_admin(PERSON)  # signed in with Hack Club but not on the list
+        self.assertNotContains(self.client.get("/"), 'href="/admin/"')
+        self.sign_in_admin(ADMIN)
+        self.assertContains(self.client.get("/"), 'href="/admin/"')
 
     def test_strangers_are_refused(self):
         self.assertEqual(self.sign_in_admin(PERSON).status_code, 403)

@@ -14,14 +14,18 @@
     <div class="mt-3 flex flex-wrap gap-2">
       {% for link in channels %}<a href="{{ link }}" class="btn border-0 bg-white text-primary hover:bg-white/90" data-track="open-slack-channel">Open in Slack</a>{% endfor %}
     </div>
-    {% elif rsvp.slack_id %}
+    {% elif show_button %}
     <form method="post" action="{% url 'rsvp_slack' %}">
       {% csrf_token %}
       <button class="btn btn-lg border-0 bg-white text-primary hover:bg-white/90" data-track="join-slack">{% icon "slack" "size-6" %} Add me to the Slack channels</button>
     </form>
     {% else %}
-    <p class="font-bold">Your Hack Club account has no Slack linked yet.</p>
-    <a href="https://hackclub.com/slack/" class="btn btn-lg mt-3 border-0 bg-white text-primary hover:bg-white/90" data-track="join-hack-club-slack">{% icon "slack" "size-6" %} Join Hack Club Slack</a>
+    {# No Slack linked, no bot set up, or the bot failed: send them to Slack themselves. #}
+    <p class="font-bold">{% if rsvp.slack_id %}Join us on Slack.{% else %}Your Hack Club account has no Slack linked yet.{% endif %}</p>
+    <div class="mt-3 flex flex-wrap gap-2">
+      <a href="https://hackclub.com/slack/" class="btn btn-lg border-0 bg-white text-primary hover:bg-white/90" data-track="join-hack-club-slack">{% icon "slack" "size-6" %} Join Hack Club Slack</a>
+      {% if rsvp.slack_id %}{% for link in channels %}<a href="{{ link }}" class="btn btn-lg border-2 border-white bg-transparent text-white hover:bg-white/10" data-track="open-slack-channel">Open the channel{% if channels|length > 1 %} {{ forloop.counter }}{% endif %}</a>{% endfor %}{% endif %}
+    </div>
     {% endif %}
   </div>
 </section>

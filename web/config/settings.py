@@ -15,8 +15,8 @@ DEV_KEY = "dev-only-not-secret"
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", DEV_KEY)
 if not DEBUG and SECRET_KEY == DEV_KEY and not sys.argv[0].endswith("manage.py"):
     raise ImproperlyConfigured("Set DJANGO_SECRET_KEY before serving the site in production.")
-ALLOWED_HOSTS = os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
-CSRF_TRUSTED_ORIGINS = [o for o in os.environ.get("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",") if o]
+ALLOWED_HOSTS = os.environ.get("DJANGO_ALLOWED_HOSTS", "haggle.hackclub.com,localhost,127.0.0.1").split(",")
+CSRF_TRUSTED_ORIGINS = [o for o in os.environ.get("DJANGO_CSRF_TRUSTED_ORIGINS", "https://haggle.hackclub.com").split(",") if o]
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -60,6 +60,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "rsvp.context_processors.admin",
             ],
             "builtins": [
                 "django.templatetags.static",
@@ -93,6 +94,8 @@ STORAGES = {
 # does not already force HTTPS.
 if not DEBUG:
     SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = True
+    # __Host- cookies cannot be set by other *.hackclub.com sites, so a neighbour cannot plant a session or CSRF token.
+    SESSION_COOKIE_NAME, CSRF_COOKIE_NAME = "__Host-sessionid", "__Host-csrftoken"
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SECURE_HSTS_SECONDS = 365 * 86400
     SECURE_SSL_REDIRECT = os.environ.get("DJANGO_SSL_REDIRECT", "0") == "1"
