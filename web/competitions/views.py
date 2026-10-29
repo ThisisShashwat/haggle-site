@@ -14,7 +14,7 @@ PRIZE_ROAD = (
 )
 
 # Everyone who ships this many hours gets free stickers. A thank-you, not a road prize.
-STICKER_HOURS = 10
+STICKER_HOURS = 5
 
 
 def _road_path(stops):
@@ -36,7 +36,7 @@ PODIUM = (
 )
 
 # Placeholder signup goals: more RSVPs, bigger prizes.
-STRETCH_GOALS = ((250, "Stickers for everyone"), (500, "We launch"), (1000, "Bigger grand prize"))
+STRETCH_GOALS = ((500, "We launch"), (1000, "Bigger grand prize"))
 
 FAQ = (
     ("Who can join?", "Anyone 13 to 18. It's free."),

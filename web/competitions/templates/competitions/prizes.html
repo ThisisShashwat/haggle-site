@@ -21,7 +21,7 @@
   <div class="mt-6 rounded-box border border-base-300 p-6">
     <p class="text-4xl font-bold">{{ rsvp.count|intcomma }} <span class="text-lg font-normal text-base-content/50">signed up</span></p>
     <progress class="progress progress-primary mt-4 h-4 w-full" value="{{ rsvp.count }}" max="{{ stretch_goals|last|first }}"></progress>
-    <ul class="mt-6 grid gap-3 sm:grid-cols-3">
+    <ul class="mt-6 grid gap-3 sm:grid-cols-2">
       {% for goal, reward in stretch_goals %}
       <li class="flex items-center gap-3 rounded-field border px-4 py-3 {% if rsvp.count >= goal %}border-success bg-success/10{% else %}border-base-300{% endif %}">
         <span class="font-bold tabular-nums">{{ goal|intcomma }}</span>
