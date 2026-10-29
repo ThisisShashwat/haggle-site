@@ -1,6 +1,7 @@
 import json
 from unittest import mock
 
+from django.contrib.auth.models import User
 from django.http import HttpResponseRedirect
 from django.test import TestCase, override_settings
 
@@ -62,6 +63,7 @@ class SignUp(TestCase):
         self.assertRedirects(response, "/rsvp/done/")
         rsvp = RSVP.objects.get()
         self.assertEqual((rsvp.email, rsvp.name, rsvp.slack_id, rsvp.hca_id), ("ada@example.com", "Ada Lovelace", "U0ADA", "ident!abc123"))
+        self.assertEqual(rsvp.visitor.hca_id, "ident!abc123")
         log.assert_called_once_with(rsvp, 1)
         page = self.client.get("/rsvp/done/").content.decode()
         self.assertIn("Thanks, Ada!", page)
@@ -79,6 +81,23 @@ class SignUp(TestCase):
         _, log = self.rsvp_and_sign_in()
         self.assertEqual(RSVP.objects.count(), 1)
         log.assert_not_called()
+
+    def test_every_browser_they_sign_in_on_is_linked(self):
+        self.rsvp_and_sign_in()
+        laptop = self.client.cookies["hv"].value
+        self.client.cookies.clear()  # same person, new browser
+        self.client.get("/prizes/")
+        self.rsvp_and_sign_in()
+        browsers = Visitor.objects.filter(hca_id="ident!abc123")
+        self.assertEqual(browsers.count(), 2)
+        self.assertEqual(RSVP.objects.count(), 1)
+        admin = User.objects.create(username="admin", is_staff=True)
+        self.client.force_login(admin)
+        page = self.client.get(f"/admin/visitors/{laptop}/")
+        self.assertContains(page, "Their browsers")
+        self.assertEqual({e.visitor_id for e in page.context["events"]}, set(browsers.values_list("id", flat=True)))
+        row = self.client.get("/admin/").context["rsvps"][0]
+        self.assertEqual((row["browsers"], row["visits"]), (2, 2))
 
     def test_no_slack_linked(self):
         self.rsvp_and_sign_in({k: v for k, v in PERSON.items() if k != "slack_id"})

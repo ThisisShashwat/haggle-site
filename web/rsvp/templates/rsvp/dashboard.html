@@ -83,16 +83,16 @@
   <h2 class="text-2xl font-bold">Everyone who RSVP'd <span class="text-base font-normal text-base-content/50">{{ rsvps|length }}</span></h2>
   <div class="mt-4 overflow-x-auto rounded-box border border-base-300">
     <table class="table table-sm">
-      <thead><tr><th>Name</th><th>Email</th><th>Slack</th><th>Verified</th><th>Emailed</th><th>Signed in</th><th>Joined Slack</th><th>Visits</th><th>Country</th><th>Came from</th></tr></thead>
+      <thead><tr><th>Name</th><th>Email</th><th>Slack</th><th>Verified</th><th>Emailed</th><th>Signed in</th><th>Joined Slack</th><th>Visits</th><th>Browsers</th><th>Country</th><th>Came from</th></tr></thead>
       <tbody>
         {% for row in rsvps %}
         <tr>
           <td>{% if row.r.visitor_id %}<a class="link" href="{% url 'visitor' row.r.visitor_id %}">{{ row.r.name|default:"(not signed in)" }}</a>{% else %}{{ row.r.name|default:"(not signed in)" }}{% endif %}</td>
           <td>{{ row.r.email }}</td><td>{{ row.r.slack_id|default:"-" }}</td><td>{{ row.r.verification_status|default:"-" }}</td>
           <td>{{ row.r.created|date:"d M H:i" }}</td><td>{{ row.r.signed_in_at|date:"d M H:i"|default:"-" }}</td>
-          <td>{{ row.r.slack_joined_at|date:"d M H:i"|default:"-" }}</td><td>{{ row.visits }}</td><td>{{ row.country|default:"-" }}</td><td>{{ row.source }}</td>
+          <td>{{ row.r.slack_joined_at|date:"d M H:i"|default:"-" }}</td><td>{{ row.visits }}</td><td>{{ row.browsers }}</td><td>{{ row.country|default:"-" }}</td><td>{{ row.source }}</td>
         </tr>
-        {% empty %}<tr><td colspan="10" class="text-base-content/50">Nobody yet</td></tr>{% endfor %}
+        {% empty %}<tr><td colspan="11" class="text-base-content/50">Nobody yet</td></tr>{% endfor %}
       </tbody>
     </table>
   </div>

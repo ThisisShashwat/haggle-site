@@ -6,13 +6,14 @@ from .models import RSVP, Event, Visitor
 @admin.register(RSVP)
 class RSVPAdmin(admin.ModelAdmin):
     list_display = ("name", "email", "slack_id", "created", "signed_in_at", "slack_joined_at")
-    search_fields = ("name", "email", "hca_email", "slack_id")
+    search_fields = ("name", "email", "hca_email", "slack_id", "hca_id")
 
 
 @admin.register(Visitor)
 class VisitorAdmin(admin.ModelAdmin):
-    list_display = ("id", "first_seen", "last_seen", "country", "device", "landing_path", "referrer")
+    list_display = ("id", "hca_id", "first_seen", "last_seen", "country", "device", "landing_path", "referrer")
     list_filter = ("country", "device")
+    search_fields = ("id", "hca_id")
 
 
 @admin.register(Event)

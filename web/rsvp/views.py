@@ -11,7 +11,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
 from . import dashboard, hackclub, slack, tracking
-from .models import RSVP, Visitor
+from .models import RSVP, Event, Visitor
 
 admin_only = staff_member_required(login_url="admin_signin")
 
@@ -80,12 +80,15 @@ def _rsvp_signed_in(request, person):
     pending = RSVP.objects.filter(pk=request.session.get("rsvp"), hca_id__isnull=True).first()
     if known and pending:
         pending.delete()
+    browser = tracking.visitor(request)
+    browser.hca_id = person["sub"]  # links every past and future event of this browser to the person
+    browser.save(update_fields=["hca_id"])
     rsvp = known or pending or RSVP(email=person.get("email", ""))
     new = rsvp.signed_in_at is None
     rsvp.hca_id, rsvp.name = person["sub"], person.get("name") or ""
     rsvp.hca_email, rsvp.slack_id = person.get("email") or "", person.get("slack_id") or ""
     rsvp.verification_status, rsvp.ysws_eligible = person.get("verification_status") or "", person.get("ysws_eligible")
-    rsvp.visitor = rsvp.visitor or tracking.visitor(request)
+    rsvp.visitor = rsvp.visitor or browser
     rsvp.signed_in_at = rsvp.signed_in_at or timezone.now()
     rsvp.save()
     request.session["rsvp"] = rsvp.pk
@@ -134,9 +137,13 @@ def dashboard_view(request):
 
 @admin_only
 def visitor_view(request, vid):
+    """One visitor's journey. For a signed-in person, every browser they signed in on, merged."""
     visitor = get_object_or_404(Visitor, pk=vid)
+    browsers = Visitor.objects.filter(hca_id=visitor.hca_id) if visitor.hca_id else Visitor.objects.filter(pk=vid)
+    rsvp = RSVP.objects.filter(hca_id=visitor.hca_id).first() if visitor.hca_id else RSVP.objects.filter(visitor=visitor).first()
     return render(request, "rsvp/visitor.html", {
         "visitor": visitor,
-        "rsvp": RSVP.objects.filter(visitor=visitor).first(),
-        "events": visitor.events.all()[:1000],
+        "browsers": browsers.order_by("first_seen"),
+        "rsvp": rsvp,
+        "events": Event.objects.filter(visitor__in=browsers).select_related("visitor")[:1000],
     })

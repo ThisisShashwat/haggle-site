@@ -6,6 +6,7 @@ from datetime import timedelta
 from statistics import mean, median
 from zoneinfo import ZoneInfo
 
+from django.db.models import Q
 from django.utils import timezone
 
 from .models import RSVP, Event, Visitor
@@ -111,6 +112,23 @@ def _pages(events):
             v["scroll"] = max(v["scroll"], d.get("scroll", 0))
             v["sections"].update({k[2:]: n for k, n in d.items() if k.startswith("t_")})
     return views
+
+
+def _people():
+    """Every RSVP, plus each person's session starts and browsers across all time. Signed-in people are
+    keyed by Hack Club id (every browser they signed in on); the rest by the browser they RSVP'd from."""
+    rsvps = list(RSVP.objects.select_related("visitor").order_by("-created"))
+    linked = Q(visitor__hca_id__in={r.hca_id for r in rsvps if r.hca_id}) | Q(visitor__in={r.visitor_id for r in rsvps if r.visitor_id})
+    starts, browsers = defaultdict(dict), defaultdict(set)
+    for row in Event.objects.filter(linked).values("visitor_id", "visitor__hca_id", "session", "created").order_by("created"):
+        key = row["visitor__hca_id"] or row["visitor_id"]
+        starts[key].setdefault(row["session"], row["created"])
+        browsers[key].add(row["visitor_id"])
+    return rsvps, {k: sorted(v.values()) for k, v in starts.items()}, browsers
+
+
+def _key(rsvp):
+    return rsvp.hca_id or rsvp.visitor_id
 
 
 # Panels --------------------------------------------------------------------------------------
@@ -288,11 +306,10 @@ def _engagement(events, views):
     }
 
 
-def _coming_back(now, visitors, starts):
+def _coming_back(now, visitors, starts, rsvps, people):
     counts = [len(starts.get(v, ())) for v in visitors]
     gaps = [(b - a).total_seconds() / 3600 for v in visitors for a, b in zip(starts.get(v, []), starts.get(v, [])[1:])]
-    signed = RSVP.objects.filter(signed_in_at__isnull=False, visitor__isnull=False)
-    after = [sum(1 for s in starts.get(r.visitor_id, ()) if s > r.signed_in_at) for r in signed if r.visitor_id in starts]
+    after = [sum(1 for s in people.get(_key(r), ()) if s > r.signed_in_at) for r in rsvps if r.signed_in_at]
     # Day cohorts: of visitors first seen on a day, the share who came back 1 to 7 days later.
     cohorts = defaultdict(lambda: {"size": 0, "back": Counter()})
     for vid, v in visitors.items():
@@ -323,15 +340,16 @@ def _coming_back(now, visitors, starts):
     }
 
 
-def _signups(events, visitors, starts):
-    rsvps = list(RSVP.objects.select_related("visitor").order_by("-created"))
-    signed = [r for r in rsvps if r.signed_in_at and r.visitor_id]
-    hours = [(r.signed_in_at - r.visitor.first_seen).total_seconds() / 3600 for r in signed]
-    before = [sum(1 for s in starts.get(r.visitor_id, ()) if s <= r.signed_in_at) for r in signed]
+def _signups(events, rsvps, people, browsers):
+    signed = [r for r in rsvps if r.signed_in_at and people.get(_key(r))]
+    hours = [(r.signed_in_at - people[_key(r)][0]).total_seconds() / 3600 for r in signed]
+    before = [sum(1 for s in people[_key(r)] if s <= r.signed_in_at) for r in signed]
+    devices = [len(browsers[_key(r)]) for r in signed]
     by = defaultdict(list)
     for e in events:
         by[e["name"]].append(e["data"])
-    rows = [{"r": r, "visits": len(starts.get(r.visitor_id, ())), "country": r.visitor.country if r.visitor else "",
+    rows = [{"r": r, "visits": len(people.get(_key(r), ())), "browsers": len(browsers.get(_key(r), ())),
+             "country": r.visitor.country if r.visitor else "",
              "source": (r.visitor.referrer or "Direct") if r.visitor else ""} for r in rsvps]
     return {
         "rows": rows,
@@ -351,6 +369,7 @@ def _signups(events, visitors, starts):
             _table("Sign-up timing", ["Measure", "Value"], [
                 ["Median hours from first visit to sign-up", round(median(hours), 1) if hours else "-"],
                 ["Median visits before sign-up", median(before) if before else "-"],
+                ["Signed-up people seen on more than one browser", f"{sum(1 for d in devices if d > 1)} of {len(devices)}"],
             ]),
         ],
     }
@@ -411,7 +430,9 @@ def _problems(events):
 def build(days):
     now, since, events, visitors, starts = _load(days)
     views = _pages(events)
-    engagement, back, signups = _engagement(events, views), _coming_back(now, visitors, starts), _signups(events, visitors, starts)
+    rsvps, people, browsers = _people()
+    engagement = _engagement(events, views)
+    back, signups = _coming_back(now, visitors, starts, rsvps, people), _signups(events, rsvps, people, browsers)
     groups = [
         {"title": "Traffic", "charts": _over_time(now, since, events, visitors), "tables": [_page_table(events, views)]},
         {"title": "Where visitors come from", "charts": _sources(since, visitors), "tables": []},

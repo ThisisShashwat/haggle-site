@@ -19,14 +19,23 @@
   <div class="rounded-box border border-base-300 p-3"><p class="text-base-content/50">RSVP</p><p class="font-bold">{% if rsvp %}{{ rsvp.email }} · {{ rsvp.slack_id|default:"no Slack" }}{% else %}-{% endif %}</p></div>
 </section>
 
+{% if browsers|length > 1 %}
+<section class="mt-8">
+  <h2 class="text-2xl font-bold">Their browsers <span class="text-base font-normal text-base-content/50">linked by Hack Club sign-in</span></h2>
+  <ul class="mt-3 space-y-1 text-sm">
+    {% for b in browsers %}<li><a class="link" href="{% url 'visitor' b.id %}">{{ b.device }} · {{ b.browser }} {{ b.browser_version }} · {{ b.os }}</a> <span class="text-base-content/50">first seen {{ b.first_seen|date:"d M Y H:i" }}</span></li>{% endfor %}
+  </ul>
+</section>
+{% endif %}
+
 <section class="mt-8">
   <h2 class="text-2xl font-bold">Everything they did <span class="text-base font-normal text-base-content/50">newest first</span></h2>
   <div class="mt-4 overflow-x-auto rounded-box border border-base-300">
     <table class="table table-sm">
-      <thead><tr><th>When</th><th>Session</th><th>Event</th><th>Page</th><th>Details</th></tr></thead>
+      <thead><tr><th>When</th><th>Browser</th><th>Session</th><th>Event</th><th>Page</th><th>Details</th></tr></thead>
       <tbody>
         {% for e in events %}
-        <tr><td class="whitespace-nowrap">{{ e.created|date:"d M H:i:s" }}</td><td>{{ e.session|truncatechars:7 }}</td><td class="font-bold">{{ e.name }}</td><td>{{ e.path }}</td><td class="max-w-xl truncate text-base-content/60">{{ e.data }}</td></tr>
+        <tr><td class="whitespace-nowrap">{{ e.created|date:"d M H:i:s" }}</td><td class="whitespace-nowrap">{{ e.visitor.device }} {{ e.visitor.browser }}</td><td>{{ e.session|truncatechars:7 }}</td><td class="font-bold">{{ e.name }}</td><td>{{ e.path }}</td><td class="max-w-xl truncate text-base-content/60">{{ e.data }}</td></tr>
         {% endfor %}
       </tbody>
     </table>

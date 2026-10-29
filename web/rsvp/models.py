@@ -22,6 +22,9 @@ class Visitor(models.Model):
     os = models.CharField(max_length=50, blank=True)
     os_version = models.CharField(max_length=20, blank=True)
     device_model = models.CharField(max_length=60, blank=True)
+    # Set when this browser signs in with Hack Club. One person can have many browsers. Anything about
+    # people later (ships, hours) should join on this id, never on email: emails differ and change.
+    hca_id = models.CharField(max_length=64, blank=True, db_index=True)
     screen = models.CharField(max_length=20, blank=True)
 
     def __str__(self):
