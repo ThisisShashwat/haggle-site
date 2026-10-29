@@ -99,8 +99,8 @@ def all_competitions():
     return (
         Competition(
             slug="hour-detective", round_label="Week 1", title="Hour Detective",
-            subtitle="Some coding projects logged more hours than they worked. Find them.",
-            kind="Tabular classification", tags=("Tabular", "Imbalanced", "Synthetic data"),
+            subtitle="Some projects log way more hours than they worked. Can you catch them?",
+            kind="Tabular classification", tags=("Tabular", "Imbalanced"),
             metric=Metric("PR-AUC", True, 0.18, 0.86),
             id_column="project_id", target_column="is_padded", test_rows=10_000,
             files=(
