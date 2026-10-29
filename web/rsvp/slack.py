@@ -16,7 +16,7 @@ def ready():
 
 
 def _client():
-    return WebClient(token=settings.SLACK_BOT_TOKEN) if settings.SLACK_BOT_TOKEN else None
+    return WebClient(token=settings.SLACK_BOT_TOKEN, timeout=5) if settings.SLACK_BOT_TOKEN else None
 
 
 def invite(slack_id):
@@ -31,6 +31,9 @@ def invite(slack_id):
         except SlackApiError as error:
             if error.response["error"] != "already_in_channel":
                 errors.append(error.response["error"])
+        except Exception as error:  # Slack down or unreachable: the person gets the fallback links
+            log.warning("Slack invite failed: %r", error)
+            errors.append("slack_unreachable")
     return errors
 
 
@@ -42,8 +45,8 @@ def log_signup(rsvp, number):
     who = f"<@{rsvp.slack_id}> `{rsvp.slack_id}`" if rsvp.slack_id else "no Slack id"
     try:
         client.chat_postMessage(channel=settings.SLACK_LOG_CHANNEL, text=f"RSVP #{number}: {rsvp.name} ({who})")
-    except SlackApiError as error:
-        log.warning("Slack sign-up log failed: %s", error.response["error"])
+    except Exception as error:  # never let Slack break someone's sign-up
+        log.warning("Slack sign-up log failed: %r", error)
 
 
 def channel_links():

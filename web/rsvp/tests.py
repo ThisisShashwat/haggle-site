@@ -126,6 +126,17 @@ class SignUp(TestCase):
         self.assertIn("https://hackclub.slack.com/archives/C1", page)
         self.assertIsNone(RSVP.objects.get().slack_joined_at)
 
+    @override_settings(SLACK_BOT_TOKEN="xoxb-test", SLACK_CHANNELS=["C1"], SLACK_LOG_CHANNEL="C2")
+    def test_slack_being_down_never_breaks_sign_up(self):
+        with mock.patch("slack_sdk.WebClient.api_call", side_effect=OSError("network down")):
+            with mock.patch("rsvp.hackclub.redirect_to_signin", return_value=TO_HACK_CLUB):
+                self.client.post("/rsvp/", {"email": "ada@example.com"})
+            with mock.patch("rsvp.hackclub.finish_signin", return_value=PERSON):
+                self.assertRedirects(self.client.get("/auth/callback/?code=x&state=y"), "/rsvp/done/")
+            page = self.client.post("/rsvp/slack/", follow=True).content.decode()
+        self.assertIn("Join Hack Club Slack", page)
+        self.assertEqual(Event.objects.get(name="slack_fail").data["errors"], "slack_unreachable")
+
     def test_no_slack_linked(self):
         self.rsvp_and_sign_in({k: v for k, v in PERSON.items() if k != "slack_id"})
         self.assertIn("Join Hack Club Slack", self.client.get("/rsvp/done/").content.decode())
