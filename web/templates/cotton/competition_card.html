@@ -1,5 +1,5 @@
 <c-vars competition />
-<a href="{% url 'overview' competition.slug %}" class="card overflow-hidden border border-base-300 bg-base-100 transition hover:border-base-content/25 hover:shadow-md">
+<a href="{% url 'overview' competition.slug %}" data-track="week-{{ competition.slug }}" class="card overflow-hidden border border-base-300 bg-base-100 transition hover:border-base-content/25 hover:shadow-md">
   <figure class="aspect-video"><img src="{% static competition.cover %}" alt="" class="size-full object-cover"></figure>
   <div class="card-body gap-1 p-4">
     <p class="text-xs font-bold text-base-content/50">{{ competition.round_label }}</p>

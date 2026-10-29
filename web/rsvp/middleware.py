@@ -1,0 +1,31 @@
+from uuid import UUID, uuid4
+
+from .tracking import track
+
+VISITOR_COOKIE, SESSION_COOKIE = "hv", "hs"
+TWO_YEARS, THIRTY_MINUTES = 2 * 365 * 86400, 30 * 60
+
+
+def _valid(value):
+    try:
+        return str(UUID(value)) == value
+    except (TypeError, ValueError):
+        return False
+
+
+def visitor_cookies(get_response):
+    """Give each browser a random visitor id (2 years) and session id (ends after 30 idle minutes)."""
+
+    def middleware(request):
+        request.vid = request.COOKIES.get(VISITOR_COOKIE)
+        request.sid = request.COOKIES.get(SESSION_COOKIE)
+        request.vid = request.vid if _valid(request.vid) else str(uuid4())
+        request.sid = request.sid if _valid(request.sid) else str(uuid4())
+        response = get_response(request)
+        if response.status_code == 404 and "." not in request.path.rsplit("/", 1)[-1]:
+            track(request, "not_found")
+        response.set_cookie(VISITOR_COOKIE, request.vid, max_age=TWO_YEARS, samesite="Lax")
+        response.set_cookie(SESSION_COOKIE, request.sid, max_age=THIRTY_MINUTES, samesite="Lax")
+        return response
+
+    return middleware

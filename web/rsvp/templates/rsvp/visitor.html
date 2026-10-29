@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+
+{% block title %}Visitor{% endblock %}
+
+{% block content %}
+<section class="pt-8">
+  <a href="{% url 'dashboard' %}" class="btn btn-ghost btn-sm -ml-3">{% icon "right-caret" "size-4 rotate-180" %} Dashboard</a>
+  <h1 class="mt-2 text-3xl font-bold">{% if rsvp.name %}{{ rsvp.name }}{% else %}Visitor <span class="font-normal text-base-content/50">{{ visitor.id|truncatechars:9 }}</span>{% endif %}</h1>
+</section>
+
+<section class="mt-6 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+  <div class="rounded-box border border-base-300 p-3"><p class="text-base-content/50">First seen</p><p class="font-bold">{{ visitor.first_seen|date:"d M Y H:i" }}</p></div>
+  <div class="rounded-box border border-base-300 p-3"><p class="text-base-content/50">Last seen</p><p class="font-bold">{{ visitor.last_seen|date:"d M Y H:i" }}</p></div>
+  <div class="rounded-box border border-base-300 p-3"><p class="text-base-content/50">Came from</p><p class="font-bold">{{ visitor.referrer|default:"Direct" }} {{ visitor.utm_source }}</p></div>
+  <div class="rounded-box border border-base-300 p-3"><p class="text-base-content/50">Landed on</p><p class="font-bold">{{ visitor.landing_path }}</p></div>
+  <div class="rounded-box border border-base-300 p-3"><p class="text-base-content/50">Where</p><p class="font-bold">{{ visitor.country|default:"-" }} · {{ visitor.timezone|default:"-" }} · {{ visitor.language }}</p></div>
+  <div class="rounded-box border border-base-300 p-3"><p class="text-base-content/50">Device</p><p class="font-bold">{{ visitor.device }} {{ visitor.device_model }} · {{ visitor.screen }}</p></div>
+  <div class="rounded-box border border-base-300 p-3"><p class="text-base-content/50">Browser</p><p class="font-bold">{{ visitor.browser }} {{ visitor.browser_version }} · {{ visitor.os }} {{ visitor.os_version }}</p></div>
+  <div class="rounded-box border border-base-300 p-3"><p class="text-base-content/50">RSVP</p><p class="font-bold">{% if rsvp %}{{ rsvp.email }} · {{ rsvp.slack_id|default:"no Slack" }}{% else %}-{% endif %}</p></div>
+</section>
+
+<section class="mt-8">
+  <h2 class="text-2xl font-bold">Everything they did <span class="text-base font-normal text-base-content/50">newest first</span></h2>
+  <div class="mt-4 overflow-x-auto rounded-box border border-base-300">
+    <table class="table table-sm">
+      <thead><tr><th>When</th><th>Session</th><th>Event</th><th>Page</th><th>Details</th></tr></thead>
+      <tbody>
+        {% for e in events %}
+        <tr><td class="whitespace-nowrap">{{ e.created|date:"d M H:i:s" }}</td><td>{{ e.session|truncatechars:7 }}</td><td class="font-bold">{{ e.name }}</td><td>{{ e.path }}</td><td class="max-w-xl truncate text-base-content/60">{{ e.data }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

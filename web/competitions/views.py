@@ -1,6 +1,8 @@
 from django.http import Http404
 from django.shortcuts import redirect, render
 
+from rsvp.models import RSVP
+
 from . import catalog, leaderboard
 
 # How a week works, shown under the hero: (label, icon, circle style).
@@ -75,7 +77,8 @@ KAGGLE_GUIDES = (
 
 
 def _rsvp():
-    return {"count": catalog.RSVP_COUNT, "goal": catalog.RSVP_GOAL, "launched": catalog.LAUNCHED}
+    count = RSVP.objects.filter(signed_in_at__isnull=False).count()
+    return {"count": count, "goal": catalog.RSVP_GOAL, "launched": catalog.LAUNCHED}
 
 
 def home(request):

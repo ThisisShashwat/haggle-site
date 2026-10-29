@@ -1,16 +1,17 @@
 {% extends "base.html" %}
 
 {% block content %}
-<section id="rsvp" class="mt-4 grid scroll-mt-20 items-center gap-8 overflow-hidden rounded-box bg-primary p-8 text-primary-content sm:p-12 lg:grid-cols-[1.3fr_1fr]">
+<section id="rsvp" data-section="hero" class="mt-4 grid scroll-mt-20 items-center gap-8 overflow-hidden rounded-box bg-primary p-8 text-primary-content sm:p-12 lg:grid-cols-[1.3fr_1fr]">
   <div>
     <p class="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-sm font-bold">{% icon "search" "size-4" %} Week 1: Hour Detective</p>
     <h1 class="mt-4 text-5xl font-bold leading-[1.05] tracking-tight text-primary-content sm:text-6xl">Catch fraud with<br>machine learning.</h1>
     <p class="mt-4 text-xl opacity-90">A new challenge every week. Climb the leaderboard, unlock prizes.</p>
     <p class="mt-1 opacity-70">Ages 13 to 18 · free</p>
 
-    <form class="mt-8 flex max-w-md gap-2" onsubmit="return false">
-      <input type="email" required placeholder="you@email.com" class="input input-lg flex-1 border-0 text-base-content">
-      <button class="btn btn-lg border-0 bg-white text-primary hover:bg-white/90">RSVP</button>
+    <form method="post" action="{% url 'rsvp' %}" class="mt-8 flex max-w-md gap-2">
+      {% csrf_token %}
+      <input type="email" name="email" required placeholder="you@email.com" autocomplete="email" class="input input-lg flex-1 border-0 text-base-content">
+      <button class="btn btn-lg border-0 bg-white text-primary hover:bg-white/90" data-track="rsvp-hero">RSVP</button>
     </form>
     <div class="mt-6 max-w-md">
       <progress class="progress h-3 w-full bg-white/25 text-white" value="{{ rsvp.count }}" max="{{ rsvp.goal }}"></progress>
@@ -22,14 +23,14 @@
   </div>
 </section>
 
-<section class="mt-6 grid grid-cols-2 items-center gap-x-2 gap-y-6 rounded-box border border-base-300 p-6 text-center sm:grid-cols-[1fr_auto_1fr_auto_1fr_auto_1fr] sm:gap-4">
+<section data-section="steps" class="mt-6 grid grid-cols-2 items-center gap-x-2 gap-y-6 rounded-box border border-base-300 p-6 text-center sm:grid-cols-[1fr_auto_1fr_auto_1fr_auto_1fr] sm:gap-4">
   {% for label, icon_name, style in steps %}
   <div><span class="mx-auto grid size-14 place-items-center rounded-full {{ style }}">{% icon icon_name "size-7" %}</span><p class="mt-2 text-sm font-bold sm:text-base">{{ label }}</p></div>
   {% if not forloop.last %}<span class="hidden sm:block">{% icon "right-caret" "size-6 opacity-30" %}</span>{% endif %}
   {% endfor %}
 </section>
 
-<section class="mt-16">
+<section data-section="road" class="mt-16">
   <div class="flex items-end justify-between gap-4">
     <h2 class="text-3xl font-bold">Code more. Pick your prize.</h2>
     <a href="{% url 'prizes' %}" class="btn btn-ghost btn-sm">Prizes {% icon "right-caret" "size-4" %}</a>
@@ -38,9 +39,9 @@
   <div class="mt-6"><c-prize-road :road="prize_road" /></div>
 </section>
 
-<section class="mt-16"><c-podium :podium="podium" /></section>
+<section data-section="podium" class="mt-16"><c-podium :podium="podium" /></section>
 
-<section class="mt-16">
+<section data-section="weeks" class="mt-16">
   <h2 class="text-3xl font-bold">The weeks</h2>
   <div class="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
     {% for c in weeks %}<c-competition-card :competition="c" />{% endfor %}
@@ -48,7 +49,7 @@
   </div>
 </section>
 
-<section class="mt-16">
+<section data-section="faq" class="mt-16">
   <h2 class="text-3xl font-bold">Questions</h2>
   <div class="mt-6 space-y-2">
     {% for question, answer in faq %}
@@ -60,8 +61,8 @@
   </div>
 </section>
 
-<section class="mt-16 flex flex-col items-start gap-4 rounded-box bg-neutral p-8 text-neutral-content sm:flex-row sm:items-center sm:justify-between">
+<section data-section="closing" class="mt-16 flex flex-col items-start gap-4 rounded-box bg-neutral p-8 text-neutral-content sm:flex-row sm:items-center sm:justify-between">
   <p class="text-3xl font-bold">Grab your spot.</p>
-  <a href="#rsvp" class="btn btn-primary btn-lg">RSVP</a>
+  <a href="#rsvp" class="btn btn-primary btn-lg" data-track="rsvp-closing">RSVP</a>
 </section>
 {% endblock %}

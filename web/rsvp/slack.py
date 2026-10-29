@@ -1,0 +1,45 @@
+"""Slack bot calls: add someone to the program channels, and log each sign-up in a private channel.
+Every call is skipped when SLACK_BOT_TOKEN is not set, so the site works without Slack in development."""
+
+import logging
+
+from django.conf import settings
+from slack_sdk import WebClient
+from slack_sdk.errors import SlackApiError
+
+log = logging.getLogger(__name__)
+
+
+def _client():
+    return WebClient(token=settings.SLACK_BOT_TOKEN) if settings.SLACK_BOT_TOKEN else None
+
+
+def invite(slack_id):
+    """Add the user to every channel in SLACK_CHANNELS. Returns Slack's error codes; empty means it all worked."""
+    client = _client()
+    if not client:
+        return ["slack_not_configured"]
+    errors = []
+    for channel in settings.SLACK_CHANNELS:
+        try:
+            client.conversations_invite(channel=channel, users=slack_id)
+        except SlackApiError as error:
+            if error.response["error"] != "already_in_channel":
+                errors.append(error.response["error"])
+    return errors
+
+
+def log_signup(rsvp, number):
+    """Post the new sign-up's name and Slack id to the private log channel."""
+    client = _client()
+    if not (client and settings.SLACK_LOG_CHANNEL):
+        return
+    who = f"<@{rsvp.slack_id}> `{rsvp.slack_id}`" if rsvp.slack_id else "no Slack id"
+    try:
+        client.chat_postMessage(channel=settings.SLACK_LOG_CHANNEL, text=f"RSVP #{number}: {rsvp.name} ({who})")
+    except SlackApiError as error:
+        log.warning("Slack sign-up log failed: %s", error.response["error"])
+
+
+def channel_links():
+    return [f"https://hackclub.slack.com/archives/{channel}" for channel in settings.SLACK_CHANNELS]

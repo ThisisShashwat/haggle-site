@@ -1,0 +1,66 @@
+from django.db import models
+from django.utils import timezone
+
+
+class Visitor(models.Model):
+    """One browser, keyed by the random id in the `hv` cookie. Attributes are from the first visit."""
+
+    id = models.CharField(primary_key=True, max_length=36)
+    first_seen = models.DateTimeField(default=timezone.now, db_index=True)
+    last_seen = models.DateTimeField(default=timezone.now)
+    landing_path = models.CharField(max_length=300, blank=True)
+    referrer = models.CharField(max_length=300, blank=True)
+    utm_source = models.CharField(max_length=100, blank=True)
+    utm_medium = models.CharField(max_length=100, blank=True)
+    utm_campaign = models.CharField(max_length=100, blank=True)
+    timezone = models.CharField(max_length=64, blank=True)
+    country = models.CharField(max_length=2, blank=True)
+    language = models.CharField(max_length=35, blank=True)
+    device = models.CharField(max_length=10, blank=True)
+    browser = models.CharField(max_length=50, blank=True)
+    browser_version = models.CharField(max_length=20, blank=True)
+    os = models.CharField(max_length=50, blank=True)
+    os_version = models.CharField(max_length=20, blank=True)
+    device_model = models.CharField(max_length=60, blank=True)
+    screen = models.CharField(max_length=20, blank=True)
+
+    def __str__(self):
+        return self.id
+
+
+class Event(models.Model):
+    """Anything a visitor did: page views, clicks, form steps, sign-in, Slack. Extra detail goes in `data`."""
+
+    visitor = models.ForeignKey(Visitor, on_delete=models.CASCADE, related_name="events")
+    session = models.CharField(max_length=36, db_index=True)
+    name = models.CharField(max_length=40, db_index=True)
+    path = models.CharField(max_length=300, blank=True)
+    created = models.DateTimeField(default=timezone.now, db_index=True)
+    data = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        ordering = ["-created"]
+
+    def __str__(self):
+        return f"{self.name} {self.path}"
+
+
+class RSVP(models.Model):
+    email = models.EmailField()
+    visitor = models.ForeignKey(Visitor, null=True, blank=True, on_delete=models.SET_NULL)
+    created = models.DateTimeField(default=timezone.now)
+    # Filled in by Hack Club Auth. `hca_id` is the stable `sub`; no tokens are kept.
+    hca_id = models.CharField(max_length=64, unique=True, null=True, blank=True)
+    name = models.CharField(max_length=200, blank=True)
+    hca_email = models.EmailField(blank=True)
+    slack_id = models.CharField(max_length=32, blank=True)
+    verification_status = models.CharField(max_length=40, blank=True)
+    ysws_eligible = models.BooleanField(null=True)
+    signed_in_at = models.DateTimeField(null=True, blank=True)
+    slack_joined_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "RSVP"
+
+    def __str__(self):
+        return self.name or self.email

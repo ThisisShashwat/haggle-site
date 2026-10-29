@@ -1,0 +1,124 @@
+import json
+from unittest import mock
+
+from django.http import HttpResponseRedirect
+from django.test import TestCase, override_settings
+
+from .models import RSVP, Event, Visitor
+
+CHROME = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36"
+PERSON = {"sub": "ident!abc123", "name": "Ada Lovelace", "email": "ada@example.com", "slack_id": "U0ADA",
+          "verification_status": "verified", "ysws_eligible": True}
+TO_HACK_CLUB = HttpResponseRedirect("https://auth.hackclub.com/oauth/authorize")
+
+
+class Tracking(TestCase):
+    def beacon(self, payload, ua=CHROME):
+        return self.client.post("/t/", json.dumps(payload), content_type="text/plain", headers={"User-Agent": ua})
+
+    def test_pageview_creates_visitor_with_country_from_timezone(self):
+        self.client.get("/", headers={"User-Agent": CHROME})
+        response = self.beacon({"name": "pageview", "path": "/", "data": {"pv": "p1", "tz": "Asia/Kolkata", "screen": "390x844"}})
+        self.assertEqual(response.status_code, 204)
+        visitor = Visitor.objects.get()
+        self.assertEqual((visitor.country, visitor.timezone, visitor.device, visitor.browser), ("IN", "Asia/Kolkata", "desktop", "Chrome"))
+        self.assertEqual(Event.objects.get().data["screen"], "390x844")
+
+    def test_unknown_events_bots_and_server_only_names_are_dropped(self):
+        self.beacon({"name": "auth_done", "path": "/"})
+        self.beacon({"name": "nonsense", "path": "/"})
+        self.beacon({"name": "pageview", "path": "/"}, ua="Googlebot/2.1 (+http://www.google.com/bot.html)")
+        self.client.post("/t/", "not json", content_type="text/plain")
+        self.assertFalse(Event.objects.exists())
+
+    def test_missing_page_is_recorded(self):
+        self.client.get("/no-such-page/", headers={"User-Agent": CHROME})
+        self.assertEqual(Event.objects.get().name, "not_found")
+
+
+@override_settings(SLACK_BOT_TOKEN="", DASHBOARD_ADMINS={"U0ADMIN"})
+class SignUp(TestCase):
+    def setUp(self):
+        self.client.defaults["HTTP_USER_AGENT"] = CHROME
+
+    def rsvp_and_sign_in(self, person=PERSON):
+        with mock.patch("rsvp.hackclub.redirect_to_signin", return_value=TO_HACK_CLUB):
+            response = self.client.post("/rsvp/", {"email": " Ada@Example.com "})
+        self.assertEqual(response.url, TO_HACK_CLUB.url)
+        with mock.patch("rsvp.hackclub.finish_signin", return_value=person), mock.patch("rsvp.slack.log_signup") as log:
+            response = self.client.get("/auth/callback/?code=x&state=y")
+        return response, log
+
+    def test_full_rsvp(self):
+        response, log = self.rsvp_and_sign_in()
+        self.assertRedirects(response, "/rsvp/done/")
+        rsvp = RSVP.objects.get()
+        self.assertEqual((rsvp.email, rsvp.name, rsvp.slack_id, rsvp.hca_id), ("ada@example.com", "Ada Lovelace", "U0ADA", "ident!abc123"))
+        log.assert_called_once_with(rsvp, 1)
+        page = self.client.get("/rsvp/done/").content.decode()
+        self.assertIn("Thanks, Ada!", page)
+        self.assertIn("Add me to the Slack channels", page)
+        with mock.patch("rsvp.slack.invite", return_value=[]) as invite:
+            self.client.post("/rsvp/slack/")
+        invite.assert_called_once_with("U0ADA")
+        self.assertIsNotNone(RSVP.objects.get().slack_joined_at)
+        names = set(Event.objects.values_list("name", flat=True))
+        self.assertTrue({"rsvp_submit", "auth_start", "auth_done", "slack_click", "slack_joined"} <= names)
+        self.assertEqual(self.client.get("/").context["rsvp"]["count"], 1)
+
+    def test_second_sign_in_keeps_one_rsvp_and_logs_once(self):
+        self.rsvp_and_sign_in()
+        _, log = self.rsvp_and_sign_in()
+        self.assertEqual(RSVP.objects.count(), 1)
+        log.assert_not_called()
+
+    def test_no_slack_linked(self):
+        self.rsvp_and_sign_in({k: v for k, v in PERSON.items() if k != "slack_id"})
+        self.assertIn("Join Hack Club Slack", self.client.get("/rsvp/done/").content.decode())
+
+    def test_bad_email_is_rejected(self):
+        response = self.client.post("/rsvp/", {"email": "nope"})
+        self.assertEqual(response.url, "/#rsvp")
+        self.assertFalse(RSVP.objects.exists())
+
+    def test_cancelled_sign_in_keeps_the_email(self):
+        from .hackclub import SignInFailed
+        with mock.patch("rsvp.hackclub.redirect_to_signin", return_value=TO_HACK_CLUB):
+            self.client.post("/rsvp/", {"email": "ada@example.com"})
+        with mock.patch("rsvp.hackclub.finish_signin", side_effect=SignInFailed("access_denied")):
+            self.client.get("/auth/callback/?error=access_denied")
+        self.assertEqual(RSVP.objects.get().signed_in_at, None)
+        self.assertEqual(Event.objects.get(name="auth_fail").data["error"], "access_denied")
+
+
+@override_settings(DASHBOARD_ADMINS={"U0ADMIN"})
+class Dashboard(TestCase):
+    def sign_in_admin(self, person):
+        with mock.patch("rsvp.hackclub.redirect_to_signin", return_value=TO_HACK_CLUB):
+            self.client.get("/auth/admin/")
+        with mock.patch("rsvp.hackclub.finish_signin", return_value=person):
+            return self.client.get("/auth/callback/?code=x&state=y")
+
+    def test_needs_hack_club_sign_in(self):
+        self.assertTrue(self.client.get("/admin/").url.startswith("/auth/admin/"))
+        self.assertTrue(self.client.get("/admin/db/").url.startswith("/admin/db/login/"))
+
+    def test_strangers_are_refused(self):
+        self.assertEqual(self.sign_in_admin(PERSON).status_code, 403)
+
+    def test_admin_sees_everything(self):
+        self.client.get("/", headers={"User-Agent": CHROME})
+        for name, data in (("pageview", {"pv": "p1", "tz": "Europe/London"}), ("section", {"pv": "p1", "section": "road"}),
+                           ("email_focus", {"pv": "p1"}), ("engage", {"pv": "p1", "visible": 9000, "active": 4000, "scroll": 80, "t_road": 3000}),
+                           ("click", {"pv": "p1", "text": "RSVP", "x": 40, "y": 300}), ("speed", {"pv": "p1", "lcp": 900})):
+            self.client.post("/t/", json.dumps({"name": name, "path": "/", "data": data}), content_type="text/plain",
+                             headers={"User-Agent": CHROME})
+        self.assertRedirects(self.sign_in_admin({**PERSON, "slack_id": "U0ADMIN"}), "/admin/")
+        for days in ("1", "7", "30", "0"):
+            page = self.client.get(f"/admin/?days={days}")
+            self.assertEqual(page.status_code, 200)
+        self.assertContains(page, "Saw the prizes")
+        visitor = Visitor.objects.get()
+        self.assertContains(self.client.get(f"/admin/visitors/{visitor.id}/"), "pageview")
+        self.client.post("/t/", json.dumps({"name": "pageview", "path": "/"}), content_type="text/plain")
+        self.assertEqual(Event.objects.count(), 6)  # admins are never tracked

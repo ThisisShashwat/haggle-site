@@ -8,13 +8,17 @@
   <link rel="icon" href="https://assets.hackclub.com/icon-rounded.svg">
   <link rel="preload" href="https://assets.hackclub.com/fonts/Phantom_Sans_0.7/Bold.woff2" as="font" type="font/woff2" crossorigin>
   {% tailwind_css %}
+  <script src="{% static 'js/track.js' %}" defer></script>
 </head>
 <body>
   <div class="drawer lg:drawer-open">
     <input id="nav" type="checkbox" class="drawer-toggle">
     <div class="drawer-content flex min-h-dvh flex-col">
       {% include "partials/topbar.html" %}
-      <main class="mx-auto w-full max-w-6xl flex-1 px-4 pb-20 sm:px-8">{% block content %}{% endblock %}</main>
+      <main class="mx-auto w-full max-w-6xl flex-1 px-4 pb-20 sm:px-8">
+        {% for message in messages %}<div role="alert" class="alert alert-error mt-4">{{ message }}</div>{% endfor %}
+        {% block content %}{% endblock %}
+      </main>
       {% include "partials/footer.html" %}
     </div>
     <div class="drawer-side z-40">

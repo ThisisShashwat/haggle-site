@@ -1,0 +1,434 @@
+"""Numbers for the admin dashboard, computed from the Event, Visitor and RSVP tables.
+Everything is aggregated in Python, which is fine up to a few hundred thousand events."""
+
+from collections import Counter, defaultdict
+from datetime import timedelta
+from statistics import mean, median
+from zoneinfo import ZoneInfo
+
+from django.utils import timezone
+
+from .models import RSVP, Event, Visitor
+
+RANGES = {"1": "24 hours", "7": "7 days", "30": "30 days", "0": "All time"}
+PRIZE_SECTIONS = {"road", "map", "stickers", "podium"}
+INTERACTIONS = {"click", "outbound", "faq", "email_focus", "section", "scroll"}
+FUNNEL = (
+    ("Visited", "pageview"),
+    ("Saw the prizes", "prizes"),
+    ("Clicked the email box", "email_focus"),
+    ("Typed an email", "email_typed"),
+    ("Pressed RSVP", "rsvp_submit"),
+    ("Signed in with Hack Club", "auth_done"),
+    ("Pressed join Slack", "slack_click"),
+    ("Joined the channels", "slack_joined"),
+)
+DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+
+
+# Small helpers -------------------------------------------------------------------------------
+
+def _chart(title, kind, labels, *series, horizontal=False, wide=False):
+    return {"title": title, "type": kind, "labels": [str(x) for x in labels], "horizontal": horizontal,
+            "wide": wide, "series": [{"label": name, "data": data} for name, data in series]}
+
+
+def _top(title, counter, n=12, kind="bar"):
+    top = counter.most_common(n)
+    return _chart(title, kind, [k if k not in ("", None) else "(none)" for k, _ in top], ("Count", [v for _, v in top]),
+                  horizontal=kind == "bar")
+
+
+def _table(title, cols, rows):
+    return {"title": title, "cols": cols, "rows": rows}
+
+
+def _pct(part, whole):
+    return round(100 * part / whole) if whole else 0
+
+
+def _p(values, q):
+    values = sorted(v for v in values if v is not None)
+    return values[min(len(values) - 1, int(q * len(values)))] if values else None
+
+
+def _secs(ms):
+    return round(ms / 1000) if ms is not None else None
+
+
+def _duration(seconds):
+    if seconds is None:
+        return "-"
+    seconds = round(seconds)
+    return f"{seconds // 60}m {seconds % 60}s" if seconds >= 60 else f"{seconds}s"
+
+
+def _histogram(values, edges, labels):
+    counts = [0] * len(labels)
+    for v in values:
+        counts[next((i for i, edge in enumerate(edges) if v < edge), len(labels) - 1)] += 1
+    return counts
+
+
+def _local(dt, tz):
+    try:
+        return dt.astimezone(ZoneInfo(tz)) if tz else dt
+    except (KeyError, ValueError):
+        return dt
+
+
+# Loading -------------------------------------------------------------------------------------
+
+def _load(days):
+    now = timezone.now()
+    since = now - timedelta(days=days) if days else None
+    events = Event.objects.order_by("created")
+    if since:
+        events = events.filter(created__gte=since)
+    events = list(events.values("visitor_id", "session", "name", "path", "created", "data"))
+    visitors = Visitor.objects.in_bulk({e["visitor_id"] for e in events})
+    # Session starts across all time, so "coming back" counts visits before the chosen range too.
+    starts = defaultdict(dict)
+    for row in Event.objects.filter(visitor__in=visitors).values("visitor_id", "session", "created").order_by("created"):
+        starts[row["visitor_id"]].setdefault(row["session"], row["created"])
+    return now, since, events, visitors, {v: sorted(s.values()) for v, s in starts.items()}
+
+
+def _pages(events):
+    """Per page view (keyed by the browser's pv id): path, visitor, and summed engagement."""
+    views = {}
+    for e in events:
+        pv = e["data"].get("pv")
+        if not pv:
+            continue
+        if e["name"] == "pageview":
+            views.setdefault(pv, {"path": e["path"], "visitor": e["visitor_id"], "session": e["session"],
+                                  "visible": 0, "active": 0, "scroll": 0, "sections": Counter(), "data": e["data"]})
+        elif e["name"] == "engage" and pv in views:
+            v, d = views[pv], e["data"]
+            v["visible"] += d.get("visible", 0)
+            v["active"] += d.get("active", 0)
+            v["scroll"] = max(v["scroll"], d.get("scroll", 0))
+            v["sections"].update({k[2:]: n for k, n in d.items() if k.startswith("t_")})
+    return views
+
+
+# Panels --------------------------------------------------------------------------------------
+
+def _kpis(since, events, visitors, starts, views):
+    by = Counter(e["name"] for e in events)
+    vids = set(visitors)
+    new = {v for v in vids if since is None or visitors[v].first_seen >= since}
+    returning = {v for v in vids if len(starts.get(v, ())) > 1}
+    sessions = defaultdict(list)
+    for e in events:
+        sessions[e["session"]].append(e["name"])
+    views_in = Counter(e["session"] for e in events if e["name"] == "pageview")
+    browsing = [s for s in sessions if views_in[s]]
+    bounces = sum(1 for s in browsing if views_in[s] == 1 and not INTERACTIONS & set(sessions[s]))
+    visible, active = defaultdict(int), defaultdict(int)
+    for v in views.values():
+        visible[v["session"]] += v["visible"]
+        active[v["session"]] += v["active"]
+    signups = sum(1 for e in events if e["name"] == "auth_done" and e["data"].get("new"))
+    emails = len({e["visitor_id"] for e in events if e["name"] == "rsvp_submit"})
+    return [
+        ("Visitors", len(vids), f"{len(new)} new"),
+        ("Returning visitors", len(returning), f"{_pct(len(returning), len(vids))}% of visitors"),
+        ("Sessions", len(browsing), f"{round(len(browsing) / len(vids), 1) if vids else 0} per visitor"),
+        ("Page views", by["pageview"], f"{round(by['pageview'] / len(browsing), 1) if browsing else 0} per session"),
+        ("Time per session", _duration(_secs(mean(visible.values())) if visible else None), "tab visible"),
+        ("Active time per session", _duration(_secs(mean(active.values())) if active else None), "input in last 10 s"),
+        ("Bounce rate", f"{_pct(bounces, len(browsing))}%", "1 page, no interaction"),
+        ("Emails entered", emails, f"{_pct(emails, len(vids))}% of visitors"),
+        ("Signed up", signups, f"{_pct(signups, len(vids))}% of visitors"),
+        ("Joined Slack", by["slack_joined"], f"{_pct(by['slack_joined'], signups)}% of sign-ups"),
+        ("Total sign-ups ever", RSVP.objects.filter(signed_in_at__isnull=False).count(), "all time"),
+        ("Rage clicks", by["rage_click"], f"{by['dead_click']} dead clicks"),
+        ("Errors", by["js_error"], f"{by['not_found']} page not found"),
+    ]
+
+
+def _funnel(events):
+    reached = defaultdict(set)
+    for e in events:
+        reached[e["name"]].add(e["visitor_id"])
+        if e["name"] == "section" and e["data"].get("section") in PRIZE_SECTIONS:
+            reached["prizes"].add(e["visitor_id"])
+    steps, first, previous = [], None, None
+    for label, key in FUNNEL:
+        n = len(reached[key])
+        first = n if first is None else first
+        steps.append({"label": label, "count": n, "of_first": _pct(n, first), "of_previous": _pct(n, previous or n),
+                      "width": max(_pct(n, first), 1)})
+        previous = n
+    return steps
+
+
+def _over_time(now, since, events, visitors):
+    hourly = since is not None and now - since <= timedelta(days=1)
+    step = timedelta(hours=1) if hourly else timedelta(days=1)
+    fmt = "%d %b %H:00" if hourly else "%d %b"
+    start = since or (events[0]["created"] if events else now)
+    keys, t = [], start
+    while t <= now + step:
+        keys.append(t.strftime(fmt))
+        t += step
+    series = {name: defaultdict(set if name in ("Visitors", "Sessions") else int) for name in
+              ("Visitors", "Sessions", "Page views", "Emails entered", "Sign-ups", "Joined Slack")}
+    for e in events:
+        k = e["created"].strftime(fmt)
+        series["Visitors"][k].add(e["visitor_id"])
+        series["Sessions"][k].add(e["session"])
+        for label, name in (("Page views", "pageview"), ("Emails entered", "rsvp_submit"), ("Joined Slack", "slack_joined")):
+            series[label][k] += e["name"] == name
+        series["Sign-ups"][k] += e["name"] == "auth_done" and bool(e["data"].get("new"))
+    new = Counter(v.first_seen.strftime(fmt) for v in visitors.values() if since is None or v.first_seen >= since)
+    count = lambda s, k: len(s[k]) if isinstance(s[k], set) else s[k]
+    return [
+        _chart("Visitors and sessions", "line", keys, *[(n, [count(series[n], k) for k in keys]) for n in ("Visitors", "Sessions")],
+               ("New visitors", [new[k] for k in keys]), wide=True),
+        _chart("Page views", "line", keys, ("Page views", [series["Page views"][k] for k in keys])),
+        _chart("Sign-up steps", "line", keys, *[(n, [series[n][k] for k in keys]) for n in ("Emails entered", "Sign-ups", "Joined Slack")]),
+    ]
+
+
+def _heatmap(events, visitors):
+    """Page views by weekday and hour in each visitor's own timezone."""
+    grid = [[0] * 24 for _ in DAYS]
+    for e in events:
+        if e["name"] == "pageview":
+            local = _local(e["created"], visitors[e["visitor_id"]].timezone)
+            grid[local.weekday()][local.hour] += 1
+    top = max(max(row) for row in grid) or 1
+    return [{"day": day, "cells": [{"n": n, "alpha": round(n / top, 2)} for n in row]} for day, row in zip(DAYS, grid)]
+
+
+def _page_table(events, views):
+    firsts, lasts = {}, {}
+    for e in events:
+        if e["name"] == "pageview":
+            firsts.setdefault(e["session"], e["path"])
+            lasts[e["session"]] = e["path"]
+    stats = defaultdict(lambda: {"views": 0, "visitors": set(), "visible": [], "active": [], "scroll": []})
+    for v in views.values():
+        s = stats[v["path"]]
+        s["views"] += 1
+        s["visitors"].add(v["visitor"])
+        s["visible"].append(v["visible"])
+        s["active"].append(v["active"])
+        s["scroll"].append(v["scroll"])
+    entries, exits = Counter(firsts.values()), Counter(lasts.values())
+    rows = [[path, s["views"], len(s["visitors"]), _duration(_secs(mean(s["visible"]))), _duration(_secs(mean(s["active"]))),
+             f"{round(mean(s['scroll']))}%", entries[path], exits[path]]
+            for path, s in sorted(stats.items(), key=lambda kv: -kv[1]["views"])]
+    return _table("Pages", ["Page", "Views", "Visitors", "Avg time", "Avg active", "Avg scroll", "Entries", "Exits"], rows)
+
+
+def _sources(since, visitors):
+    fresh = [v for v in visitors.values() if since is None or v.first_seen >= since]
+    return [
+        _top("Where new visitors came from", Counter(v.referrer or "Direct" for v in fresh)),
+        _top("Campaigns (utm_source)", Counter(f"{v.utm_source} / {v.utm_medium}".strip(" /") for v in fresh if v.utm_source)),
+        _top("Landing pages", Counter(v.landing_path for v in fresh)),
+    ]
+
+
+def _engagement(events, views):
+    by = defaultdict(list)
+    for e in events:
+        by[e["name"]].append(e)
+    home = [v for v in views.values() if v["path"] == "/"]
+    seen = defaultdict(set)
+    for e in by["section"]:
+        seen[(e["path"], e["data"].get("section"))].add(e["data"].get("pv"))
+    home_sections = sorted({s for p, s in seen if p == "/"}, key=lambda s: -len(seen[("/", s)]))
+    dwell = {s: mean([v["sections"][s] for v in home if v["sections"][s]] or [0]) for s in home_sections}
+    scroll = [_pct(sum(1 for e in by["scroll"] if e["path"] == "/" and e["data"].get("depth") == d), len(home)) for d in (25, 50, 75, 100)]
+    hovers = defaultdict(list)
+    for e in by["hover"]:
+        hovers[e["data"].get("target")].append(e["data"].get("ms", 0))
+    email = Counter(e["name"] for e in events if e["name"].startswith("email_") or e["name"] in ("rsvp_click", "rsvp_submit", "rsvp_invalid"))
+    blurs = by["email_blur"]
+    typing = [e["data"].get("typing_ms") for e in by["rsvp_click"]]
+    clicks = Counter((e["path"], e["data"].get("text") or e["data"].get("el"), e["data"].get("href", "")) for e in by["click"])
+    return {
+        "charts": [
+            _chart("Home sections seen (% of home views)", "bar", home_sections, ("Seen", [_pct(len(seen[("/", s)]), len(home)) for s in home_sections]), horizontal=True),
+            _chart("Seconds each home section was on screen (avg)", "bar", home_sections, ("Seconds", [_secs(dwell[s]) for s in home_sections]), horizontal=True),
+            _chart("How far down the home page people scroll", "bar", ["25%", "50%", "75%", "100%"], ("% of home views", scroll)),
+            _top("FAQ questions opened", Counter(e["data"].get("q") for e in by["faq"] if e["data"].get("open"))),
+            _chart("Clicks on the home page (x across, y down)", "scatter", [],
+                   *[(name, [{"x": e["data"].get("x"), "y": e["data"].get("y")} for e in by[name] if e["path"] == "/"][-500:])
+                     for name in ("click", "dead_click", "rage_click")], wide=True),
+        ],
+        "tables": [
+            _table("Top clicks", ["Page", "What", "Link", "Clicks"], [[*k, n] for k, n in clicks.most_common(25)]),
+            _table("Links out of the site", ["Link", "Clicks"], Counter(e["data"].get("href") for e in by["outbound"]).most_common(15)),
+            _table("Clicks on things that do nothing", ["Section", "What", "Clicks"],
+                   [[*k, n] for k, n in Counter((e["data"].get("section"), e["data"].get("text")) for e in by["dead_click"]).most_common(15)]),
+            _table("Rage clicks (3 fast clicks)", ["Page", "Section", "What", "Count"],
+                   [[*k, n] for k, n in Counter((e["path"], e["data"].get("section"), e["data"].get("text")) for e in by["rage_click"]).most_common(15)]),
+            _table("Hovers over half a second", ["Card", "Hovers", "Avg time"],
+                   [[k, len(ms), _duration(_secs(mean(ms)))] for k, ms in sorted(hovers.items(), key=lambda kv: -len(kv[1]))]),
+            _table("The email box", ["Step", "Count"], [
+                ["Clicked into it", email["email_focus"]], ["Typed", email["email_typed"]], ["Pasted", email["email_paste"]],
+                ["Left it empty", sum(1 for e in blurs if not e["data"].get("filled"))],
+                ["Left it with a bad email", sum(1 for e in blurs if e["data"].get("filled") and not e["data"].get("valid"))],
+                ["Browser blocked a bad email", email["email_invalid"]], ["Server rejected a bad email", email["rsvp_invalid"]],
+                ["Pressed RSVP", email["rsvp_click"]], ["Email saved", email["rsvp_submit"]],
+                ["Median time in the box", _duration(_secs(median([t for t in typing if t] or [0])))],
+            ]),
+            _table("Other actions", ["Action", "Count"], [
+                ["Copied text", len(by["copy"])], ["Printed", len(by["print"])],
+                ["Reloads", sum(1 for e in by["pageview"] if e["data"].get("nav") == "reload")],
+                ["Back or forward", sum(1 for e in by["pageview"] if str(e["data"].get("nav", "")).startswith("back"))],
+            ]),
+        ],
+    }
+
+
+def _coming_back(now, visitors, starts):
+    counts = [len(starts.get(v, ())) for v in visitors]
+    gaps = [(b - a).total_seconds() / 3600 for v in visitors for a, b in zip(starts.get(v, []), starts.get(v, [])[1:])]
+    signed = RSVP.objects.filter(signed_in_at__isnull=False, visitor__isnull=False)
+    after = [sum(1 for s in starts.get(r.visitor_id, ()) if s > r.signed_in_at) for r in signed if r.visitor_id in starts]
+    # Day cohorts: of visitors first seen on a day, the share who came back 1 to 7 days later.
+    cohorts = defaultdict(lambda: {"size": 0, "back": Counter()})
+    for vid, v in visitors.items():
+        if now - v.first_seen > timedelta(days=21):
+            continue
+        c = cohorts[v.first_seen.date()]
+        c["size"] += 1
+        c["back"].update({(s.date() - v.first_seen.date()).days for s in starts.get(vid, ()) if s.date() > v.first_seen.date()})
+    rows = [[day.strftime("%d %b"), c["size"], *[f"{_pct(c['back'][d], c['size'])}%" for d in range(1, 8)]]
+            for day, c in sorted(cohorts.items(), reverse=True)]
+    return {
+        "charts": [
+            _chart("Visits per visitor (all time)", "bar", ["1", "2", "3", "4", "5-9", "10+"],
+                   ("Visitors", _histogram(counts, [2, 3, 4, 5, 10], ["1", "2", "3", "4", "5-9", "10+"]))),
+            _chart("Time between visits", "bar", ["< 1 hr", "1-24 hrs", "1-3 days", "3-7 days", "7+ days"],
+                   ("Gaps", _histogram(gaps, [1, 24, 72, 168], ["< 1 hr", "1-24 hrs", "1-3 days", "3-7 days", "7+ days"]))),
+            _chart("Visits after signing up (check-backs)", "bar", ["0", "1", "2", "3-5", "6-10", "11+"],
+                   ("People", _histogram(after, [1, 2, 3, 6, 11], ["0", "1", "2", "3-5", "6-10", "11+"]))),
+        ],
+        "tables": [
+            _table("Coming back", ["Measure", "Value"], [
+                ["Median time between visits", f"{round(median(gaps), 1)} hrs" if gaps else "-"],
+                ["Signed-up people who came back after", f"{sum(1 for a in after if a)} of {len(after)}"],
+                ["Average check-backs per signed-up person", round(mean(after), 1) if after else "-"],
+            ]),
+            _table("Who came back, by first-visit day", ["First visit", "Visitors", *[f"Day {d}" for d in range(1, 8)]], rows),
+        ],
+    }
+
+
+def _signups(events, visitors, starts):
+    rsvps = list(RSVP.objects.select_related("visitor").order_by("-created"))
+    signed = [r for r in rsvps if r.signed_in_at and r.visitor_id]
+    hours = [(r.signed_in_at - r.visitor.first_seen).total_seconds() / 3600 for r in signed]
+    before = [sum(1 for s in starts.get(r.visitor_id, ()) if s <= r.signed_in_at) for r in signed]
+    by = defaultdict(list)
+    for e in events:
+        by[e["name"]].append(e["data"])
+    rows = [{"r": r, "visits": len(starts.get(r.visitor_id, ())), "country": r.visitor.country if r.visitor else "",
+             "source": (r.visitor.referrer or "Direct") if r.visitor else ""} for r in rsvps]
+    return {
+        "rows": rows,
+        "charts": [
+            _chart("Time from first visit to sign-up", "bar", ["< 10 min", "10-60 min", "1-24 hrs", "1-7 days", "7+ days"],
+                   ("People", _histogram(hours, [1 / 6, 1, 24, 168], ["< 10 min", "10-60 min", "1-24 hrs", "1-7 days", "7+ days"]))),
+            _chart("Visits before signing up", "bar", ["1", "2", "3", "4", "5+"], ("People", _histogram(before, [2, 3, 4, 5], ["1", "2", "3", "4", "5+"]))),
+            _top("Email providers", Counter(d.get("domain") for d in by["rsvp_submit"]), kind="doughnut"),
+            _top("Hack Club verification", Counter(d.get("verification") or "unknown" for d in by["auth_done"]), kind="doughnut"),
+        ],
+        "tables": [
+            _table("Sign-in and Slack problems", ["What", "Count"], [
+                *[[f"Sign-in failed: {k}", n] for k, n in Counter(d.get("error") for d in by["auth_fail"]).items()],
+                ["Signed in without a Slack id", sum(1 for d in by["auth_done"] if not d.get("has_slack"))],
+                *[[f"Slack join failed: {k}", n] for k, n in Counter(d.get("errors") for d in by["slack_fail"]).items()],
+            ]),
+            _table("Sign-up timing", ["Measure", "Value"], [
+                ["Median hours from first visit to sign-up", round(median(hours), 1) if hours else "-"],
+                ["Median visits before sign-up", median(before) if before else "-"],
+            ]),
+        ],
+    }
+
+
+def _who(events, visitors):
+    first_view = {}
+    for e in events:
+        if e["name"] == "pageview":
+            first_view.setdefault(e["visitor_id"], e["data"])
+    vs, setups = list(visitors.values()), list(first_view.values())
+    flag = lambda key: Counter("yes" if d.get(key) else "no" for d in setups)
+    return [
+        _top("Countries", Counter(v.country for v in vs)),
+        _top("Timezones", Counter(v.timezone for v in vs)),
+        _top("Languages", Counter(v.language for v in vs)),
+        _top("Devices", Counter(v.device for v in vs), kind="doughnut"),
+        _top("Browsers", Counter(f"{v.browser} {v.browser_version}".strip() for v in vs)),
+        _top("Operating systems", Counter(f"{v.os} {v.os_version}".strip() for v in vs)),
+        _top("Phone and tablet models", Counter(v.device_model for v in vs if v.device_model)),
+        _top("Screen sizes", Counter(v.screen for v in vs)),
+        _top("Window sizes", Counter(d.get("viewport") for d in setups)),
+        _top("Network", Counter(d.get("net") for d in setups), kind="doughnut"),
+        _top("Dark mode", flag("dark"), kind="doughnut"),
+        _top("Touch or mouse", Counter(d.get("pointer") for d in setups), kind="doughnut"),
+        _top("Global Privacy Control on", flag("gpc"), kind="doughnut"),
+        _top("CPU cores", Counter(d.get("cores") for d in setups)),
+    ]
+
+
+def _speed(events):
+    rows = []
+    by_path = defaultdict(list)
+    for e in events:
+        if e["name"] == "speed":
+            by_path[e["path"]].append(e["data"])
+    for path, items in sorted(by_path.items()):
+        for key, label in (("ttfb", "Server response"), ("fcp", "First paint"), ("lcp", "Largest paint"),
+                           ("load", "Fully loaded"), ("fid", "First input delay"), ("cls", "Layout shift")):
+            values = [d.get(key) for d in items if d.get(key) is not None]
+            if values:
+                fmt = (lambda x: x) if key == "cls" else (lambda x: f"{x} ms")
+                rows.append([path, label, fmt(_p(values, 0.5)), fmt(_p(values, 0.75)), len(values)])
+    return _table("Speed", ["Page", "Measure", "Median", "75th percentile", "Samples"], rows)
+
+
+def _problems(events):
+    errors = [e for e in events if e["name"] == "js_error"][-20:]
+    return [
+        _table("Script and file errors (latest)", ["When", "Page", "Error"],
+               [[e["created"].strftime("%d %b %H:%M"), e["path"], e["data"].get("msg")] for e in reversed(errors)]),
+        _table("Page not found", ["Path", "Hits"], Counter(e["path"] for e in events if e["name"] == "not_found").most_common(15)),
+    ]
+
+
+def build(days):
+    now, since, events, visitors, starts = _load(days)
+    views = _pages(events)
+    engagement, back, signups = _engagement(events, views), _coming_back(now, visitors, starts), _signups(events, visitors, starts)
+    groups = [
+        {"title": "Traffic", "charts": _over_time(now, since, events, visitors), "tables": [_page_table(events, views)]},
+        {"title": "Where visitors come from", "charts": _sources(since, visitors), "tables": []},
+        {"title": "What they do", **engagement},
+        {"title": "Coming back", **back},
+        {"title": "Sign-ups", "charts": signups["charts"], "tables": signups["tables"]},
+        {"title": "Who they are", "charts": _who(events, visitors), "tables": []},
+        {"title": "Speed and problems", "charts": [], "tables": [_speed(events), *_problems(events)]},
+    ]
+    charts = [chart for group in groups for chart in group["charts"]]
+    for i, chart in enumerate(charts):
+        chart["id"] = i
+    return {
+        "days": str(days), "ranges": RANGES, "range_label": RANGES[str(days)],
+        "kpis": _kpis(since, events, visitors, starts, views),
+        "funnel": _funnel(events),
+        "heatmap": _heatmap(events, visitors), "hours": range(24),
+        "rsvps": signups["rows"],
+        "feed": Event.objects.select_related("visitor")[:80],
+        "groups": groups,
+        "charts": charts,
+    }

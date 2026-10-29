@@ -3,20 +3,20 @@
 {% block title %}Prizes{% endblock %}
 
 {% block content %}
-<section class="pt-10">
+<section data-section="title" class="pt-10">
   <h1 class="text-5xl font-bold tracking-tight">Code more.<br><span class="text-primary">Pick your prize.</span></h1>
 </section>
 
-<section class="mt-10"><c-stickers :hours="sticker_hours" /></section>
+<section data-section="stickers" class="mt-10"><c-stickers :hours="sticker_hours" /></section>
 
-<section class="mt-10">
+<section data-section="map" class="mt-10">
   <c-prize-map :road="prize_road" :map="road_map" />
 </section>
 
-<section class="mt-16"><c-podium :podium="podium" /></section>
+<section data-section="podium" class="mt-16"><c-podium :podium="podium" /></section>
 
 
-<section class="mt-16">
+<section data-section="goals" class="mt-16">
   <h2 class="text-3xl font-bold">More signups, bigger prizes.</h2>
   <div class="mt-6 rounded-box border border-base-300 p-6">
     <p class="text-4xl font-bold">{{ rsvp.count|intcomma }} <span class="text-lg font-normal text-base-content/50">signed up</span></p>

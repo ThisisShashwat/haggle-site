@@ -12,7 +12,6 @@ DAILY_LIMIT = 5
 
 # Pilot state. Before launch the site only collects RSVPs; rounds unlock when the goal is hit.
 LAUNCHED = False
-RSVP_COUNT = 212
 RSVP_GOAL = 500
 
 
