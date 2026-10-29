@@ -1,5 +1,7 @@
 from uuid import UUID, uuid4
 
+from django.http import HttpResponse
+
 from .tracking import track
 
 VISITOR_COOKIE, SESSION_COOKIE = "hv", "hs"
@@ -11,6 +13,15 @@ def _valid(value):
         return str(UUID(value)) == value
     except (TypeError, ValueError):
         return False
+
+
+def health_check(get_response):
+    """Answer /healthz before anything else, so hosting probes work whatever Host header they send."""
+
+    def middleware(request):
+        return HttpResponse("ok", content_type="text/plain") if request.path == "/healthz" else get_response(request)
+
+    return middleware
 
 
 def visitor_cookies(get_response):

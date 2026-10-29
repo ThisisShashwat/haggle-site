@@ -44,6 +44,11 @@ class Tracking(TestCase):
         self.client.post("/t/", "not json", content_type="text/plain")
         self.assertFalse(Event.objects.exists())
 
+    def test_health_check_answers_any_host(self):
+        response = self.client.get("/healthz", HTTP_HOST="10.0.0.5:8000")
+        self.assertEqual((response.status_code, response.content), (200, b"ok"))
+        self.assertEqual(self.client.get("/", HTTP_HOST="10.0.0.5:8000").status_code, 400)  # everything else stays strict
+
     def test_missing_page_is_recorded(self):
         self.client.get("/no-such-page/", headers={"User-Agent": CHROME})
         self.assertEqual(Event.objects.get().name, "not_found")
@@ -226,6 +231,7 @@ class Dashboard(TestCase):
             page = self.client.get(f"/admin/?days={days}")
             self.assertEqual(page.status_code, 200)
         self.assertContains(page, "Saw the prizes")
+        self.assertContains(page, "Server setup check")
         visitor = Visitor.objects.get()
         self.assertContains(self.client.get(f"/admin/visitors/{visitor.id}/"), "pageview")
         self.client.post("/t/", json.dumps({"name": "pageview", "path": "/"}), content_type="text/plain")

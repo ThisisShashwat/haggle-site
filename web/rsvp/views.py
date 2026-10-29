@@ -167,7 +167,11 @@ def join_slack(request):
 def dashboard_view(request):
     days = request.GET.get("days", "30")
     days = int(days) if days in dashboard.RANGES else 30
-    return render(request, "rsvp/dashboard.html", {**dashboard.build(days), "nav": "admin"})
+    # Which headers carry the visitor's IP behind the host's proxy, to set RATELIMIT_IP_META_KEY. Shown, never stored.
+    setup = {key: request.META.get(key, "") for key in
+             ("REMOTE_ADDR", "HTTP_X_REAL_IP", "HTTP_X_FORWARDED_FOR", "HTTP_CF_CONNECTING_IP", "HTTP_X_FORWARDED_PROTO")}
+    setup["RATELIMIT_IP_META_KEY"] = settings.RATELIMIT_IP_META_KEY or "(not set: REMOTE_ADDR)"
+    return render(request, "rsvp/dashboard.html", {**dashboard.build(days), "nav": "admin", "setup": setup})
 
 
 @admin_only
