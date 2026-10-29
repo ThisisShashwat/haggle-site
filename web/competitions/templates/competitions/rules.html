@@ -23,4 +23,5 @@
 </div>
 
 <p class="mt-10 flex items-center gap-2 text-base-content/70">{% icon "trophy" "size-5 text-warning" %} Top 3 get their model rerun before they win.</p>
+{% if competition.status == "upcoming" %}<p class="mt-6 text-xs text-base-content/40">Everything here may change before launch.</p>{% endif %}
 {% endblock %}
