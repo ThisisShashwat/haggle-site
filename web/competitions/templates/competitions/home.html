@@ -34,8 +34,8 @@
     <h2 class="text-3xl font-bold">Code more. Pick your prize.</h2>
     <a href="{% url 'prizes' %}" class="btn btn-ghost btn-sm">Prizes {% icon "right-caret" "size-4" %}</a>
   </div>
+  <div class="mt-6"><c-stickers :hours="sticker_hours" /></div>
   <div class="mt-6"><c-prize-road :road="prize_road" /></div>
-  <div class="mt-4"><c-stickers :hours="sticker_hours" /></div>
 </section>
 
 <section class="mt-16"><c-podium :podium="podium" /></section>
