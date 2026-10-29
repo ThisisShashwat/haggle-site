@@ -3,8 +3,8 @@
 {% block content %}
 <section id="rsvp" data-section="hero" class="mt-4 grid scroll-mt-20 items-center gap-8 overflow-hidden rounded-box bg-primary p-8 text-primary-content sm:p-12 lg:grid-cols-[1.3fr_1fr]">
   <div>
-    <p class="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-sm font-bold">{% icon "search" "size-4" %} Week 1: Hour Detective</p>
-    <h1 class="mt-4 text-5xl font-bold leading-[1.05] tracking-tight text-primary-content sm:text-6xl">Catch fraud with<br>machine learning.</h1>
+    <p class="text-lg font-bold opacity-80 lg:hidden">Week 1: Hour Detective</p>
+    <h1 class="mt-4 text-5xl lg:mt-0 font-bold leading-[1.05] tracking-tight text-primary-content sm:text-6xl">Catch fraud with<br>machine learning.</h1>
     <p class="mt-4 text-xl opacity-90">A new challenge every week. Climb the leaderboard, unlock prizes.</p>
     <p class="mt-1 opacity-70">Ages 13 to 18 · free</p>
 
@@ -18,9 +18,10 @@
       <p class="mt-2 font-bold">{{ rsvp.count|intcomma }} / {{ rsvp.goal|intcomma }} <span class="font-normal opacity-80">signed up. We launch at {{ rsvp.goal|intcomma }}.</span></p>
     </div>
   </div>
-  <div class="hidden lg:block" aria-hidden="true">
-    {% with weeks|first as c %}<img src="{% static c.cover %}" alt="" class="w-full rotate-3 rounded-box border-4 border-white shadow-xl">{% endwith %}
-  </div>
+  <figure class="hidden rotate-3 rounded-box bg-white p-2 pb-3 shadow-xl lg:block">
+    {% with weeks|first as c %}<img src="{% static c.cover %}" alt="" class="w-full rounded-field">{% endwith %}
+    <figcaption class="mt-2 text-center text-lg font-bold text-base-content">Week 1: Hour Detective</figcaption>
+  </figure>
 </section>
 
 <section data-section="steps" class="mt-6 grid grid-cols-2 items-center gap-x-2 gap-y-6 rounded-box border border-base-300 p-6 text-center sm:grid-cols-[1fr_auto_1fr_auto_1fr_auto_1fr] sm:gap-4">
