@@ -1,6 +1,7 @@
 from datetime import timedelta
 from functools import wraps
 
+from config import haggle
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import login, logout
@@ -40,14 +41,14 @@ def admin_only(view):
 
 @csrf_exempt
 @require_POST
-@ratelimit(key="ip", rate="600/m", block=True)
+@ratelimit(key="ip", rate=haggle.RATE_LIMITS["tracker"], block=True)
 def beacon(request):
     tracking.ingest(request)
     return HttpResponse(status=204)
 
 
 @require_POST
-@ratelimit(key="ip", rate="30/m", block=True)
+@ratelimit(key="ip", rate=haggle.RATE_LIMITS["rsvp"], block=True)
 def submit(request):
     """Save the typed email, then send the person to Hack Club sign-in."""
     email = request.POST.get("email", "").strip().lower()
@@ -64,7 +65,7 @@ def submit(request):
     return _signin(request, "rsvp")
 
 
-@ratelimit(key="ip", rate="30/m", block=True)
+@ratelimit(key="ip", rate=haggle.RATE_LIMITS["sign_in"], block=True)
 def admin_signin(request):
     return _signin(request, "admin")
 
@@ -76,7 +77,7 @@ def _signin(request, purpose):
     return hackclub.redirect_to_signin(request)
 
 
-@ratelimit(key="ip", rate="30/m", block=True)
+@ratelimit(key="ip", rate=haggle.RATE_LIMITS["sign_in"], block=True)
 def callback(request):
     purpose = request.session.pop("signin_for", "rsvp")
     try:
@@ -100,7 +101,7 @@ def _admin_signed_in(request, person):
     user.save()
     login(request, user)
     request.session["admin_ids"] = ids
-    request.session.set_expiry(timedelta(hours=settings.ADMIN_SESSION_HOURS))
+    request.session.set_expiry(timedelta(hours=haggle.ADMIN_SESSION_HOURS))
     return redirect("dashboard")
 
 
@@ -144,7 +145,7 @@ def done(request):
 
 
 @require_POST
-@ratelimit(key="ip", rate="10/m", block=True)
+@ratelimit(key="ip", rate=haggle.RATE_LIMITS["slack_button"], block=True)
 def join_slack(request):
     rsvp = _signed_in_rsvp(request)
     if not (rsvp and rsvp.slack_id):

@@ -10,7 +10,6 @@
   </div>
   <p class="mx-auto w-full max-w-6xl px-4 pb-8 text-sm text-base-content/60 sm:px-8">
     Program run with ❤️ by
-    <a href="https://hackclub.enterprise.slack.com/team/REDACTED" target="_blank" rel="noopener" class="link">seba</a> and
-    <a href="https://hackclub.enterprise.slack.com/team/REDACTED" target="_blank" rel="noopener" class="link">shash</a>
+    {% for name, link in credits %}<a href="{{ link }}" target="_blank" rel="noopener" class="link">{{ name }}</a>{% if not forloop.last %}{% if forloop.revcounter == 2 %} and {% else %}, {% endif %}{% endif %}{% endfor %}
   </p>
 </footer>

@@ -1,12 +1,12 @@
 from uuid import UUID, uuid4
 
+from config import haggle
 from django.conf import settings
 from django.http import HttpResponse
 
 from .tracking import track
 
 VISITOR_COOKIE, SESSION_COOKIE = "hv", "hs"
-TWO_YEARS, THIRTY_MINUTES = 2 * 365 * 86400, 30 * 60
 
 
 def _valid(value):
@@ -49,8 +49,8 @@ def visitor_cookies(get_response):
         if response.status_code == 404 and "." not in request.path.rsplit("/", 1)[-1]:
             track(request, "not_found")
         secure = request.is_secure()
-        response.set_cookie(VISITOR_COOKIE, request.vid, max_age=TWO_YEARS, samesite="Lax", httponly=True, secure=secure)
-        response.set_cookie(SESSION_COOKIE, request.sid, max_age=THIRTY_MINUTES, samesite="Lax", httponly=True, secure=secure)
+        response.set_cookie(VISITOR_COOKIE, request.vid, max_age=haggle.VISITOR_COOKIE_DAYS * 86400, samesite="Lax", httponly=True, secure=secure)
+        response.set_cookie(SESSION_COOKIE, request.sid, max_age=haggle.SESSION_MINUTES * 60, samesite="Lax", httponly=True, secure=secure)
         return response
 
     return middleware

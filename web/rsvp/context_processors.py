@@ -1,4 +1,4 @@
-from django.conf import settings
+from config import haggle
 
 from .views import is_admin
 
@@ -9,4 +9,4 @@ def admin(request):
 
 
 def links(request):
-    return {"slack_channel_url": settings.SLACK_CHANNEL_URL}
+    return {"slack_channel_url": haggle.SLACK_CHANNEL_URL, "credits": haggle.CREDITS}

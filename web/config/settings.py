@@ -127,12 +127,9 @@ LOGIN_URL = "admin_signin"
 # Who may open /admin/: Hack Club ids (ident!...), Slack ids or emails, comma separated. Empty means nobody.
 # Hack Club ids and Slack ids must match exactly; emails ignore case. The Hack Club id is the safest: it never changes.
 DASHBOARD_ADMINS = {a.strip().lower() if "@" in a else a.strip() for a in os.environ.get("DASHBOARD_ADMINS", "").split(",") if a.strip()}
-ADMIN_SESSION_HOURS = 8
 
 # Slack bot: SLACK_CHANNELS are the channels the "add me" button joins (ids, comma separated);
 # SLACK_LOG_CHANNEL is the private channel that gets one message per sign-up. The bot must be in all of them.
 SLACK_BOT_TOKEN = os.environ.get("SLACK_BOT_TOKEN", "")
 SLACK_CHANNELS = [c for c in os.environ.get("SLACK_CHANNELS", "").split(",") if c]
 SLACK_LOG_CHANNEL = os.environ.get("SLACK_LOG_CHANNEL", "")
-# The program's channel, linked from the sidebar, the home page and the thanks page.
-SLACK_CHANNEL_URL = os.environ.get("SLACK_CHANNEL_URL", "https://hackclub.slack.com/channels/haggle")

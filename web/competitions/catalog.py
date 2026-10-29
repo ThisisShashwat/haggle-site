@@ -7,12 +7,9 @@ from pathlib import Path
 from django.utils import timezone
 from django.utils.timesince import timesince, timeuntil
 
-CONTENT_DIR = Path(__file__).parent / "content"
-DAILY_LIMIT = 5
+from config import haggle
 
-# Pilot state. Before launch the site only collects RSVPs; rounds unlock when the goal is hit.
-LAUNCHED = False
-RSVP_GOAL = 500
+CONTENT_DIR = Path(__file__).parent / "content"
 
 
 @dataclass(frozen=True)
@@ -50,7 +47,7 @@ class Competition:
 
     @property
     def status(self):
-        if not LAUNCHED:
+        if not haggle.LAUNCHED:
             return "upcoming"
         now = timezone.now()
         if now < self.opens_at:
@@ -59,7 +56,7 @@ class Competition:
 
     @property
     def deadline_label(self):
-        if not LAUNCHED:
+        if not haggle.LAUNCHED:
             return "Starts at launch"
         if self.status == "upcoming":
             return f"Opens in {timeuntil(self.opens_at, depth=1)}"
