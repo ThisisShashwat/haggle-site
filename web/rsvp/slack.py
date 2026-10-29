@@ -54,6 +54,7 @@ def log_signup(rsvp, number):
         return
     who = f"<@{rsvp.slack_id}> `{rsvp.slack_id}`" if rsvp.slack_id else "no Slack id"
     try:
+        _join(client, settings.SLACK_LOG_CHANNEL)
         client.chat_postMessage(channel=settings.SLACK_LOG_CHANNEL, text=f"RSVP #{number}: {rsvp.name} ({who})")
     except Exception as error:  # never let Slack break someone's sign-up
         log.warning("Slack sign-up log failed: %r", error)

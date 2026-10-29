@@ -178,6 +178,16 @@ class SignUp(TestCase):
             self.assertEqual(invite("U0ADA"), [])
         self.assertEqual(calls, [("join", {"channel": "C1"}), ("invite", {"channel": "C1", "users": "U0ADA"})])
 
+    @override_settings(SLACK_BOT_TOKEN="xoxb-test", SLACK_LOG_CHANNEL="C2")
+    def test_sign_up_log_joins_then_posts(self):
+        from slack_sdk import WebClient
+        from .slack import log_signup
+        calls = []
+        with mock.patch.object(WebClient, "conversations_join", side_effect=lambda **kw: calls.append(("join", kw))), \
+                mock.patch.object(WebClient, "chat_postMessage", side_effect=lambda **kw: calls.append(("post", kw))):
+            log_signup(RSVP(name="Ada Lovelace", slack_id="U0ADA"), 7)
+        self.assertEqual(calls, [("join", {"channel": "C2"}), ("post", {"channel": "C2", "text": "RSVP #7: Ada Lovelace (<@U0ADA> `U0ADA`)"})])
+
     def test_no_slack_linked(self):
         self.rsvp_and_sign_in({k: v for k, v in PERSON.items() if k != "slack_id"})
         page = self.client.get("/rsvp/done/").content.decode()
