@@ -1,5 +1,19 @@
-// First-party analytics. Sends small JSON events to /t/. The server keeps the visitor and session ids
-// in cookies, drops bots and admins, and never stores IP addresses. Nothing goes to a third party.
+// haggle's own analytics. Sends small JSON events to /t/ on this site; nothing goes to a third party.
+// The server keeps a random visitor id and session id in cookies and skips bots and admins.
+//
+// What it collects (the same list is on the site at /privacy/):
+// - Where you came from: landing page, referrer site, campaign tags (utm_*) and ?ref= links.
+// - Where and when: timezone, UTC offset, languages, and country (worked out from the timezone, never the IP).
+// - Your device, so we know what computers our community has and can plan weekly challenges that run on them:
+//   device type, browser and operating system with their versions, phone model, screen and window size,
+//   orientation, dark mode, reduced-motion setting, installed as an app, touch or mouse, CPU cores, memory,
+//   network type, bandwidth and data saver.
+// - How the pages are used, for analytics: page views and how they were opened (link, reload, back), clicks,
+//   scrolling, time on each page and section, hovers on prize cards, copying (character count only), the steps
+//   of the sign-up box (never the text before it is sent), page speed and errors.
+//
+// What it never collects: IP addresses (rate limits only hold them in memory), the email text before it is
+// sent, keystrokes, mouse trails or recordings. No third-party trackers.
 (() => {
   const pv = crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2);
   const t0 = performance.now();
@@ -25,13 +39,13 @@
     utm_term: q.get("utm_term"), utm_content: q.get("utm_content"), ref_param: q.get("ref"),
     tz: Intl.DateTimeFormat().resolvedOptions().timeZone, tz_offset: -new Date().getTimezoneOffset(),
     lang: navigator.language, langs: (navigator.languages || []).join(","),
-    screen: `${screen.width}x${screen.height}`, viewport: `${innerWidth}x${innerHeight}`, dpr: devicePixelRatio,
+    screen: `${screen.width}x${screen.height}`, viewport: `${innerWidth}x${innerHeight}`,
     orientation: mq("(orientation: portrait)") ? "portrait" : "landscape",
     dark: mq("(prefers-color-scheme: dark)"), reduced_motion: mq("(prefers-reduced-motion: reduce)"),
     pointer: mq("(pointer: coarse)") ? "coarse" : "fine", touch_points: navigator.maxTouchPoints || 0,
     cores: navigator.hardwareConcurrency, memory_gb: navigator.deviceMemory,
     net: conn.effectiveType, save_data: conn.saveData, downlink: conn.downlink, rtt: conn.rtt,
-    gpc: navigator.globalPrivacyControl, dnt: navigator.doNotTrack === "1", standalone: mq("(display-mode: standalone)"),
+    standalone: mq("(display-mode: standalone)"),
   });
   pageview(false);
   addEventListener("pageshow", (e) => e.persisted && pageview(true));

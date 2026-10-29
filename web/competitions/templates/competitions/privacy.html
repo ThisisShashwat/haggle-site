@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+
+{% block title %}What we collect{% endblock %}
+
+{% block content %}
+<section class="pt-10">
+  <h1 class="text-5xl font-bold tracking-tight">What we collect</h1>
+  <p class="mt-4 max-w-2xl text-lg text-base-content/70">haggle runs its own analytics. Nothing goes to other companies, and we never store your IP address.</p>
+</section>
+
+<section class="mt-10 grid gap-4 lg:grid-cols-2">
+  <div class="rounded-box border border-base-300 p-6">
+    <h2 class="flex items-center gap-2 text-xl font-bold">{% icon "person" "size-6 text-primary" %} When you sign up</h2>
+    <ul class="mt-3 list-disc space-y-1 pl-5 text-base-content/80">
+      <li>The email you type.</li>
+      <li>From Hack Club sign-in: your name, email, Hack Club ID, Slack ID and verification status.</li>
+      <li>After you sign in, your visits on that browser are linked to your account, so we can see how visitors go on to build and ship.</li>
+    </ul>
+    <p class="mt-3 text-sm text-base-content/60">Used to DM you at launch, add you to the Slack channels, and count sign-ups.</p>
+  </div>
+
+  <div class="rounded-box border border-base-300 p-6">
+    <h2 class="flex items-center gap-2 text-xl font-bold">{% icon "explore" "size-6 text-primary" %} Where you came from</h2>
+    <ul class="mt-3 list-disc space-y-1 pl-5 text-base-content/80">
+      <li>The page you landed on and the site that sent you.</li>
+      <li>Campaign tags and <code>?ref=</code> links.</li>
+      <li>Timezone, UTC offset, languages, and your country, worked out from your timezone (never your IP).</li>
+    </ul>
+    <p class="mt-3 text-sm text-base-content/60">Used to see which posts bring people and when people are around.</p>
+  </div>
+
+  <div class="rounded-box border border-base-300 p-6">
+    <h2 class="flex items-center gap-2 text-xl font-bold">{% icon "terminal" "size-6 text-primary" %} Your device</h2>
+    <ul class="mt-3 list-disc space-y-1 pl-5 text-base-content/80">
+      <li>Device type, browser and operating system, with their versions, and phone model.</li>
+      <li>Screen and window size, orientation, dark mode, reduced-motion setting, touch or mouse, whether the site is installed as an app.</li>
+      <li>CPU cores, memory, network type, bandwidth and data saver.</li>
+    </ul>
+    <p class="mt-3 text-sm text-base-content/60">Used to know what computers our community has, so the weekly challenges run on them.</p>
+  </div>
+
+  <div class="rounded-box border border-base-300 p-6">
+    <h2 class="flex items-center gap-2 text-xl font-bold">{% icon "analytics" "size-6 text-primary" %} How you use the site</h2>
+    <ul class="mt-3 list-disc space-y-1 pl-5 text-base-content/80">
+      <li>Page views and how they were opened (link, reload, back), clicks, scrolling, and time on each page and section.</li>
+      <li>Hovers on prize cards, and copying text (only how many characters).</li>
+      <li>The steps of the sign-up box, never what you type before you press RSVP.</li>
+      <li>Page speed and errors.</li>
+    </ul>
+    <p class="mt-3 text-sm text-base-content/60">Used for analytics: what works on the site and what confuses people.</p>
+  </div>
+</section>
+
+<section class="mt-4 grid gap-4 lg:grid-cols-2">
+  <div class="rounded-box bg-neutral p-6 text-neutral-content">
+    <h2 class="text-xl font-bold">What we never collect</h2>
+    <ul class="mt-3 list-disc space-y-1 pl-5 opacity-90">
+      <li>IP addresses (rate limits only hold them in memory).</li>
+      <li>The email text before it's sent.</li>
+      <li>Keystrokes, mouse trails or recordings.</li>
+      <li>Third-party trackers.</li>
+    </ul>
+  </div>
+
+  <div class="rounded-box border border-base-300 p-6">
+    <h2 class="text-xl font-bold">Cookies and who sees it</h2>
+    <ul class="mt-3 list-disc space-y-1 pl-5 text-base-content/80">
+      <li>Two cookies of our own: a random visitor ID (kept 2 years) and a session ID (ends after 30 idle minutes), plus the cookies that keep you signed in.</li>
+      <li>No advertising or third-party cookies.</li>
+      <li>Only the haggle organisers on our admin list can see this data, after signing in with Hack Club.</li>
+    </ul>
+  </div>
+</section>
+{% endblock %}

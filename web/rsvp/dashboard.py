@@ -479,10 +479,8 @@ def _who(events, visitors):
         _top("Network", Counter(d.get("net") for d in setups), kind="doughnut"),
         _top("Dark mode", flag("dark"), kind="doughnut"),
         _top("Touch or mouse", Counter(d.get("pointer") for d in setups), kind="doughnut"),
-        _top("Global Privacy Control on", flag("gpc"), kind="doughnut"),
         _top("CPU cores", Counter(d.get("cores") for d in setups)),
         _top("Memory (GB)", Counter(d.get("memory_gb") for d in setups)),
-        _top("Pixel ratio", Counter(d.get("dpr") for d in setups)),
         _top("Orientation", Counter(d.get("orientation") for d in setups), kind="doughnut"),
     ]
 
@@ -498,7 +496,6 @@ def _settings(events):
     med = lambda key: _p([d[key] for d in setups if isinstance(d.get(key), (int, float)) and not isinstance(d.get(key), bool)], .5)
     return _table("Browser settings (first visit of each visitor)", ["Setting", "Value"], [
         ["Dark mode", share(lambda d: d.get("dark"))], ["Reduced motion", share(lambda d: d.get("reduced_motion"))],
-        ["Do Not Track", share(lambda d: d.get("dnt"))], ["Global Privacy Control", share(lambda d: d.get("gpc"))],
         ["Data saver", share(lambda d: d.get("save_data"))], ["Installed as an app", share(lambda d: d.get("standalone"))],
         ["Touchscreen", share(lambda d: d.get("touch_points"))], ["More than one language set", share(lambda d: "," in str(d.get("langs", "")))],
         ["Median bandwidth (Mbps)", med("downlink") or "-"], ["Median round trip (ms)", med("rtt") if med("rtt") is not None else "-"],
