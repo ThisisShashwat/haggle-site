@@ -10,6 +10,7 @@ PRIZE_ROAD = (
     (40, "bg-hc-orange text-white"),
     (60, "bg-hc-blue text-white"),
     (80, "bg-hc-purple text-white"),
+    (100, "bg-hc-red text-white"),
 )
 
 # Everyone who ships this many hours gets free stickers. A thank-you, not a road prize.
