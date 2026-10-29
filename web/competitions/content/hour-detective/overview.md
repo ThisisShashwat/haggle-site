@@ -6,17 +6,13 @@ Some projects log way more hours than anyone actually worked. Editors left open 
 
 ### What you get
 
-The hour patterns of thousands of projects: hours logged, active days, work sessions, the longest session, how much happened between midnight and 5 AM, commits and lines changed. The training set tells you which ones were padded. The test set doesn't.
+A big CSV of projects, each one labelled padded or honest. Train on it, then judge a fresh batch with the labels hidden.
 
 ### What you do
 
-Build a detector. Give every project in the test set a probability that its hours were padded. Rank the padded ones above the honest ones and you climb the board.
+Build a detector. Give every project in the test set a probability that its hours were padded. The better your calls, the higher you climb.
 
-### How it's scored
-
-PR-AUC: it rewards catching the padded projects without accusing the honest ones.
-
-More details drop at launch.
+More details, including how it's scored, drop at launch.
 
 ### Submission
 

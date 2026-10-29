@@ -7,7 +7,7 @@
     <p class="line-clamp-1 text-sm text-base-content/70">{{ competition.subtitle }}</p>
   </div>
   <div class="flex items-center justify-between gap-3 border-t border-base-300 px-4 py-3 text-sm">
-    {% if competition.status == "upcoming" %}<span class="font-bold">{{ competition.metric.name }}</span>{% else %}<span class="flex items-center gap-1.5 text-base-content/60">{% icon "people-2" "size-4" %}{{ competition.participants|intcomma }}</span>{% endif %}
+    {% if competition.status == "upcoming" %}<span class="font-bold">{{ competition.kind }}</span>{% else %}<span class="flex items-center gap-1.5 text-base-content/60">{% icon "people-2" "size-4" %}{{ competition.participants|intcomma }}</span>{% endif %}
     <c-status :competition="competition" />
   </div>
 </a>
