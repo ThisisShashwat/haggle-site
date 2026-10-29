@@ -14,11 +14,11 @@ STEPS = (
 # Prize road: hours unlock a checkpoint, you pick 1 prize there. Prizes are not decided yet, so the site shows "?". See D26.
 PRIZE_ROAD = (
     # (hours, card style)
-    (20, "bg-hc-yellow text-base-content"),
-    (40, "bg-hc-orange text-white"),
-    (60, "bg-hc-blue text-white"),
-    (80, "bg-hc-purple text-white"),
-    (100, "bg-hc-red text-white"),
+    (5, "bg-hc-yellow text-base-content"),
+    (15, "bg-hc-orange text-white"),
+    (25, "bg-hc-blue text-white"),
+    (45, "bg-hc-purple text-white"),
+    (70, "bg-hc-red text-white"),
 )
 
 # Everyone who ships this many hours gets free stickers. A thank-you, not a road prize.
