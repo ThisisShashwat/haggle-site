@@ -243,13 +243,87 @@ def _page_table(events, views):
     return _table("Pages", ["Page", "Views", "Visitors", "Avg time", "Avg active", "Avg scroll", "Entries", "Exits"], rows)
 
 
-def _sources(since, visitors):
+def _sources(since, visitors, events):
     fresh = [v for v in visitors.values() if since is None or v.first_seen >= since]
+    tags = [e["data"] for e in events if e["name"] == "pageview"]
     return [
         _top("Where new visitors came from", Counter(v.referrer or "Direct" for v in fresh)),
-        _top("Campaigns (utm_source)", Counter(f"{v.utm_source} / {v.utm_medium}".strip(" /") for v in fresh if v.utm_source)),
+        _top("Campaigns (utm_source / utm_medium)", Counter(f"{v.utm_source} / {v.utm_medium}".strip(" /") for v in fresh if v.utm_source)),
+        _top("Campaign names (utm_campaign)", Counter(v.utm_campaign for v in fresh if v.utm_campaign)),
         _top("Landing pages", Counter(v.landing_path for v in fresh)),
+        _top("?ref= links", Counter(d.get("ref_param") for d in tags if d.get("ref_param"))),
+        _top("utm_content and utm_term", Counter(d.get("utm_content") or d.get("utm_term") for d in tags if d.get("utm_content") or d.get("utm_term"))),
     ]
+
+
+def _conversion(events, visitors):
+    """Which groups of visitors sign up best."""
+    emailed = {e["visitor_id"] for e in events if e["name"] == "rsvp_submit"}
+    signed = {e["visitor_id"] for e in events if e["name"] == "auth_done"}
+
+    def table(title, key):
+        groups = defaultdict(set)
+        for vid, v in visitors.items():
+            groups[key(v) or "(none)"].add(vid)
+        rows = sorted(groups.items(), key=lambda kv: -len(kv[1]))[:12]
+        return _table(title, ["Group", "Visitors", "Emails", "Sign-ups", "Sign-up rate"],
+                      [[g, len(vs), len(vs & emailed), len(vs & signed), f"{_pct(len(vs & signed), len(vs))}%"] for g, vs in rows])
+
+    return [
+        table("Sign-up rate by source", lambda v: v.referrer or "Direct"),
+        table("Sign-up rate by campaign", lambda v: v.utm_source and f"{v.utm_source} / {v.utm_medium}".strip(" /")),
+        table("Sign-up rate by country", lambda v: v.country),
+        table("Sign-up rate by device", lambda v: v.device),
+        table("Sign-up rate by browser", lambda v: v.browser),
+        table("Sign-up rate by landing page", lambda v: v.landing_path),
+    ]
+
+
+def _journeys(events, views):
+    """How sessions move through the site: paths, length, pages per session, days active, how pages were opened."""
+    trails, pages, length, days = defaultdict(list), Counter(), Counter(), defaultdict(set)
+    for e in events:
+        days[e["visitor_id"]].add(e["created"].date())
+        if e["name"] == "pageview":
+            pages[e["session"]] += 1
+            if trails[e["session"]][-1:] != [e["path"]]:
+                trails[e["session"]].append(e["path"])
+    for v in views.values():
+        length[v["session"]] += v["visible"]
+    spans = ["< 10 s", "10-30 s", "30-60 s", "1-3 min", "3-10 min", "10+ min"]
+    return {
+        "charts": [
+            _chart("Session length (tab visible)", "bar", spans, ("Sessions", _histogram([length[s] / 1000 for s in pages], [10, 30, 60, 180, 600], spans))),
+            _chart("Pages per session", "bar", ["1", "2", "3", "4", "5+"], ("Sessions", _histogram(pages.values(), [2, 3, 4, 5], ["1", "2", "3", "4", "5+"]))),
+            _chart("Days active per visitor", "bar", ["1", "2", "3", "4-6", "7+"],
+                   ("Visitors", _histogram([len(d) for d in days.values()], [2, 3, 4, 7], ["1", "2", "3", "4-6", "7+"]))),
+            _top("How pages were opened", Counter(e["data"].get("nav") for e in events if e["name"] == "pageview"), kind="doughnut"),
+        ],
+        "tables": [_table("Most common paths through the site", ["Path", "Sessions"],
+                          Counter(" → ".join(t) for t in trails.values() if t).most_common(15))],
+    }
+
+
+def _timing(events):
+    """How long after the home page loads people reach each moment."""
+    home = [e for e in events if e["path"] == "/"]
+
+    def at(name, test=lambda d: True, key="at"):
+        return [e["data"][key] for e in home if e["name"] == name and test(e["data"]) and isinstance(e["data"].get(key), (int, float))]
+
+    rows = [
+        ("First interaction", at("engage", key="first_input")),
+        ("Prize road on screen", at("section", lambda d: d.get("section") == "road")),
+        ("Podium on screen", at("section", lambda d: d.get("section") == "podium")),
+        ("FAQ on screen", at("section", lambda d: d.get("section") == "faq")),
+        ("Any click", at("click")),
+        ("FAQ question opened", at("faq", lambda d: d.get("open"))),
+        ("Clicked the email box", at("email_focus")),
+        ("Started typing an email", at("email_typed")),
+        ("Pressed RSVP", at("rsvp_click")),
+    ]
+    return _table("Time from home page load to...", ["Moment", "Median", "75th percentile", "Times"],
+                  [[label, _duration(_secs(_p(v, .5))), _duration(_secs(_p(v, .75))), len(v)] for label, v in rows])
 
 
 def _engagement(events, views):
@@ -261,6 +335,8 @@ def _engagement(events, views):
     for e in by["section"]:
         seen[(e["path"], e["data"].get("section"))].add(e["data"].get("pv"))
     home_sections = sorted({s for p, s in seen if p == "/"}, key=lambda s: -len(seen[("/", s)]))
+    prize_views = [v for v in views.values() if v["path"] == "/prizes/"]
+    prize_sections = sorted({s for p, s in seen if p == "/prizes/"}, key=lambda s: -len(seen[("/prizes/", s)]))
     dwell = {s: mean([v["sections"][s] for v in home if v["sections"][s]] or [0]) for s in home_sections}
     scroll = [_pct(sum(1 for e in by["scroll"] if e["path"] == "/" and e["data"].get("depth") == d), len(home)) for d in (25, 50, 75, 100)]
     hovers = defaultdict(list)
@@ -273,6 +349,8 @@ def _engagement(events, views):
     return {
         "charts": [
             _chart("Home sections seen (% of home views)", "bar", home_sections, ("Seen", [_pct(len(seen[("/", s)]), len(home)) for s in home_sections]), horizontal=True),
+            _chart("Prizes page sections seen (% of prizes views)", "bar", prize_sections,
+                   ("Seen", [_pct(len(seen[("/prizes/", s)]), len(prize_views)) for s in prize_sections]), horizontal=True),
             _chart("Seconds each home section was on screen (avg)", "bar", home_sections, ("Seconds", [_secs(dwell[s]) for s in home_sections]), horizontal=True),
             _chart("How far down the home page people scroll", "bar", ["25%", "50%", "75%", "100%"], ("% of home views", scroll)),
             _top("FAQ questions opened", Counter(e["data"].get("q") for e in by["faq"] if e["data"].get("open"))),
@@ -298,7 +376,9 @@ def _engagement(events, views):
                 ["Median time in the box", _duration(_secs(median([t for t in typing if t] or [0])))],
             ]),
             _table("Other actions", ["Action", "Count"], [
-                ["Copied text", len(by["copy"])], ["Printed", len(by["print"])],
+                ["Copied text", len(by["copy"])], ["Characters copied (total)", sum(e["data"].get("chars", 0) for e in by["copy"])],
+                ["Printed", len(by["print"])], ["FAQ questions closed again", sum(1 for e in by["faq"] if not e["data"].get("open"))],
+                ["Links out of the site", len(by["outbound"])],
                 ["Reloads", sum(1 for e in by["pageview"] if e["data"].get("nav") == "reload")],
                 ["Back or forward", sum(1 for e in by["pageview"] if str(e["data"].get("nav", "")).startswith("back"))],
             ]),
@@ -359,6 +439,8 @@ def _signups(events, rsvps, people, browsers):
             _chart("Visits before signing up", "bar", ["1", "2", "3", "4", "5+"], ("People", _histogram(before, [2, 3, 4, 5], ["1", "2", "3", "4", "5+"]))),
             _top("Email providers", Counter(d.get("domain") for d in by["rsvp_submit"]), kind="doughnut"),
             _top("Hack Club verification", Counter(d.get("verification") or "unknown" for d in by["auth_done"]), kind="doughnut"),
+            _top("YSWS eligible", Counter("eligible" if d.get("ysws_eligible") else "not eligible" for d in by["auth_done"]), kind="doughnut"),
+            _chart("Browsers per signed-up person", "bar", ["1", "2", "3+"], ("People", _histogram(devices, [2, 3], ["1", "2", "3+"]))),
         ],
         "tables": [
             _table("Sign-in and Slack problems", ["What", "Count"], [
@@ -399,7 +481,30 @@ def _who(events, visitors):
         _top("Touch or mouse", Counter(d.get("pointer") for d in setups), kind="doughnut"),
         _top("Global Privacy Control on", flag("gpc"), kind="doughnut"),
         _top("CPU cores", Counter(d.get("cores") for d in setups)),
+        _top("Memory (GB)", Counter(d.get("memory_gb") for d in setups)),
+        _top("Pixel ratio", Counter(d.get("dpr") for d in setups)),
+        _top("Orientation", Counter(d.get("orientation") for d in setups), kind="doughnut"),
     ]
+
+
+def _settings(events):
+    """Everything else the browser reported on each visitor's first page view."""
+    first = {}
+    for e in events:
+        if e["name"] == "pageview":
+            first.setdefault(e["visitor_id"], e["data"])
+    setups = list(first.values())
+    share = lambda test: f"{_pct(sum(1 for d in setups if test(d)), len(setups))}%"
+    med = lambda key: _p([d[key] for d in setups if isinstance(d.get(key), (int, float)) and not isinstance(d.get(key), bool)], .5)
+    return _table("Browser settings (first visit of each visitor)", ["Setting", "Value"], [
+        ["Dark mode", share(lambda d: d.get("dark"))], ["Reduced motion", share(lambda d: d.get("reduced_motion"))],
+        ["Do Not Track", share(lambda d: d.get("dnt"))], ["Global Privacy Control", share(lambda d: d.get("gpc"))],
+        ["Data saver", share(lambda d: d.get("save_data"))], ["Installed as an app", share(lambda d: d.get("standalone"))],
+        ["Touchscreen", share(lambda d: d.get("touch_points"))], ["More than one language set", share(lambda d: "," in str(d.get("langs", "")))],
+        ["Median bandwidth (Mbps)", med("downlink") or "-"], ["Median round trip (ms)", med("rtt") if med("rtt") is not None else "-"],
+        ["Median CPU cores", med("cores") or "-"], ["Median memory (GB)", med("memory_gb") or "-"],
+        ["Median UTC offset (hours)", round(med("tz_offset") / 60, 1) if med("tz_offset") is not None else "-"],
+    ])
 
 
 def _speed(events):
@@ -431,15 +536,16 @@ def build(days):
     now, since, events, visitors, starts = _load(days)
     views = _pages(events)
     rsvps, people, browsers = _people()
-    engagement = _engagement(events, views)
+    engagement, journeys = _engagement(events, views), _journeys(events, views)
     back, signups = _coming_back(now, visitors, starts, rsvps, people), _signups(events, rsvps, people, browsers)
     groups = [
         {"title": "Traffic", "charts": _over_time(now, since, events, visitors), "tables": [_page_table(events, views)]},
-        {"title": "Where visitors come from", "charts": _sources(since, visitors), "tables": []},
-        {"title": "What they do", **engagement},
+        {"title": "How they move through the site", **journeys},
+        {"title": "Where visitors come from", "charts": _sources(since, visitors, events), "tables": _conversion(events, visitors)},
+        {"title": "What they do", "charts": engagement["charts"], "tables": [_timing(events), *engagement["tables"]]},
         {"title": "Coming back", **back},
         {"title": "Sign-ups", "charts": signups["charts"], "tables": signups["tables"]},
-        {"title": "Who they are", "charts": _who(events, visitors), "tables": []},
+        {"title": "Who they are", "charts": _who(events, visitors), "tables": [_settings(events)]},
         {"title": "Speed and problems", "charts": [], "tables": [_speed(events), *_problems(events)]},
     ]
     charts = [chart for group in groups for chart in group["charts"]]

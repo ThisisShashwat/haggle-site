@@ -106,7 +106,7 @@
       <tbody>
         {% for e in feed %}
         <tr><td class="whitespace-nowrap">{{ e.created|date:"d M H:i:s" }}</td><td><a class="link" href="{% url 'visitor' e.visitor_id %}">{{ e.visitor_id|truncatechars:9 }}</a></td>
-          <td class="font-bold">{{ e.name }}</td><td>{{ e.path }}</td><td class="max-w-md truncate text-base-content/60">{{ e.data }}</td></tr>
+          <td class="font-bold">{{ e.name }}</td><td>{{ e.path }}</td><td class="max-w-md truncate text-base-content/60" title="{{ e.details }}">{{ e.details }}</td></tr>
         {% endfor %}
       </tbody>
     </table>

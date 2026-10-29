@@ -144,6 +144,7 @@ def visitor_view(request, vid):
     return render(request, "rsvp/visitor.html", {
         "visitor": visitor,
         "browsers": browsers.order_by("first_seen"),
+        "first_seen": min(b.first_seen for b in browsers), "last_seen": max(b.last_seen for b in browsers),
         "rsvp": rsvp,
         "events": Event.objects.filter(visitor__in=browsers).select_related("visitor")[:1000],
     })

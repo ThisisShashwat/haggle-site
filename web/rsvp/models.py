@@ -47,6 +47,10 @@ class Event(models.Model):
     def __str__(self):
         return f"{self.name} {self.path}"
 
+    @property
+    def details(self):
+        return ", ".join(f"{key}: {value}" for key, value in self.data.items() if key != "pv")
+
 
 class RSVP(models.Model):
     email = models.EmailField()

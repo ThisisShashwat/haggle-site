@@ -9,9 +9,9 @@
 </section>
 
 <section class="mt-6 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-  <div class="rounded-box border border-base-300 p-3"><p class="text-base-content/50">First seen</p><p class="font-bold">{{ visitor.first_seen|date:"d M Y H:i" }}</p></div>
-  <div class="rounded-box border border-base-300 p-3"><p class="text-base-content/50">Last seen</p><p class="font-bold">{{ visitor.last_seen|date:"d M Y H:i" }}</p></div>
-  <div class="rounded-box border border-base-300 p-3"><p class="text-base-content/50">Came from</p><p class="font-bold">{{ visitor.referrer|default:"Direct" }} {{ visitor.utm_source }}</p></div>
+  <div class="rounded-box border border-base-300 p-3"><p class="text-base-content/50">First seen</p><p class="font-bold">{{ first_seen|date:"d M Y H:i" }}</p></div>
+  <div class="rounded-box border border-base-300 p-3"><p class="text-base-content/50">Last seen</p><p class="font-bold">{{ last_seen|date:"d M Y H:i" }}</p></div>
+  <div class="rounded-box border border-base-300 p-3"><p class="text-base-content/50">Came from</p><p class="font-bold">{{ visitor.referrer|default:"Direct" }}{% if visitor.utm_source %} · {{ visitor.utm_source }} / {{ visitor.utm_medium }}{% endif %}</p></div>
   <div class="rounded-box border border-base-300 p-3"><p class="text-base-content/50">Landed on</p><p class="font-bold">{{ visitor.landing_path }}</p></div>
   <div class="rounded-box border border-base-300 p-3"><p class="text-base-content/50">Where</p><p class="font-bold">{{ visitor.country|default:"-" }} · {{ visitor.timezone|default:"-" }} · {{ visitor.language }}</p></div>
   <div class="rounded-box border border-base-300 p-3"><p class="text-base-content/50">Device</p><p class="font-bold">{{ visitor.device }} {{ visitor.device_model }} · {{ visitor.screen }}</p></div>
@@ -35,7 +35,7 @@
       <thead><tr><th>When</th><th>Browser</th><th>Session</th><th>Event</th><th>Page</th><th>Details</th></tr></thead>
       <tbody>
         {% for e in events %}
-        <tr><td class="whitespace-nowrap">{{ e.created|date:"d M H:i:s" }}</td><td class="whitespace-nowrap">{{ e.visitor.device }} {{ e.visitor.browser }}</td><td>{{ e.session|truncatechars:7 }}</td><td class="font-bold">{{ e.name }}</td><td>{{ e.path }}</td><td class="max-w-xl truncate text-base-content/60">{{ e.data }}</td></tr>
+        <tr><td class="whitespace-nowrap">{{ e.created|date:"d M H:i:s" }}</td><td class="whitespace-nowrap">{{ e.visitor.device }} {{ e.visitor.browser }}</td><td>{{ e.session|truncatechars:7 }}</td><td class="font-bold">{{ e.name }}</td><td>{{ e.path }}</td><td class="max-w-xl truncate text-base-content/60" title="{{ e.details }}">{{ e.details }}</td></tr>
         {% endfor %}
       </tbody>
     </table>
