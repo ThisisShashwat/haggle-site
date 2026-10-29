@@ -3,6 +3,14 @@ from django.shortcuts import redirect, render
 
 from . import catalog, leaderboard
 
+# How a week works, shown under the hero: (label, icon, circle style).
+STEPS = (
+    ("Get the data", "download", "bg-hc-yellow text-base-content"),
+    ("Build a detector", "code", "bg-hc-orange text-white"),
+    ("Catch the fraudsters", "search", "bg-hc-red text-white"),
+    ("Climb the leaderboard", "leader", "bg-hc-blue text-white"),
+)
+
 # Prize road: hours unlock a checkpoint, you pick 1 prize there. Prizes are not decided yet, so the site shows "?". See D26.
 PRIZE_ROAD = (
     # (hours, card style)
@@ -74,6 +82,7 @@ def home(request):
     return render(request, "competitions/home.html", {
         "nav": "home",
         "rsvp": _rsvp(),
+        "steps": STEPS,
         "weeks": catalog.all_competitions(),
         "prize_road": PRIZE_ROAD,
         "sticker_hours": STICKER_HOURS,
