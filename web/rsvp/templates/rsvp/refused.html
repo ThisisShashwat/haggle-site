@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+
+{% block title %}Not an admin{% endblock %}
+
+{% block content %}
+<section class="mt-10 max-w-xl rounded-box border border-base-300 p-8">
+  <h1 class="text-3xl font-bold">This account isn't an admin.</h1>
+  <p class="mt-2 text-base-content/70">Signed in with Hack Club, but not on the admin list.</p>
+  <a href="{% url 'home' %}" class="btn btn-primary mt-6">Back to the site</a>
+</section>
+{% endblock %}

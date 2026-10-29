@@ -132,7 +132,7 @@ class SignUp(TestCase):
 
     def test_bad_email_is_rejected(self):
         response = self.client.post("/rsvp/", {"email": "nope"})
-        self.assertEqual(response.url, "/#rsvp")
+        self.assertEqual(response.url, "/")
         self.assertFalse(RSVP.objects.exists())
 
     def test_cancelled_sign_in_keeps_the_email(self):

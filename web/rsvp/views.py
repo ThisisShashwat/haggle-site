@@ -9,7 +9,7 @@ from django.contrib.auth.views import redirect_to_login
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
-from django.http import HttpResponse, HttpResponseForbidden
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
@@ -56,7 +56,7 @@ def submit(request):
     except ValidationError:
         tracking.track(request, "rsvp_invalid")
         messages.error(request, "That email doesn't look right.")
-        return redirect("/#rsvp")
+        return redirect("home")  # the top of the page, where the message shows
     rsvp = RSVP.objects.filter(email=email).first()
     tracking.track(request, "rsvp_submit", domain=email.rsplit("@", 1)[-1], repeat=bool(rsvp))
     rsvp = rsvp or RSVP.objects.create(email=email, visitor=tracking.visitor(request))
@@ -85,14 +85,14 @@ def callback(request):
         if purpose == "rsvp":
             tracking.track(request, "auth_fail", error=str(error))
         messages.error(request, "Sign-in didn't finish. Your email is saved, try again any time.")
-        return redirect("/#rsvp")
+        return redirect("home")
     return _admin_signed_in(request, person) if purpose == "admin" else _rsvp_signed_in(request, person)
 
 
 def _admin_signed_in(request, person):
     ids = hackclub.identifiers(person)
     if not hackclub.on_admin_list(ids):
-        return HttpResponseForbidden("This Hack Club account is not on the admin list.")
+        return render(request, "rsvp/refused.html", status=403)
     user, _ = User.objects.get_or_create(username=person["sub"])
     user.first_name, user.email = person.get("name", "")[:150], person.get("email", "")
     user.is_staff = user.is_superuser = True
