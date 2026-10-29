@@ -1,14 +1,21 @@
 import os
+import sys
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
-SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "dev-only-not-secret")
-DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1"
+# Debug is on only for the local dev server (or DJANGO_DEBUG=1). A real server (gunicorn) runs in production mode.
+DEBUG = os.environ.get("DJANGO_DEBUG", "1" if "runserver" in sys.argv else "0") == "1"
+DEV_KEY = "dev-only-not-secret"
+SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", DEV_KEY)
+if not DEBUG and SECRET_KEY == DEV_KEY and not sys.argv[0].endswith("manage.py"):
+    raise ImproperlyConfigured("Set DJANGO_SECRET_KEY before serving the site in production.")
 ALLOWED_HOSTS = os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
+CSRF_TRUSTED_ORIGINS = [o for o in os.environ.get("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",") if o]
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -26,6 +33,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -77,6 +85,24 @@ USE_TZ = True
 
 STATIC_URL = "static/"
 STATICFILES_DIRS = [BASE_DIR / "assets"]
+STATIC_ROOT = BASE_DIR / "staticfiles"  # filled by collectstatic, served by WhiteNoise
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"},
+}
+
+# Production: cookies only over HTTPS, HSTS, and trust the host's proxy for HTTPS (it must strip the
+# header from outside requests, which hosting platforms do). Set DJANGO_SSL_REDIRECT=1 if the host
+# does not already force HTTPS.
+if not DEBUG:
+    SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = True
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SECURE_HSTS_SECONDS = 365 * 86400
+    SECURE_SSL_REDIRECT = os.environ.get("DJANGO_SSL_REDIRECT", "0") == "1"
+
+# Rate limits count per client IP (never stored). Behind a proxy, set RATELIMIT_IP_META_KEY to the
+# header that carries the real client IP, or every visitor shares one limit.
+RATELIMIT_IP_META_KEY = os.environ.get("RATELIMIT_IP_META_KEY") or None
 
 TAILWIND_CLI_USE_DAISY_UI = True
 TAILWIND_CLI_VERSION = "2.10.34"  # tailwind-cli-extra: Tailwind 4.3.3 + daisyUI 5.7.50
@@ -84,6 +110,7 @@ TAILWIND_CLI_SRC_CSS = "styles/app.css"
 TAILWIND_CLI_DIST_CSS = "css/app.css"
 
 # Hack Club Auth (auth.hackclub.com, OpenID Connect). Create an app there; its redirect URI is /auth/callback/.
+HCA_METADATA_URL = os.environ.get("HCA_METADATA_URL", "https://auth.hackclub.com/.well-known/openid-configuration")
 AUTHLIB_OAUTH_CLIENTS = {
     "hackclub": {
         "client_id": os.environ.get("HCA_CLIENT_ID", ""),
@@ -91,8 +118,9 @@ AUTHLIB_OAUTH_CLIENTS = {
     }
 }
 LOGIN_URL = "admin_signin"
-# Who may open /admin/: Hack Club ids, emails or Slack ids, comma separated.
-DASHBOARD_ADMINS = set(filter(None, os.environ.get("DASHBOARD_ADMINS", "").split(",")))
+# Who may open /admin/: Hack Club ids, emails or Slack ids, comma separated. Empty means nobody.
+DASHBOARD_ADMINS = {a.strip().lower() for a in os.environ.get("DASHBOARD_ADMINS", "").split(",") if a.strip()}
+ADMIN_SESSION_HOURS = 8
 
 # Slack bot: SLACK_CHANNELS are the channels the "add me" button joins (ids, comma separated);
 # SLACK_LOG_CHANNEL is the private channel that gets one message per sign-up. The bot must be in all of them.

@@ -1,7 +1,7 @@
 from django.http import Http404
 from django.shortcuts import redirect, render
 
-from rsvp.models import RSVP
+from rsvp.models import signed_up_count
 
 from . import catalog, leaderboard
 
@@ -77,8 +77,7 @@ KAGGLE_GUIDES = (
 
 
 def _rsvp():
-    count = RSVP.objects.filter(signed_in_at__isnull=False).count()
-    return {"count": count, "goal": catalog.RSVP_GOAL, "launched": catalog.LAUNCHED}
+    return {"count": signed_up_count(), "goal": catalog.RSVP_GOAL, "launched": catalog.LAUNCHED}
 
 
 def home(request):

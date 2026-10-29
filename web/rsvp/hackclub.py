@@ -10,7 +10,7 @@ SCOPES = "openid profile email slack_id verification_status"
 oauth = OAuth()
 oauth.register(  # client id and secret come from AUTHLIB_OAUTH_CLIENTS in settings
     "hackclub",
-    server_metadata_url="https://auth.hackclub.com/.well-known/openid-configuration",
+    server_metadata_url=settings.HCA_METADATA_URL,
     client_kwargs={"scope": SCOPES},
 )
 
@@ -35,7 +35,10 @@ def finish_signin(request):
         raise SignInFailed(error.error) from error
 
 
-def is_admin(person):
-    """Admins are listed in DASHBOARD_ADMINS by Hack Club id, email or Slack id."""
-    ids = {person.get(key) for key in ("sub", "email", "slack_id")} - {None, ""}
-    return bool(ids & settings.DASHBOARD_ADMINS)
+def identifiers(person):
+    """The ids an admin can be listed under: Hack Club id, email, Slack id (compared without case)."""
+    return sorted({str(person[key]).lower() for key in ("sub", "email", "slack_id") if person.get(key)})
+
+
+def on_admin_list(ids):
+    return bool(set(ids) & settings.DASHBOARD_ADMINS)

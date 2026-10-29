@@ -2,6 +2,7 @@ import json
 from unittest import mock
 
 from django.contrib.auth.models import User
+from django.core.cache import cache
 from django.http import HttpResponseRedirect
 from django.test import TestCase, override_settings
 
@@ -14,6 +15,9 @@ TO_HACK_CLUB = HttpResponseRedirect("https://auth.hackclub.com/oauth/authorize")
 
 
 class Tracking(TestCase):
+    def setUp(self):
+        cache.clear()
+
     def beacon(self, payload, ua=CHROME):
         return self.client.post("/t/", json.dumps(payload), content_type="text/plain", headers={"User-Agent": ua})
 
@@ -45,9 +49,20 @@ class Tracking(TestCase):
         self.assertEqual(Event.objects.get().name, "not_found")
 
 
-@override_settings(SLACK_BOT_TOKEN="", DASHBOARD_ADMINS={"U0ADMIN"})
+def sign_in_admin(client, person):
+    with mock.patch("rsvp.hackclub.redirect_to_signin", return_value=TO_HACK_CLUB):
+        client.get("/auth/admin/")
+    with mock.patch("rsvp.hackclub.finish_signin", return_value=person):
+        return client.get("/auth/callback/?code=x&state=y")
+
+
+ADMIN = {**PERSON, "sub": "ident!boss", "slack_id": "U0ADMIN", "email": "boss@example.com"}
+
+
+@override_settings(SLACK_BOT_TOKEN="", DASHBOARD_ADMINS={"u0admin"})
 class SignUp(TestCase):
     def setUp(self):
+        cache.clear()
         self.client.defaults["HTTP_USER_AGENT"] = CHROME
 
     def rsvp_and_sign_in(self, person=PERSON):
@@ -91,8 +106,7 @@ class SignUp(TestCase):
         browsers = Visitor.objects.filter(hca_id="ident!abc123")
         self.assertEqual(browsers.count(), 2)
         self.assertEqual(RSVP.objects.count(), 1)
-        admin = User.objects.create(username="admin", is_staff=True)
-        self.client.force_login(admin)
+        sign_in_admin(self.client, ADMIN)
         page = self.client.get(f"/admin/visitors/{laptop}/")
         self.assertContains(page, "Their browsers")
         self.assertEqual({e.visitor_id for e in page.context["events"]}, set(browsers.values_list("id", flat=True)))
@@ -102,6 +116,19 @@ class SignUp(TestCase):
     def test_no_slack_linked(self):
         self.rsvp_and_sign_in({k: v for k, v in PERSON.items() if k != "slack_id"})
         self.assertIn("Join Hack Club Slack", self.client.get("/rsvp/done/").content.decode())
+
+    def test_home_count_is_cached_and_cleared_by_a_new_sign_up(self):
+        self.assertEqual(self.client.get("/").context["rsvp"]["count"], 0)
+        RSVP.objects.create(email="x@example.com", signed_in_at="2026-10-29T00:00Z")  # not through the flow: stays cached
+        self.assertEqual(self.client.get("/").context["rsvp"]["count"], 0)
+        self.rsvp_and_sign_in()
+        self.assertEqual(self.client.get("/").context["rsvp"]["count"], 2)
+
+    def test_rsvp_spam_is_rate_limited(self):
+        with mock.patch("rsvp.hackclub.redirect_to_signin", return_value=TO_HACK_CLUB):
+            codes = [self.client.post("/rsvp/", {"email": f"a{i}@example.com"}).status_code for i in range(31)]
+        self.assertEqual(codes[:30], [302] * 30)
+        self.assertEqual(codes[30], 403)
 
     def test_bad_email_is_rejected(self):
         response = self.client.post("/rsvp/", {"email": "nope"})
@@ -118,13 +145,13 @@ class SignUp(TestCase):
         self.assertEqual(Event.objects.get(name="auth_fail").data["error"], "access_denied")
 
 
-@override_settings(DASHBOARD_ADMINS={"U0ADMIN"})
+@override_settings(DASHBOARD_ADMINS={"u0admin", "chief@example.com"})
 class Dashboard(TestCase):
+    def setUp(self):
+        cache.clear()
+
     def sign_in_admin(self, person):
-        with mock.patch("rsvp.hackclub.redirect_to_signin", return_value=TO_HACK_CLUB):
-            self.client.get("/auth/admin/")
-        with mock.patch("rsvp.hackclub.finish_signin", return_value=person):
-            return self.client.get("/auth/callback/?code=x&state=y")
+        return sign_in_admin(self.client, person)
 
     def test_needs_hack_club_sign_in(self):
         self.assertTrue(self.client.get("/admin/").url.startswith("/auth/admin/"))
@@ -132,6 +159,24 @@ class Dashboard(TestCase):
 
     def test_strangers_are_refused(self):
         self.assertEqual(self.sign_in_admin(PERSON).status_code, 403)
+        self.assertFalse(User.objects.exists())
+        self.assertTrue(self.client.get("/admin/").url.startswith("/auth/admin/"))
+
+    def test_email_on_the_list_works_whatever_the_case(self):
+        self.assertRedirects(self.sign_in_admin({**PERSON, "sub": "ident!chief", "email": "Chief@Example.com"}), "/admin/")
+
+    def test_staff_without_hack_club_allowlist_sign_in_get_nothing(self):
+        self.client.force_login(User.objects.create(username="sneaky", is_staff=True, is_superuser=True))
+        self.assertTrue(self.client.get("/admin/").url.startswith("/auth/admin/"))
+        self.assertNotEqual(self.client.get("/admin/db/rsvp/rsvp/").status_code, 200)
+
+    def test_removing_someone_from_the_list_locks_them_out_at_once(self):
+        self.sign_in_admin(ADMIN)
+        self.assertEqual(self.client.get("/admin/").status_code, 200)
+        self.assertEqual(self.client.get("/admin/db/rsvp/rsvp/").status_code, 200)
+        with override_settings(DASHBOARD_ADMINS={"someone-else"}):
+            self.assertTrue(self.client.get("/admin/").url.startswith("/auth/admin/"))
+        self.assertTrue(self.client.get("/admin/").url.startswith("/auth/admin/"))  # and the session is gone
 
     def test_admin_sees_everything(self):
         self.client.get("/", headers={"User-Agent": CHROME})
@@ -140,7 +185,7 @@ class Dashboard(TestCase):
                            ("click", {"pv": "p1", "text": "RSVP", "x": 40, "y": 300}), ("speed", {"pv": "p1", "lcp": 900})):
             self.client.post("/t/", json.dumps({"name": name, "path": "/", "data": data}), content_type="text/plain",
                              headers={"User-Agent": CHROME})
-        self.assertRedirects(self.sign_in_admin({**PERSON, "slack_id": "U0ADMIN"}), "/admin/")
+        self.assertRedirects(self.sign_in_admin(ADMIN), "/admin/")
         for days in ("1", "7", "30", "0"):
             page = self.client.get(f"/admin/?days={days}")
             self.assertEqual(page.status_code, 200)

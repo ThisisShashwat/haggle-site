@@ -1,5 +1,8 @@
+from django.core.cache import cache
 from django.db import models
 from django.utils import timezone
+
+COUNT_KEY = "rsvp-count"
 
 
 class Visitor(models.Model):
@@ -71,3 +74,8 @@ class RSVP(models.Model):
 
     def __str__(self):
         return self.name or self.email
+
+
+def signed_up_count():
+    """Signed-in RSVPs for the home page bar. Cached for a minute; a new sign-up clears it at once."""
+    return cache.get_or_set(COUNT_KEY, lambda: RSVP.objects.filter(signed_in_at__isnull=False).count(), 60)

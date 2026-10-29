@@ -1,7 +1,12 @@
+from datetime import timedelta
+from functools import wraps
+
+from django.conf import settings
 from django.contrib import messages
-from django.contrib.admin.views.decorators import staff_member_required
-from django.contrib.auth import login
+from django.contrib.auth import login, logout
 from django.contrib.auth.models import User
+from django.contrib.auth.views import redirect_to_login
+from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.http import HttpResponse, HttpResponseForbidden
@@ -9,21 +14,40 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
+from django_ratelimit.decorators import ratelimit
 
 from . import dashboard, hackclub, slack, tracking
-from .models import RSVP, Event, Visitor
+from .models import COUNT_KEY, RSVP, Event, Visitor
 
-admin_only = staff_member_required(login_url="admin_signin")
+
+def is_admin(request):
+    """Signed in through the admin sign-in AND still on DASHBOARD_ADMINS. Checked on every request, so
+    removing someone from the list locks them out at once, even mid-session."""
+    user = request.user
+    return user.is_active and user.is_staff and hackclub.on_admin_list(request.session.get("admin_ids", []))
+
+
+def admin_only(view):
+    @wraps(view)
+    def wrapped(request, *args, **kwargs):
+        if not is_admin(request):
+            if request.user.is_authenticated:
+                logout(request)
+            return redirect_to_login(request.get_full_path(), "admin_signin")
+        return view(request, *args, **kwargs)
+    return wrapped
 
 
 @csrf_exempt
 @require_POST
+@ratelimit(key="ip", rate="600/m", block=True)
 def beacon(request):
     tracking.ingest(request)
     return HttpResponse(status=204)
 
 
 @require_POST
+@ratelimit(key="ip", rate="30/m", block=True)
 def submit(request):
     """Save the typed email, then send the person to Hack Club sign-in."""
     email = request.POST.get("email", "").strip().lower()
@@ -40,6 +64,7 @@ def submit(request):
     return _signin(request, "rsvp")
 
 
+@ratelimit(key="ip", rate="30/m", block=True)
 def admin_signin(request):
     return _signin(request, "admin")
 
@@ -51,6 +76,7 @@ def _signin(request, purpose):
     return hackclub.redirect_to_signin(request)
 
 
+@ratelimit(key="ip", rate="30/m", block=True)
 def callback(request):
     purpose = request.session.pop("signin_for", "rsvp")
     try:
@@ -64,13 +90,17 @@ def callback(request):
 
 
 def _admin_signed_in(request, person):
-    if not hackclub.is_admin(person):
+    ids = hackclub.identifiers(person)
+    if not hackclub.on_admin_list(ids):
         return HttpResponseForbidden("This Hack Club account is not on the admin list.")
     user, _ = User.objects.get_or_create(username=person["sub"])
     user.first_name, user.email = person.get("name", "")[:150], person.get("email", "")
     user.is_staff = user.is_superuser = True
+    user.set_unusable_password()  # Hack Club sign-in is the only way in
     user.save()
     login(request, user)
+    request.session["admin_ids"] = ids
+    request.session.set_expiry(timedelta(hours=settings.ADMIN_SESSION_HOURS))
     return redirect("dashboard")
 
 
@@ -95,6 +125,7 @@ def _rsvp_signed_in(request, person):
     tracking.track(request, "auth_done", new=new, has_slack=bool(rsvp.slack_id),
                    verification=rsvp.verification_status, ysws_eligible=bool(rsvp.ysws_eligible))
     if new:
+        cache.delete(COUNT_KEY)
         slack.log_signup(rsvp, RSVP.objects.filter(signed_in_at__isnull=False).count())
     return redirect("rsvp_done")
 
@@ -112,6 +143,7 @@ def done(request):
 
 
 @require_POST
+@ratelimit(key="ip", rate="10/m", block=True)
 def join_slack(request):
     rsvp = _signed_in_rsvp(request)
     if not (rsvp and rsvp.slack_id):

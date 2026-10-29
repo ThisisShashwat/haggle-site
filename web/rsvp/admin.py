@@ -1,6 +1,10 @@
 from django.contrib import admin
 
 from .models import RSVP, Event, Visitor
+from .views import is_admin
+
+# Django's own admin (/admin/db/) uses the same rule as the dashboard: Hack Club sign-in plus the allowlist.
+admin.site.has_permission = is_admin
 
 
 @admin.register(RSVP)

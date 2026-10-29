@@ -24,8 +24,9 @@ def visitor_cookies(get_response):
         response = get_response(request)
         if response.status_code == 404 and "." not in request.path.rsplit("/", 1)[-1]:
             track(request, "not_found")
-        response.set_cookie(VISITOR_COOKIE, request.vid, max_age=TWO_YEARS, samesite="Lax")
-        response.set_cookie(SESSION_COOKIE, request.sid, max_age=THIRTY_MINUTES, samesite="Lax")
+        secure = request.is_secure()
+        response.set_cookie(VISITOR_COOKIE, request.vid, max_age=TWO_YEARS, samesite="Lax", httponly=True, secure=secure)
+        response.set_cookie(SESSION_COOKIE, request.sid, max_age=THIRTY_MINUTES, samesite="Lax", httponly=True, secure=secure)
         return response
 
     return middleware
