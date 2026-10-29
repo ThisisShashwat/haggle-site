@@ -24,10 +24,18 @@ class Tracking(TestCase):
         self.assertEqual((visitor.country, visitor.timezone, visitor.device, visitor.browser), ("IN", "Asia/Kolkata", "desktop", "Chrome"))
         self.assertEqual(Event.objects.get().data["screen"], "390x844")
 
+    def test_old_timezone_names_and_language_region_give_a_country(self):
+        self.beacon({"name": "pageview", "path": "/", "data": {"tz": "Asia/Calcutta"}})
+        self.assertEqual(Visitor.objects.get().country, "IN")
+        Visitor.objects.all().delete()
+        self.beacon({"name": "pageview", "path": "/", "data": {"tz": "Mars/Base", "lang": "pt-BR"}})
+        self.assertEqual(Visitor.objects.get().country, "BR")
+
     def test_unknown_events_bots_and_server_only_names_are_dropped(self):
         self.beacon({"name": "auth_done", "path": "/"})
         self.beacon({"name": "nonsense", "path": "/"})
         self.beacon({"name": "pageview", "path": "/"}, ua="Googlebot/2.1 (+http://www.google.com/bot.html)")
+        self.beacon({"name": "pageview", "path": "/"}, ua=CHROME.replace("Chrome/", "HeadlessChrome/"))
         self.client.post("/t/", "not json", content_type="text/plain")
         self.assertFalse(Event.objects.exists())
 

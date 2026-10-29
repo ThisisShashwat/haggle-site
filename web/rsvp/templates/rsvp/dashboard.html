@@ -58,7 +58,8 @@
     {% for chart in group.charts %}
     <div class="rounded-box border border-base-300 p-4 {% if chart.wide %}lg:col-span-2{% endif %}">
       <p class="font-bold">{{ chart.title }}</p>
-      <div class="mt-3 h-64"><canvas data-chart="{{ chart.id }}"></canvas></div>
+      {% if chart.labels or chart.type == "scatter" %}<div class="mt-3 h-64"><canvas data-chart="{{ chart.id }}"></canvas></div>
+      {% else %}<p class="mt-3 text-sm text-base-content/50">Nothing yet</p>{% endif %}
     </div>
     {% endfor %}
   </div>
