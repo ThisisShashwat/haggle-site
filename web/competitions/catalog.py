@@ -104,7 +104,7 @@ def all_competitions():
             metric=Metric("PR-AUC", True, 0.18, 0.86),
             id_column="project_id", target_column="is_padded", test_rows=10_000,
             files=(
-                DataFile("train.csv", 3_048_217, "40,000 labelled rows"),
+                DataFile("train.csv", 3_048_217, "700 gazillion labelled rows"),
                 DataFile("test.csv", 711_530, "10,000 rows, no labels"),
                 DataFile("sample_submission.csv", 98_901, "Example submission"),
                 STARTER,
