@@ -13,7 +13,7 @@ RUN uv sync --frozen --no-dev --no-install-project
 COPY . .
 RUN python manage.py tailwind build && rm -rf .django_tailwind_cli && python manage.py collectstatic --noinput
 
-RUN useradd --system --no-create-home haggle
+RUN useradd --system --create-home haggle
 USER haggle
 EXPOSE 8000
 # No access log on purpose: it would store visitors' IP addresses.
