@@ -3,13 +3,29 @@ from django.shortcuts import redirect, render
 
 from . import catalog, leaderboard
 
-# Prize road: hours unlock a stop, you pick one prize there. Placeholder items, see D26.
+# Prize road: hours unlock a checkpoint, you pick 1 prize there. Prizes are not decided yet, so the site shows "?". See D26.
 PRIZE_ROAD = (
-    # (hours, card style, options as (name, photo in assets/prizes/))
-    (7, "bg-hc-yellow text-base-content", (("Stickers", "prizes/stickers.webp"), ("Hoodie", "prizes/hoodie.jpg"))),
-    (30, "bg-hc-orange text-white", (("AI Camera", "prizes/ai-camera.jpg"), ("AI HAT+", "prizes/ai-hat.jpg"))),
-    (60, "bg-hc-blue text-white", (("Raspberry Pi 5", "prizes/raspberry-pi-5.jpg"), ("Raspberry Pi 500", "prizes/pi-500.jpg"))),
+    # (hours, card style)
+    (20, "bg-hc-yellow text-base-content"),
+    (40, "bg-hc-orange text-white"),
+    (60, "bg-hc-blue text-white"),
+    (80, "bg-hc-purple text-white"),
 )
+
+# Everyone who ships this many hours gets free stickers. A thank-you, not a road prize.
+STICKER_HOURS = 10
+
+
+def _road_path(stops):
+    """SVG path for the prize map: an S-curve swinging between 25% and 75% of the width, 100 units per checkpoint."""
+    d = "M50,0"
+    for i in range(stops):
+        x, y = (25, 75)[i % 2], 100 * i + 50
+        d += f" C50,{y - 25} {x},{y - 25} {x},{y} C{x},{y + 25} 50,{y + 25} 50,{y + 50}"
+    return d
+
+
+ROAD_MAP = {"path": _road_path(len(PRIZE_ROAD)), "height": 100 * len(PRIZE_ROAD)}
 
 # Top 3 each week. Prizes stay secret until launch, only teasers show. Listed in podium order: 2, 1, 3.
 PODIUM = (
@@ -24,7 +40,7 @@ STRETCH_GOALS = ((250, "Stickers for everyone"), (500, "We launch"), (1000, "Big
 FAQ = (
     ("Who can join?", "Anyone 13 to 18. It's free."),
     ("Do I need to know ML?", "No. Every week has a starter notebook and guides."),
-    ("What do I win?", "A prize at every stop on the road. Secret prizes for the top 3."),
+    ("What do I win?", f"Free stickers at {STICKER_HOURS}+ hrs. A prize at each checkpoint. Secret prizes for the top 3."),
     ("Teams?", "Solo only."),
     ("When does it start?", f"When {catalog.RSVP_GOAL} people RSVP. You'll get a Slack ping."),
 )
@@ -59,6 +75,7 @@ def home(request):
         "rsvp": _rsvp(),
         "weeks": catalog.all_competitions(),
         "prize_road": PRIZE_ROAD,
+        "sticker_hours": STICKER_HOURS,
         "podium": PODIUM,
         "faq": FAQ,
     })
@@ -69,6 +86,8 @@ def prizes(request):
         "nav": "prizes",
         "rsvp": _rsvp(),
         "prize_road": PRIZE_ROAD,
+        "road_map": ROAD_MAP,
+        "sticker_hours": STICKER_HOURS,
         "podium": PODIUM,
         "stretch_goals": STRETCH_GOALS,
     })

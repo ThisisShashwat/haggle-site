@@ -1,23 +1,8 @@
 <c-vars road />
 <ul class="steps steps-vertical w-full lg:steps-horizontal">
-  {% for hours, style, options in road %}
+  {% for hours, style in road %}
   <li class="step step-primary gap-x-4">
-    <div class="my-3 w-full rounded-box p-4 text-left {{ style }} lg:mx-2 lg:mt-4 lg:w-auto lg:justify-self-stretch">
-      <div class="flex items-baseline justify-between gap-2">
-        <p class="text-3xl font-bold">{{ hours }} hrs</p>
-        <p class="text-xs font-bold uppercase tracking-wider opacity-80">Pick 1</p>
-      </div>
-      <div class="mt-3 grid gap-2 {% if options|length == 3 %}grid-cols-3{% else %}grid-cols-2{% endif %}">
-        {% for name, photo in options %}
-        <div class="rounded-field bg-white p-2 text-center text-base-content">
-          <img src="{% static photo %}" alt="" class="aspect-square w-full object-contain">
-          <p class="mt-1 text-sm font-bold leading-tight">{{ name }}</p>
-        </div>
-        {% endfor %}
-      </div>
-    </div>
+    <div class="my-3 w-full lg:mx-2 lg:mt-4 lg:w-auto lg:justify-self-stretch"><c-checkpoint :hours="hours" :style="style" /></div>
   </li>
   {% endfor %}
 </ul>
-<p class="mt-4 text-base-content/70">Your hours add up all season. Joining late is fine.</p>
-<p class="mt-1 text-xs text-base-content/40">Raspberry Pi 5 photo by SimonWaldherr, <a href="https://creativecommons.org/licenses/by/4.0/" class="link">CC BY 4.0</a>. AI Camera, AI HAT+ and Raspberry Pi 500 photos by SparkFun Electronics, <a href="https://creativecommons.org/licenses/by/2.0/" class="link">CC BY 2.0</a>.</p>
