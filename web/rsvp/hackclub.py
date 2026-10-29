@@ -36,8 +36,10 @@ def finish_signin(request):
 
 
 def identifiers(person):
-    """The ids an admin can be listed under: Hack Club id, email, Slack id (compared without case)."""
-    return sorted({str(person[key]).lower() for key in ("sub", "email", "slack_id") if person.get(key)})
+    """The ids an admin can be listed under: Hack Club id and Slack id exactly as given (they are
+    case-sensitive), email in lower case. Empty claims are left out."""
+    ids = {str(person[key]) for key in ("sub", "slack_id") if person.get(key)}
+    return sorted(ids | ({str(person["email"]).lower()} if person.get("email") else set()))
 
 
 def on_admin_list(ids):

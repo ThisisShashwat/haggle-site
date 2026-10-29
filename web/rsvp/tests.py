@@ -59,7 +59,7 @@ def sign_in_admin(client, person):
 ADMIN = {**PERSON, "sub": "ident!boss", "slack_id": "U0ADMIN", "email": "boss@example.com"}
 
 
-@override_settings(SLACK_BOT_TOKEN="", DASHBOARD_ADMINS={"u0admin"})
+@override_settings(SLACK_BOT_TOKEN="", DASHBOARD_ADMINS={"U0ADMIN"})
 class SignUp(TestCase):
     def setUp(self):
         cache.clear()
@@ -145,7 +145,7 @@ class SignUp(TestCase):
         self.assertEqual(Event.objects.get(name="auth_fail").data["error"], "access_denied")
 
 
-@override_settings(DASHBOARD_ADMINS={"u0admin", "chief@example.com"})
+@override_settings(DASHBOARD_ADMINS={"U0ADMIN", "chief@example.com", "ident!AbC"})
 class Dashboard(TestCase):
     def setUp(self):
         cache.clear()
@@ -161,6 +161,11 @@ class Dashboard(TestCase):
         self.assertEqual(self.sign_in_admin(PERSON).status_code, 403)
         self.assertFalse(User.objects.exists())
         self.assertTrue(self.client.get("/admin/").url.startswith("/auth/admin/"))
+
+    def test_hack_club_and_slack_ids_must_match_exactly(self):
+        self.assertEqual(self.sign_in_admin({**PERSON, "sub": "ident!abc"}).status_code, 403)
+        self.assertEqual(self.sign_in_admin({**PERSON, "sub": "ident!x", "slack_id": "u0admin"}).status_code, 403)
+        self.assertRedirects(self.sign_in_admin({**PERSON, "sub": "ident!AbC"}), "/admin/")
 
     def test_email_on_the_list_works_whatever_the_case(self):
         self.assertRedirects(self.sign_in_admin({**PERSON, "sub": "ident!chief", "email": "Chief@Example.com"}), "/admin/")

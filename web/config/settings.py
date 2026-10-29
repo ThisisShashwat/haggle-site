@@ -115,8 +115,9 @@ AUTHLIB_OAUTH_CLIENTS = {
     }
 }
 LOGIN_URL = "admin_signin"
-# Who may open /admin/: Hack Club ids, emails or Slack ids, comma separated. Empty means nobody.
-DASHBOARD_ADMINS = {a.strip().lower() for a in os.environ.get("DASHBOARD_ADMINS", "").split(",") if a.strip()}
+# Who may open /admin/: Hack Club ids (ident!...), Slack ids or emails, comma separated. Empty means nobody.
+# Hack Club ids and Slack ids must match exactly; emails ignore case. The Hack Club id is the safest: it never changes.
+DASHBOARD_ADMINS = {a.strip().lower() if "@" in a else a.strip() for a in os.environ.get("DASHBOARD_ADMINS", "").split(",") if a.strip()}
 ADMIN_SESSION_HOURS = 8
 
 # Slack bot: SLACK_CHANNELS are the channels the "add me" button joins (ids, comma separated);
