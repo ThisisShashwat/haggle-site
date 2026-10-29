@@ -8,5 +8,10 @@ def admin(request):
     return {"is_admin": is_admin(request)}
 
 
+def signed_in(request):
+    """The RSVP'd person on this browser, if any: {"name", "number"}. Read from the session, no extra query."""
+    return {"me": request.session.get("me")}
+
+
 def links(request):
     return {"slack_channel_url": haggle.SLACK_CHANNEL_URL, "credits": haggle.CREDITS}

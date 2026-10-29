@@ -64,6 +64,7 @@ TEMPLATES = [
                 "django.contrib.messages.context_processors.messages",
                 "rsvp.context_processors.admin",
                 "rsvp.context_processors.links",
+                "rsvp.context_processors.signed_in",
             ],
             "builtins": [
                 "django.templatetags.static",

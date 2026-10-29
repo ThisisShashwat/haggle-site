@@ -105,6 +105,27 @@ class SignUp(TestCase):
         self.assertTrue({"rsvp_submit", "auth_start", "auth_done", "slack_click", "slack_joined"} <= names)
         self.assertEqual(self.client.get("/").context["rsvp"]["count"], 1)
 
+    def test_browser_stays_signed_in_until_log_out(self):
+        self.rsvp_and_sign_in()
+        home = self.client.get("/").content.decode()
+        self.assertIn("You're in, Ada!", home)
+        self.assertIn("RSVP #1", home)
+        self.assertIn("Log out", home)
+        self.assertNotIn('name="email"', home)
+        self.assertAlmostEqual(self.client.session.get_expiry_age(), 90 * 86400, delta=60)
+        self.assertNotContains(self.client.get("/"), 'href="/admin/"')  # not an admin
+        self.client.post("/auth/logout/")
+        home = self.client.get("/").content.decode()
+        self.assertIn('name="email"', home)
+        self.assertNotIn("Log out", home)
+
+    def test_admins_who_rsvp_get_the_admin_tab_without_visiting_admin(self):
+        self.rsvp_and_sign_in(ADMIN)
+        self.assertContains(self.client.get("/"), 'href="/admin/"')
+        self.assertEqual(self.client.get("/admin/").status_code, 200)
+        self.assertContains(self.client.get("/"), "Log out")
+        self.assertAlmostEqual(self.client.session.get_expiry_age(), 8 * 3600, delta=60)
+
     def test_second_sign_in_keeps_one_rsvp_and_logs_once(self):
         self.rsvp_and_sign_in()
         _, log = self.rsvp_and_sign_in()

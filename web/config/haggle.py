@@ -81,6 +81,7 @@ KAGGLE_GUIDES = (  # (title, link, colour); links verified 2026-10-29, see docs/
 # Admin, limits and analytics --------------------------------------------------------------------
 
 ADMIN_SESSION_HOURS = 8  # admins sign in again after this
+RSVP_SESSION_DAYS = 90  # people who RSVP'd stay signed in on that browser this long
 RATE_LIMITS = {  # per visitor IP (never stored)
     "tracker": "600/m",
     "rsvp": "30/m",

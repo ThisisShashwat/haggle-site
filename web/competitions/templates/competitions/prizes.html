@@ -30,7 +30,7 @@
       {% endfor %}
     </ul>
   </div>
-  <a href="{% url 'home' %}#rsvp" class="btn btn-primary btn-lg mt-6">RSVP</a>
+  {% if not me %}<a href="{% url 'home' %}#rsvp" class="btn btn-primary btn-lg mt-6" data-track="rsvp-prizes">RSVP</a>{% endif %}
 </section>
 
 <p class="mt-10 text-sm text-base-content/40">Prizes are a draft and may change.</p>

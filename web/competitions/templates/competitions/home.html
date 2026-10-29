@@ -8,11 +8,19 @@
     <p class="mt-4 text-xl opacity-90">A new challenge every week. Climb the leaderboard, unlock prizes.</p>
     <p class="mt-1 opacity-70">Ages 13 to 18 · free</p>
 
+    {% if me %}
+    <div class="mt-8">
+      <p class="text-2xl font-bold">You're in, {{ me.name }}!</p>
+      <p class="opacity-80">RSVP #{{ me.number }} · We'll DM you on Slack when we launch.</p>
+      <a href="{{ slack_channel_url }}" target="_blank" rel="noopener" class="btn mt-4 border-0 bg-white text-primary hover:bg-white/90" data-track="open-haggle-channel-hero">{% icon "slack" "size-5" %} Open #haggle</a>
+    </div>
+    {% else %}
     <form method="post" action="{% url 'rsvp' %}" class="mt-8 flex max-w-md gap-2">
       {% csrf_token %}
       <input type="email" name="email" required placeholder="you@email.com" autocomplete="email" class="input input-lg flex-1 border-0 text-base-content">
       <button class="btn btn-lg border-0 bg-white text-primary hover:bg-white/90" data-track="rsvp-hero">RSVP</button>
     </form>
+    {% endif %}
     <div class="mt-6 max-w-md">
       <progress class="progress h-3 w-full bg-white/25 text-white" value="{{ rsvp.count }}" max="{{ rsvp.goal }}"></progress>
       <p class="mt-2 font-bold">{{ rsvp.count|intcomma }} / {{ rsvp.goal|intcomma }} <span class="font-normal opacity-80">signed up. We launch at {{ rsvp.goal|intcomma }}.</span></p>
@@ -63,8 +71,13 @@
 </section>
 
 <section data-section="closing" class="mt-16 flex flex-col items-start gap-4 rounded-box bg-neutral p-8 text-neutral-content sm:flex-row sm:items-center sm:justify-between">
+  {% if me %}
+  <p class="text-3xl font-bold">You're in. See you at launch.</p>
+  <a href="{{ slack_channel_url }}" target="_blank" rel="noopener" class="btn btn-primary btn-lg" data-track="open-haggle-channel-closing">Open #haggle</a>
+  {% else %}
   <p class="text-3xl font-bold">Grab your spot.</p>
   <a href="#rsvp" class="btn btn-primary btn-lg" data-track="rsvp-closing">RSVP</a>
+  {% endif %}
 </section>
 
 <section data-section="slack" class="mt-6 flex flex-col items-start gap-4 rounded-box border border-base-300 p-6 sm:flex-row sm:items-center">

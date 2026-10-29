@@ -94,6 +94,12 @@ def _admin_signed_in(request, person):
     ids = hackclub.identifiers(person)
     if not hackclub.on_admin_list(ids):
         return render(request, "rsvp/refused.html", status=403)
+    _make_admin(request, person, ids)
+    return redirect("dashboard")
+
+
+def _make_admin(request, person, ids):
+    """Sign an allowlisted person in as a Django staff user (dashboard and raw data)."""
     user, _ = User.objects.get_or_create(username=person["sub"])
     user.first_name, user.email = person.get("name", "")[:150], person.get("email", "")
     user.is_staff = user.is_superuser = True
@@ -102,7 +108,6 @@ def _admin_signed_in(request, person):
     login(request, user)
     request.session["admin_ids"] = ids
     request.session.set_expiry(timedelta(hours=haggle.ADMIN_SESSION_HOURS))
-    return redirect("dashboard")
 
 
 def _rsvp_signed_in(request, person):
@@ -122,13 +127,24 @@ def _rsvp_signed_in(request, person):
     rsvp.visitor = rsvp.visitor or browser
     rsvp.signed_in_at = rsvp.signed_in_at or timezone.now()
     rsvp.save()
-    request.session["rsvp"] = rsvp.pk
     tracking.track(request, "auth_done", new=new, has_slack=bool(rsvp.slack_id),
                    verification=rsvp.verification_status, ysws_eligible=bool(rsvp.ysws_eligible))
     if new:
         cache.delete(COUNT_KEY)
         slack.log_signup(rsvp, RSVP.objects.filter(signed_in_at__isnull=False).count())
+    ids = hackclub.identifiers(person)
+    if hackclub.on_admin_list(ids):
+        _make_admin(request, person, ids)  # admins get the Admin tab straight away, and the shorter admin session
+    else:
+        request.session.set_expiry(timedelta(days=haggle.RSVP_SESSION_DAYS))
+    # The browser stays signed in: pages show "You're in" and a Log out button instead of the RSVP form.
+    request.session["rsvp"] = rsvp.pk
+    request.session["me"] = {"name": rsvp.name.split(" ")[0], "number": _number(rsvp)}
     return redirect("rsvp_done")
+
+
+def _number(rsvp):
+    return RSVP.objects.filter(signed_in_at__lte=rsvp.signed_in_at).count()
 
 
 def _signed_in_rsvp(request):
@@ -139,7 +155,7 @@ def done(request):
     rsvp = _signed_in_rsvp(request)
     if not rsvp:
         return redirect("/#rsvp")
-    number = RSVP.objects.filter(signed_in_at__lte=rsvp.signed_in_at).count()
+    number = _number(rsvp)
     show_button = rsvp.slack_id and slack.ready() and not request.session.get("slack_failed")
     return render(request, "rsvp/done.html", {"rsvp": rsvp, "number": number, "show_button": show_button})
 
