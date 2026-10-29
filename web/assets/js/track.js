@@ -63,13 +63,20 @@
     if (performance.now() - lastInput < 10000) active += 1000;
     inView.forEach((s) => (sectionMs[`t_${s}`] = (sectionMs[`t_${s}`] || 0) + 1000));
   }, 1000);
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState !== "hidden") return;
+  // Browsers do not always fire visibilitychange when leaving for another page, so pagehide sends too;
+  // whichever comes first sends, once per hide.
+  let flushed = false;
+  const flush = () => {
+    if (flushed) return;
+    flushed = true;
     once("speed", "speed", speed);
     send("engage", { visible, active, scroll: maxScroll, first_input: firstInput, ...sectionMs });
     visible = active = 0;
     Object.keys(sectionMs).forEach((k) => delete sectionMs[k]);
-  });
+  };
+  document.addEventListener("visibilitychange", () => (document.visibilityState === "hidden" ? flush() : (flushed = false)));
+  addEventListener("pagehide", flush);
+  addEventListener("pageshow", () => (flushed = false));
 
   // Scroll depth and which sections were seen (crossed the middle fifth of the screen).
   const depth = () =>
