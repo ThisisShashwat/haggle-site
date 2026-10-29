@@ -32,11 +32,13 @@
 
 <section class="mt-16">
   <div class="flex items-end justify-between gap-4">
-    <h2 class="text-3xl font-bold">Ship every week. Unlock more.</h2>
+    <h2 class="text-3xl font-bold">Code more. Pick your prize.</h2>
     <a href="{% url 'prizes' %}" class="btn btn-ghost btn-sm">Prizes {% icon "right-caret" "size-4" %}</a>
   </div>
   <div class="mt-6"><c-prize-road :road="prize_road" /></div>
 </section>
+
+<section class="mt-16"><c-podium :podium="podium" /></section>
 
 <section class="mt-16">
   <h2 class="text-3xl font-bold">The weeks</h2>

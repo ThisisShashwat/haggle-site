@@ -3,13 +3,19 @@ from django.shortcuts import redirect, render
 
 from . import catalog, leaderboard
 
-# Placeholder prize road (ship N weeks, unlock the prize). Real milestones are not decided yet.
+# Prize road: hours unlock a stop, you pick one prize there. Placeholder items, see D26.
 PRIZE_ROAD = (
-    # (weeks shipped, total hours, prize, tile style, photo in assets/prizes/ or "")
-    (1, 5, "Stickers", "bg-hc-yellow text-base-content lg:-rotate-2", "prizes/stickers.webp"),
-    (2, 15, "Hoodie", "bg-hc-orange text-white lg:rotate-1", "prizes/hoodie.jpg"),
-    (3, 30, "Raspberry Pi 5", "bg-hc-blue text-white lg:-rotate-1", "prizes/raspberry-pi-5.jpg"),
-    (4, 60, "Jetson Orin Nano", "bg-hc-purple text-white lg:rotate-2", "prizes/jetson-orin-nano.jpg"),
+    # (hours, card style, options as (name, photo in assets/prizes/))
+    (7, "bg-hc-yellow text-base-content", (("Stickers", "prizes/stickers.webp"), ("Hoodie", "prizes/hoodie.jpg"))),
+    (30, "bg-hc-orange text-white", (("AI Camera", "prizes/ai-camera.jpg"), ("AI HAT+", "prizes/ai-hat.jpg"))),
+    (60, "bg-hc-blue text-white", (("Raspberry Pi 5", "prizes/raspberry-pi-5.jpg"), ("Raspberry Pi 500", "prizes/pi-500.jpg"))),
+)
+
+# Top 3 each week. Prizes stay secret until launch, only teasers show. Listed in podium order: 2, 1, 3.
+PODIUM = (
+    (2, "Something big", "bg-hc-cyan text-white", "h-28"),
+    (1, "Something crazy", "bg-hc-yellow text-base-content", "h-40"),
+    (3, "Something big", "bg-hc-orange text-white", "h-20"),
 )
 
 # Placeholder signup goals: more RSVPs, bigger prizes.
@@ -18,7 +24,7 @@ STRETCH_GOALS = ((250, "Stickers for everyone"), (500, "We launch"), (1000, "Big
 FAQ = (
     ("Who can join?", "Anyone 13 to 18. It's free."),
     ("Do I need to know ML?", "No. Every week has a starter notebook and guides."),
-    ("What do I win?", "Prizes for shipping every week, extra for the top 3."),
+    ("What do I win?", "A prize at every stop on the road. Secret prizes for the top 3."),
     ("Teams?", "Solo only."),
     ("When does it start?", f"When {catalog.RSVP_GOAL} people RSVP. You'll get a Slack ping."),
 )
@@ -53,6 +59,7 @@ def home(request):
         "rsvp": _rsvp(),
         "weeks": catalog.all_competitions(),
         "prize_road": PRIZE_ROAD,
+        "podium": PODIUM,
         "faq": FAQ,
     })
 
@@ -62,6 +69,7 @@ def prizes(request):
         "nav": "prizes",
         "rsvp": _rsvp(),
         "prize_road": PRIZE_ROAD,
+        "podium": PODIUM,
         "stretch_goals": STRETCH_GOALS,
     })
 
