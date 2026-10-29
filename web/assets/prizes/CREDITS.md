@@ -31,3 +31,23 @@ Retrieved 2026-10-29.
 - Source: https://commons.wikimedia.org/wiki/File:Nvidia_Jetson_Nano_2_Development_Kit_15_14_39_352000.jpeg (960px rendition).
 - Author: Ubahnverleih
 - License: CC0 1.0 (public domain dedication). No attribution required.
+
+## ai-camera.jpg
+
+- Source: https://commons.wikimedia.org/wiki/File:AI_Camera_top.jpg (960px rendition; original product photo from https://www.sparkfun.com/products/26355). Shows the real Raspberry Pi AI Camera (Sony IMX500), not a stand-in.
+- Author: SparkFun Electronics
+- License: CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Attribution required. License is the Commons file page tag.
+
+## ai-hat.jpg
+
+- Source: https://commons.wikimedia.org/wiki/File:AIHAT.jpg (960px rendition; original product photo from https://www.sparkfun.com/products/27249). Shows the real Raspberry Pi AI HAT+ (Hailo-8, 26 TOPS), mounted on a Raspberry Pi 5, not a stand-in.
+- Author: SparkFun Electronics
+- License: CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Attribution required. License is the Commons file page tag.
+
+## pi-500.jpg
+
+- Source: https://commons.wikimedia.org/wiki/File:DEV-27445-RPi-500-Keyboard-Feature.jpg (960px rendition; original product photo from https://www.sparkfun.com/products/27445). Shows the real Raspberry Pi 500 (unit only), not a stand-in.
+- Author: SparkFun Electronics
+- License: CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Attribution required. License is the Commons file page tag.
+
+The three SparkFun entries: license checked by the lead on each Commons file page on 2026-10-29 (CC BY 2.0 tag, category "Files from SparkFun Electronics web site", no deletion or copyvio notices). SparkFun's own license statement was not read directly. Credited on the page under the prize road.
