@@ -34,6 +34,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "rsvp.middleware.health_check",
+    "rsvp.middleware.assume_https",
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -100,6 +101,9 @@ if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SECURE_HSTS_SECONDS = 365 * 86400
     SECURE_SSL_REDIRECT = os.environ.get("DJANGO_SSL_REDIRECT", "0") == "1"
+
+# Production is always behind HTTPS. Set DJANGO_ASSUME_HTTPS=0 only to try the production setup over plain HTTP.
+ASSUME_HTTPS = not DEBUG and os.environ.get("DJANGO_ASSUME_HTTPS", "1") == "1"
 
 # Rate limits count per client IP (never stored). Behind a proxy, set RATELIMIT_IP_META_KEY to the
 # header that carries the real client IP, or every visitor shares one limit.

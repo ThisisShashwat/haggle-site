@@ -1,5 +1,6 @@
 from uuid import UUID, uuid4
 
+from django.conf import settings
 from django.http import HttpResponse
 
 from .tracking import track
@@ -20,6 +21,18 @@ def health_check(get_response):
 
     def middleware(request):
         return HttpResponse("ok", content_type="text/plain") if request.path == "/healthz" else get_response(request)
+
+    return middleware
+
+
+def assume_https(get_response):
+    """In production the site is only served over HTTPS, but some proxies (Nest's) pass requests on as plain HTTP
+    without saying so. Treat every request as HTTPS, so the sign-in callback, secure cookies and HSTS are right."""
+
+    def middleware(request):
+        if settings.ASSUME_HTTPS:
+            request.META["wsgi.url_scheme"] = request.META["HTTP_X_FORWARDED_PROTO"] = "https"
+        return get_response(request)
 
     return middleware
 

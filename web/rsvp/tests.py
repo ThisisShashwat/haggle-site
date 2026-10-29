@@ -49,6 +49,11 @@ class Tracking(TestCase):
         self.assertEqual((response.status_code, response.content), (200, b"ok"))
         self.assertEqual(self.client.get("/", HTTP_HOST="10.0.0.5:8000").status_code, 400)  # everything else stays strict
 
+    def test_sign_in_callback_is_https_even_if_the_proxy_says_http(self):
+        with mock.patch("rsvp.hackclub.oauth.hackclub.authorize_redirect", return_value=TO_HACK_CLUB) as authorize:
+            self.client.post("/rsvp/", {"email": "ada@example.com"}, HTTP_HOST="haggle.hackclub.com", HTTP_X_FORWARDED_PROTO="http")
+        self.assertEqual(authorize.call_args.args[1], "https://haggle.hackclub.com/auth/callback/")
+
     def test_missing_page_is_recorded(self):
         self.client.get("/no-such-page/", headers={"User-Agent": CHROME})
         self.assertEqual(Event.objects.get().name, "not_found")
