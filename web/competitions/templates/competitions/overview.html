@@ -34,4 +34,5 @@
 <article class="prose mt-8 max-w-3xl prose-headings:text-base-content prose-pre:bg-neutral">
   {{ competition.overview|markdown }}
 </article>
+{% if competition.status == "upcoming" %}<p class="mt-6 text-xs text-base-content/40">Everything here may change before launch.</p>{% endif %}
 {% endblock %}
