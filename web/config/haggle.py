@@ -20,7 +20,7 @@ CREDITS = (  # footer: "Program run with love by ..."
 
 # Home: how a week works, under the hero. (label, icon, circle colour)
 STEPS = (
-    ("Get the data", "download", "bg-hc-yellow text-base-content"),
+    ("Get the data", "download", "bg-hc-yellow text-hc-black"),
     ("Build a detector", "code", "bg-hc-orange text-white"),
     ("Catch the fraudsters", "search", "bg-hc-red text-white"),
     ("Climb the leaderboard", "leader", "bg-hc-blue text-white"),
@@ -32,7 +32,7 @@ STICKER_HOURS = 5  # everyone who ships this many hours gets free stickers (a th
 
 # The road: hours unlock a checkpoint, people pick 1 prize there. Prizes are not decided, so the site shows "?".
 PRIZE_ROAD = (  # (hours, card colour); add or remove rows freely, the road redraws itself
-    (5, "bg-hc-yellow text-base-content"),
+    (5, "bg-hc-yellow text-hc-black"),
     (15, "bg-hc-orange text-white"),
     (25, "bg-hc-blue text-white"),
     (45, "bg-hc-purple text-white"),
@@ -42,7 +42,7 @@ PRIZE_ROAD = (  # (hours, card colour); add or remove rows freely, the road redr
 # Top 3 each week, secret until launch. In podium order 2, 1, 3: (place, teaser, colour, height)
 PODIUM = (
     (2, "Something big", "bg-hc-cyan text-white", "h-28"),
-    (1, "Something crazy", "bg-hc-yellow text-base-content", "h-40"),
+    (1, "Something crazy", "bg-hc-yellow text-hc-black", "h-40"),
     (3, "Something big", "bg-hc-orange text-white", "h-20"),
 )
 

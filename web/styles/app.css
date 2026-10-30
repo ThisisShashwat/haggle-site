@@ -39,8 +39,45 @@
   --noise: 0;
 }
 
+/* Same look on Hack Club's dark mode colors (@hackclub/theme: dark, darkless, darker). */
+@plugin "daisyui/theme" {
+  name: "haggle-dark";
+  color-scheme: dark;
+  --color-base-100: #17171d;
+  --color-base-200: #252429;
+  --color-base-300: #252429;
+  --color-base-content: #ffffff;
+  --color-primary: #ec3750;
+  --color-primary-content: #ffffff;
+  --color-secondary: #338eda;
+  --color-secondary-content: #ffffff;
+  --color-accent: #ff8c37;
+  --color-accent-content: #ffffff;
+  --color-neutral: #273444;
+  --color-neutral-content: #ffffff;
+  --color-info: #5bc0de;
+  --color-info-content: #1f2d3d;
+  --color-success: #33d6a6;
+  --color-success-content: #1f2d3d;
+  --color-warning: #f1c40f;
+  --color-warning-content: #1f2d3d;
+  --color-error: #ec3750;
+  --color-error-content: #ffffff;
+  --radius-selector: 2rem;
+  --radius-field: 2rem;
+  --radius-box: 0.875rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+@custom-variant dark (&:where([data-theme=haggle-dark], [data-theme=haggle-dark] *));
+
 @theme {
   --font-sans: "Phantom Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --color-hc-black: #1f2d3d;
   --color-hc-red: #ec3750;
   --color-hc-orange: #ff8c37;
   --color-hc-yellow: #f1c40f;

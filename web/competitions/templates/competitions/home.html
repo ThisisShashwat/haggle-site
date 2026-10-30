@@ -17,7 +17,7 @@
     {% else %}
     <form method="post" action="{% url 'rsvp' %}" class="mt-8 flex max-w-md gap-2">
       {% csrf_token %}
-      <input type="email" name="email" required placeholder="you@email.com" autocomplete="email" class="input input-lg flex-1 border-0 text-base-content">
+      <input type="email" name="email" required placeholder="you@email.com" autocomplete="email" class="input input-lg flex-1 border-0 bg-white text-hc-black placeholder:text-hc-black/50">
       <button class="btn btn-lg border-0 bg-white text-primary hover:bg-white/90" data-track="rsvp-hero">RSVP</button>
     </form>
     {% endif %}
@@ -28,7 +28,7 @@
   </div>
   <figure class="hidden rotate-3 rounded-box bg-white p-2 pb-3 shadow-xl lg:block">
     {% with weeks|first as c %}<img src="{% static c.cover %}" alt="" class="w-full rounded-field">{% endwith %}
-    <figcaption class="mt-2 text-center text-lg font-bold text-base-content">Week 1: Hour Detective</figcaption>
+    <figcaption class="mt-2 text-center text-lg font-bold text-hc-black">Week 1: Hour Detective</figcaption>
   </figure>
 </section>
 
