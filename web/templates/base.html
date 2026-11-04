@@ -4,7 +4,22 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Catch fraud with machine learning{% endblock %} · haggle</title>
-  <meta name="description" content="Catch fraud with machine learning. A new challenge every week for teens, run by Hack Club.">
+  {% with description="Catch fraud with machine learning. A new challenge every week for teens, run by Hack Club." url=site_url|add:request.path %}
+  <meta name="description" content="{{ description }}">
+  <link rel="canonical" href="{{ url }}">
+  <meta name="theme-color" content="#ec3750">
+  {# Share previews: Slack, Discord, X, iMessage, WhatsApp read these #}
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="haggle">
+  <meta property="og:title" content="Catch fraud with machine learning">
+  <meta property="og:description" content="{{ description }}">
+  <meta property="og:url" content="{{ url }}">
+  <meta property="og:image" content="{{ site_url }}{% static 'share.png' %}">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="A grid of coding hours with one suspicious row circled">
+  <meta name="twitter:card" content="summary_large_image">
+  {% endwith %}
   <link rel="icon" href="https://assets.hackclub.com/icon-rounded.svg">
   <link rel="preload" href="https://assets.hackclub.com/fonts/Phantom_Sans_0.7/Bold.woff2" as="font" type="font/woff2" crossorigin>
   <script src="{% static 'js/theme.js' %}"></script>

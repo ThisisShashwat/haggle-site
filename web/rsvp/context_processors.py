@@ -14,4 +14,4 @@ def signed_in(request):
 
 
 def links(request):
-    return {"slack_channel_url": haggle.SLACK_CHANNEL_URL, "credits": haggle.CREDITS}
+    return {"slack_channel_url": haggle.SLACK_CHANNEL_URL, "credits": haggle.CREDITS, "site_url": haggle.SITE_URL}

@@ -12,6 +12,8 @@ SUBMISSIONS_PER_DAY = 5  # shown in the rules
 
 # Links ------------------------------------------------------------------------------------------
 
+SITE_URL = "https://haggle.hackclub.com"  # canonical links, share previews (Slack, X, iMessage), sitemap
+
 SLACK_CHANNEL_URL = "https://hackclub.slack.com/channels/haggle"  # sidebar, home banner, thanks page
 CREDITS = (  # footer: "Program run with love by ..."
     ("seba", "https://hackclub.enterprise.slack.com/team/REDACTED"),

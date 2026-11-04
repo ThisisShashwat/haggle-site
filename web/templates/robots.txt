@@ -1,0 +1,7 @@
+User-agent: *
+Disallow: /admin/
+Disallow: /auth/
+Disallow: /rsvp/
+Disallow: /t/
+
+Sitemap: {{ site_url }}/sitemap.xml
