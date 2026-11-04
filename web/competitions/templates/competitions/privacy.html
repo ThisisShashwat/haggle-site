@@ -5,7 +5,7 @@
 {% block content %}
 <section class="pt-10">
   <h1 class="text-5xl font-bold tracking-tight">What we collect</h1>
-  <p class="mt-4 max-w-2xl text-lg text-base-content/70">haggle runs its own analytics and never stores your IP address. Cloudflare, which sits in front of every Hack Club site, measures visits too (see the bottom).</p>
+  <p class="mt-4 max-w-2xl text-lg text-base-content/70">haggle runs its own analytics and never stores your IP address. Cloudflare, which runs in front of every Hack Club site, also tracks visits and page speed for Hack Club and sets a few cookies of its own.</p>
   <p class="mt-2 max-w-2xl text-lg text-base-content/70">haggle is a Hack Club program, so everything here is covered by Hack Club's <a href="https://hackclub.com/privacy-and-terms" class="link">Privacy Notice &amp; Terms</a>.</p>
 </section>
 
@@ -67,21 +67,9 @@
     <h2 class="text-xl font-bold">Cookies and who sees it</h2>
     <ul class="mt-3 list-disc space-y-1 pl-5 text-base-content/80">
       <li>Two cookies of our own: a random visitor ID and a session ID, plus the cookies that keep you signed in.</li>
-      <li>No advertising cookies. Cloudflare sets its own (below).</li>
+      <li>No advertising cookies.</li>
       <li>Only the haggle organisers on our admin list can see haggle's data, after signing in with Hack Club.</li>
     </ul>
   </div>
-</section>
-
-<section class="mt-4 rounded-box border border-base-300 p-6">
-  <h2 class="flex items-center gap-2 text-xl font-bold">{% icon "bolt" "size-6 text-primary" %} Cloudflare, on every Hack Club site</h2>
-  <ul class="mt-3 list-disc space-y-1 pl-5 text-base-content/80">
-    <li>Hack Club runs its sites through Cloudflare, which adds its own scripts to these pages.</li>
-    <li>Web Analytics: the page, the site that sent you, country, device, browser and page speed. No cookies.</li>
-    <li>Zaraz: page views (page, title, referrer, screen size, timezone) with a visitor ID kept in a cookie for up to a year.</li>
-    <li>A bot check: a small script and a <code>__cf_bm</code> cookie that ends after 30 idle minutes.</li>
-    <li>Like any web host, Cloudflare sees your IP address while passing your visit on.</li>
-  </ul>
-  <p class="mt-3 text-sm text-base-content/60">Hack Club sees this in its Cloudflare account. Cloudflare's <a href="https://www.cloudflare.com/privacypolicy/" class="link">privacy policy</a> applies too.</p>
 </section>
 {% endblock %}

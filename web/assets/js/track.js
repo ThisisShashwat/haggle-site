@@ -4,7 +4,7 @@
 // Full list: https://haggle.hackclub.com/privacy/
 // It never collects IP addresses (rate limits only hold them in memory), the email text before it is sent,
 // keystrokes, mouse trails or recordings. This script calls no third party; Cloudflare, in front of every
-// hackclub.com site, adds its own scripts (listed on the privacy page).
+// hackclub.com site, adds its own scripts (mentioned on the privacy page).
 (() => {
   const pv = crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2);
   const t0 = performance.now();
