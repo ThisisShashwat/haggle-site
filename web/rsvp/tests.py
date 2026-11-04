@@ -284,3 +284,24 @@ class Dashboard(TestCase):
         self.assertContains(self.client.get(f"/admin/visitors/{visitor.id}/"), "pageview")
         self.client.post("/t/", json.dumps({"name": "pageview", "path": "/"}), content_type="text/plain")
         self.assertEqual(Event.objects.count(), 6)  # admins are never tracked
+
+
+class ClientIp(TestCase):
+    """Rate limits behind a proxy: the configured header, its first address, or the direct peer when it is missing."""
+
+    def ip(self, **meta):
+        from django.test import RequestFactory
+
+        from .middleware import client_ip
+        return client_ip(RequestFactory().get("/", REMOTE_ADDR="10.0.0.9", **meta))
+
+    @override_settings(RATELIMIT_IP_HEADER="HTTP_CF_CONNECTING_IP")
+    def test_header_first_address_or_direct_peer(self):
+        self.assertEqual(self.ip(HTTP_CF_CONNECTING_IP="2401:db8::1"), "2401:db8::1")
+        self.assertEqual(self.ip(HTTP_CF_CONNECTING_IP="203.0.113.5, 203.0.113.5"), "203.0.113.5")
+        self.assertEqual(self.ip(), "10.0.0.9")
+
+    @override_settings(RATELIMIT_IP_HEADER="HTTP_CF_CONNECTING_IP", RATELIMIT_IP_META_KEY="rsvp.middleware.client_ip")
+    def test_rsvp_works_without_the_header(self):
+        response = self.client.post("/rsvp/", {"email": "ada@example.com"}, headers={"User-Agent": CHROME})
+        self.assertLess(response.status_code, 500)

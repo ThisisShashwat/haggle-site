@@ -108,9 +108,11 @@ if not DEBUG:
 # Production is always behind HTTPS. Set DJANGO_ASSUME_HTTPS=0 only to try the production setup over plain HTTP.
 ASSUME_HTTPS = not DEBUG and os.environ.get("DJANGO_ASSUME_HTTPS", "1") == "1"
 
-# Rate limits count per client IP (never stored). Behind a proxy, set RATELIMIT_IP_META_KEY to the
-# header that carries the real client IP, or every visitor shares one limit.
-RATELIMIT_IP_META_KEY = os.environ.get("RATELIMIT_IP_META_KEY") or None
+# Rate limits count per client IP (never stored). Behind a proxy, set RATELIMIT_IP_META_KEY in .env to the
+# header that carries the real client IP, or every visitor shares one limit. rsvp.middleware.client_ip reads it,
+# so a missing header or a comma-separated list falls back safely instead of crashing django-ratelimit.
+RATELIMIT_IP_HEADER = os.environ.get("RATELIMIT_IP_META_KEY") or None
+RATELIMIT_IP_META_KEY = "rsvp.middleware.client_ip" if RATELIMIT_IP_HEADER else None
 
 TAILWIND_CLI_USE_DAISY_UI = True
 TAILWIND_CLI_VERSION = "2.10.34"  # tailwind-cli-extra: Tailwind 4.3.3 + daisyUI 5.7.50

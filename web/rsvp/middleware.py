@@ -16,6 +16,13 @@ def _valid(value):
         return False
 
 
+def client_ip(request):
+    """The visitor's IP for rate limits (never stored): the first address in the proxy's header, or the direct
+    peer when the request skipped that proxy (Orchard's test host does not go through Cloudflare)."""
+    value = request.META.get(settings.RATELIMIT_IP_HEADER) or request.META["REMOTE_ADDR"]
+    return value.split(",")[0].strip()
+
+
 def health_check(get_response):
     """Answer /healthz before anything else, so hosting probes work whatever Host header they send."""
 
