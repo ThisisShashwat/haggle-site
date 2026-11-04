@@ -7,7 +7,7 @@ Page wording lives in the templates; each week's text lives in competitions/cont
 # Launch -----------------------------------------------------------------------------------------
 
 LAUNCHED = False  # False: the site only collects RSVPs and every week says "Starts at launch"
-RSVP_GOAL = 500  # the home page bar fills up to this
+RSVP_GOAL = 250  # the home page bar fills up to this; also the FAQ and the Prizes page's "We launch" goal
 SUBMISSIONS_PER_DAY = 5  # shown in the rules
 
 # Links ------------------------------------------------------------------------------------------
@@ -48,7 +48,7 @@ PODIUM = (
     (3, "Something big", "bg-hc-orange text-white", "h-20"),
 )
 
-STRETCH_GOALS = ((500, "We launch"), (1000, "Bigger grand prize"))  # Prizes page: (sign-ups, what unlocks)
+STRETCH_GOALS = ((RSVP_GOAL, "We launch"), (1000, "Bigger grand prize"))  # Prizes page: (sign-ups, what unlocks)
 
 # FAQ on the home page ---------------------------------------------------------------------------
 
