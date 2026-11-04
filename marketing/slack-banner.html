@@ -1,6 +1,6 @@
 <!doctype html>
 <!-- Slack banner: the Week 1 art with the haggle logo on top. Render to PNG with headless Edge (see docs/08-frontend.md). -->
-<!-- ?v=card puts the logo on a white tilted card, ?v=glow puts white text on a dark fade. -->
+<!-- ?v=card puts the logo on a white tilted card, ?v=straight on the same card without the tilt, ?v=glow puts white text on a dark fade. -->
 <meta charset="utf-8">
 <style>
   @font-face { font-family: "Phantom Sans"; src: url("https://assets.hackclub.com/fonts/Phantom_Sans_0.7/Bold.woff2") format("woff2"); font-weight: 700; }
@@ -9,8 +9,9 @@
   .logo { position: absolute; left: 50%; top: 50%; display: flex; align-items: center; gap: 22px;
           font: 700 104px/1 "Phantom Sans", sans-serif; letter-spacing: -0.025em; }
   .logo img { width: 112px; height: 112px; }
-  .card .logo { transform: translate(-50%, -50%) rotate(-3deg); background: #fff; color: #1f2d3d;
+  .card .logo, .straight .logo { transform: translate(-50%, -50%) rotate(-3deg); background: #fff; color: #1f2d3d;
                 padding: 30px 52px 34px 40px; border-radius: 28px; box-shadow: 0 18px 40px rgba(0, 0, 0, .45); }
+  .straight .logo { transform: translate(-50%, -50%); }
   .glow .logo { transform: translate(-50%, -50%); color: #fff; }
   .glow::after { content: ""; position: absolute; inset: 0;
                  background: radial-gradient(ellipse 34% 52% at 50% 50%, rgba(31, 45, 61, .96) 45%, rgba(31, 45, 61, 0)); }
