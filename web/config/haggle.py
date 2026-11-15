@@ -7,7 +7,7 @@ Page wording lives in the templates; each week's text lives in competitions/cont
 # Launch -----------------------------------------------------------------------------------------
 
 LAUNCHED = False  # False: the site only collects RSVPs and every week says "Starts at launch"
-RSVP_GOAL = 250  # the home page bar fills up to this; also the FAQ and the Prizes page's "We launch" goal
+RSVP_GOAL = 200  # the home page bar fills up to this; also the FAQ and the Prizes page's "We launch" goal
 SUBMISSIONS_PER_DAY = 5  # shown in the rules
 
 # Links ------------------------------------------------------------------------------------------
