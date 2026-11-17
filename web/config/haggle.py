@@ -50,6 +50,25 @@ PODIUM = (
 
 STRETCH_GOALS = ((RSVP_GOAL, "We launch"), (1000, "Bigger grand prize"))  # Prizes page: (sign-ups, what unlocks)
 
+# Shop (draft, D33) -------------------------------------------------------------------------------
+# 1 hour = 1 coin. Prices here are US dollars (item plus shipping); the page shows coins, rounded up.
+
+COIN_VALUE = 4.50  # dollars one coin buys in the shop
+BLACK_MARKET_COIN_VALUE = 20  # dollars one coin buys in the black market, which needs a ticket
+
+SHOP = (  # (name, dollars, photo in assets/prizes/), shown in this order
+    ("AI Camera", 70, "ai-camera.jpg"),
+    ("Hack Club hoodie", 80, "hoodie.jpg"),
+    ("Raspberry Pi 5", 110, "raspberry-pi-5.jpg"),
+)
+
+BLACK_MARKET = (  # same shape; dollars None is a mystery card
+    ("Jetson Orin Nano", 399, "jetson-orin-nano.jpg"),  # photo is a stand-in, see assets/prizes/CREDITS.md
+    ("Raspberry Pi 500", 180, "pi-500.jpg"),
+    ("AI HAT+ 26 TOPS", 119.95, "ai-hat.jpg"),
+    ("???", None, None),
+)
+
 # FAQ on the home page ---------------------------------------------------------------------------
 
 FAQ = (

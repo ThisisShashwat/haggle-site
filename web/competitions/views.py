@@ -1,3 +1,5 @@
+import math
+
 from django.http import Http404
 from django.shortcuts import redirect, render
 
@@ -45,6 +47,24 @@ def prizes(request):
         "sticker_hours": haggle.STICKER_HOURS,
         "podium": haggle.PODIUM,
         "stretch_goals": haggle.STRETCH_GOALS,
+    })
+
+
+def _coins(dollars, coin_value):
+    """Rounded up, so a coin never buys more than it is worth."""
+    return math.ceil(dollars / coin_value)
+
+
+def shop(request):
+    return render(request, "competitions/shop.html", {
+        "nav": "shop",
+        "launched": haggle.LAUNCHED,
+        "shop": [(name, _coins(usd, haggle.COIN_VALUE), photo) for name, usd, photo in haggle.SHOP],
+        "black_market": [
+            (name, usd and _coins(usd, haggle.COIN_VALUE), usd and _coins(usd, haggle.BLACK_MARKET_COIN_VALUE), photo)
+            for name, usd, photo in haggle.BLACK_MARKET
+        ],
+        "discount": int(haggle.BLACK_MARKET_COIN_VALUE / haggle.COIN_VALUE),
     })
 
 

@@ -1,5 +1,18 @@
 from django.test import TestCase
 
+from .views import _coins
+
+
+class Shop(TestCase):
+    def test_coins_round_up(self):
+        self.assertEqual(_coins(399, 4.5), 89)
+        self.assertEqual(_coins(180, 4.5), 40)
+
+    def test_shop_page_shows_locked_black_market(self):
+        response = self.client.get("/shop/")
+        self.assertContains(response, "The black market")
+        self.assertContains(response, "Ticket only")
+
 
 class Seo(TestCase):
     def test_home_has_share_preview_tags(self):
@@ -16,6 +29,6 @@ class Seo(TestCase):
 
     def test_sitemap_lists_public_pages_only(self):
         xml = self.client.get("/sitemap.xml").content.decode()
-        for path in ("/", "/prizes/", "/guides/", "/competitions/", "/privacy/", "/competitions/hour-detective/"):
+        for path in ("/", "/prizes/", "/shop/", "/guides/", "/competitions/", "/privacy/", "/competitions/hour-detective/"):
             self.assertIn(f"<loc>https://haggle.hackclub.com{path}</loc>", xml)
         self.assertNotIn("/admin/", xml)

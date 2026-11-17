@@ -6,6 +6,7 @@ from . import views
 urlpatterns = [
     path("", views.home, name="home"),
     path("prizes/", views.prizes, name="prizes"),
+    path("shop/", views.shop, name="shop"),
     path("guides/", views.guides, name="guides"),
     path("privacy/", TemplateView.as_view(template_name="competitions/privacy.html"), name="privacy"),
     path("leaderboard/", views.current_leaderboard, name="current_leaderboard"),
