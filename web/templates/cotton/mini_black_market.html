@@ -1,20 +1,16 @@
-<c-vars items discount />
-{# Home's small black market: the shop's shutter in miniature. Hover rolls it up a little. #}
-<a href="{% url 'shop' %}" data-track="home-black-market" class="group relative block h-full min-h-80 overflow-hidden rounded-box bg-[#10151c] text-neutral-content">
-  <ul class="absolute inset-x-0 bottom-0 grid grid-cols-3 gap-2 p-5 opacity-70" aria-label="Black market items">
-    {% for name, normal, price, photo in items|slice:":3" %}
-    <li>
-      <div class="aspect-square rounded-lg bg-white"><img src="{% static 'prizes/'|add:photo %}" alt="{{ name }}" class="size-full object-contain p-2" loading="lazy"></div>
-      <p class="mt-1.5 flex items-center gap-1 text-sm"><c-coin /> <b class="text-hc-yellow">{{ price }}</b> <s class="text-xs opacity-50">{{ normal }}</s></p>
-    </li>
-    {% endfor %}
+<c-vars discount />
+{# Home's small black market: the shop's shutter in miniature. Only photos that need no credit (Jetson stand-in is CC0), the rest are mysteries. #}
+<a href="{% url 'shop' %}" data-track="home-black-market" class="group relative block h-full min-h-72 overflow-hidden rounded-box bg-[#10151c] text-neutral-content">
+  <ul class="absolute inset-x-0 bottom-0 grid grid-cols-3 gap-3 p-6 opacity-70" aria-hidden="true">
+    <li class="aspect-square rounded-lg bg-white"><img src="{% static 'prizes/jetson-orin-nano.jpg' %}" alt="" class="size-full object-contain p-2" loading="lazy"></li>
+    <li class="grid aspect-square place-items-center rounded-lg border-2 border-dashed border-white/25 text-3xl font-bold text-white/40">?</li>
+    <li class="grid aspect-square place-items-center rounded-lg border-2 border-dashed border-white/25 text-3xl font-bold text-white/40">?</li>
   </ul>
-  <div aria-hidden="true" class="pointer-events-none absolute -inset-x-10 top-[56%] h-6 -translate-y-1/2 -rotate-6 bg-[repeating-linear-gradient(-45deg,var(--color-hc-black)_0_10px,var(--color-hc-yellow)_10px_20px)] shadow-xl"></div>
-  <div class="absolute inset-x-0 top-0 h-[56%] shadow-xl transition-transform duration-700 ease-out group-hover:-translate-y-10">
-    <div class="flex h-full flex-col justify-end bg-[repeating-linear-gradient(to_bottom,#4b535e_0_12px,#353c45_12px_15px)] px-5 pb-4 [text-shadow:0_1px_2px_rgb(0_0_0/0.4)]">
-      <p class="flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-hc-yellow">{% icon "private" "size-4" %} Locked</p>
-      <p class="mt-1 text-2xl font-bold">The black market</p>
-      <p class="text-sm text-white/80">Everything {{ discount }}x cheaper. Ticket only.</p>
+  <div aria-hidden="true" class="pointer-events-none absolute -inset-x-10 top-[58%] h-6 -translate-y-1/2 -rotate-6 bg-[repeating-linear-gradient(-45deg,var(--color-hc-black)_0_10px,var(--color-hc-yellow)_10px_20px)] shadow-xl"></div>
+  <div class="absolute inset-x-0 top-0 h-[58%] shadow-xl transition-transform duration-700 ease-out group-hover:-translate-y-10">
+    <div class="flex h-full flex-col justify-end bg-[repeating-linear-gradient(to_bottom,#4b535e_0_12px,#353c45_12px_15px)] px-6 pb-5 [text-shadow:0_1px_2px_rgb(0_0_0/0.4)]">
+      <p class="text-2xl font-bold">The black market</p>
+      <p class="font-bold text-hc-yellow">{{ discount }}x cheaper</p>
     </div>
     <div class="relative h-3 bg-[#22282f]"><span class="absolute left-1/2 top-0.5 h-1.5 w-12 -translate-x-1/2 rounded-full bg-[#9aa3ad]"></span></div>
   </div>

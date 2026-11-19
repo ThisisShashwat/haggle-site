@@ -1,9 +1,8 @@
 <c-vars podium />
 {# Home's small podium: the Prizes podium in miniature. #}
-<a href="{% url 'prizes' %}#leaderboard" data-track="home-podium" class="flex h-full flex-col rounded-box bg-neutral p-5 pb-0 text-neutral-content">
-  <p class="text-2xl font-bold">Top 3 every week.</p>
-  <p class="mt-1 text-sm opacity-70">#1 wins a <span class="font-bold text-hc-yellow">black market ticket</span>. #2 and #3 get bigger the more everyone codes.</p>
-  <div class="mt-auto grid grid-cols-3 items-end gap-2 pt-6">
+<a href="{% url 'prizes' %}#leaderboard" data-track="home-podium" class="flex h-full flex-col rounded-box bg-neutral p-6 pb-0 text-neutral-content">
+  <p class="text-2xl font-bold">Top 3 every week</p>
+  <div class="mt-auto grid grid-cols-3 items-end gap-2 pt-8">
     {% for place, style, height in podium %}
     <div class="text-center">
       {% if place == 1 %}<div class="flex h-9 items-center justify-center"><c-ticket size="text-[6px]" /></div>

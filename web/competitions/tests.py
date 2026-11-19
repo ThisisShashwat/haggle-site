@@ -17,7 +17,7 @@ class Shop(TestCase):
 class Prizes(TestCase):
     def test_home_shows_the_three_kinds(self):
         response = self.client.get("/")
-        for text in ("Three ways to win", "Leaderboard", "Roadmap", "1 hour = 1 coin", "Black market ticket"):
+        for text in ("Three ways to win", "Shop", "Leaderboard", "Roadmap", "The black market", "Black market ticket"):
             self.assertContains(response, text)
 
     def test_prizes_page_shows_ladder_roadmap_and_shop(self):

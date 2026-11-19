@@ -1,6 +1,6 @@
 <c-vars road map />
-{# Home's small roadmap: the Prizes winding road in miniature, same path, labels beside the stops. #}
-<a href="{% url 'prizes' %}#roadmap" data-track="home-road" class="block h-full rounded-box border border-base-300 p-5">
+{# Home's small roadmap: the Prizes winding road in miniature. Hours only; the last stop shows the ticket. #}
+<a href="{% url 'prizes' %}#roadmap" data-track="home-road" class="block h-full rounded-box border border-base-300 px-6 py-4">
   <div class="relative">
     <svg class="absolute inset-0 size-full" viewBox="0 0 100 {{ map.height }}" preserveAspectRatio="none" aria-hidden="true">
       <path d="{{ map.path }}" fill="none" class="stroke-base-300" stroke-width="18" stroke-linecap="round" vector-effect="non-scaling-stroke" />
@@ -8,11 +8,11 @@
     </svg>
     <ol class="relative">
       {% for hours, prize, picture, style in road %}
-      <li class="relative grid h-[4.5rem] grid-cols-2 items-center">
-        <span class="absolute top-1/2 grid size-7 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2 border-white bg-primary text-xs font-bold text-white shadow {% cycle 'left-1/4' 'left-3/4' %}">{{ forloop.counter }}</span>
-        <div class="{% cycle 'col-start-2 pl-4' 'row-start-1 pr-4 text-right' %}">
-          <span class="inline-block rounded-full px-2.5 py-0.5 text-xs font-bold {{ style }}">{{ hours }} hrs</span>
-          <p class="mt-1 text-sm font-bold leading-tight">{{ prize }}</p>
+      <li class="relative grid h-16 grid-cols-2 items-center" title="{{ hours }} hrs: {{ prize }}">
+        <span class="absolute top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-primary shadow {% cycle 'left-1/4' 'left-3/4' %}"></span>
+        <div class="{% cycle 'col-start-2 pl-4' 'pr-4 text-right' %}">
+          {% if forloop.last %}<c-ticket size="text-[6px]" />
+          {% else %}<span class="inline-block rounded-full px-3 py-1 text-sm font-bold {{ style }}">{{ hours }} hrs</span>{% endif %}
         </div>
       </li>
       {% endfor %}
