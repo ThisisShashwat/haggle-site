@@ -1,18 +1,7 @@
 <section data-section="black-market" data-track="black-market" class="relative mt-3 overflow-hidden rounded-box bg-neutral p-6 text-neutral-content sm:p-10">
-  <div class="flex flex-wrap items-center justify-between gap-8">
-    <div>
-      <p class="flex items-center gap-2 text-sm font-bold uppercase tracking-widest text-hc-yellow">{% icon "private" "size-5" %} Locked</p>
-      <h2 class="mt-2 text-4xl font-bold sm:text-5xl">The black market</h2>
-      <p class="mt-2 text-lg opacity-70">Everything {{ discount }}x cheaper. Ticket only.</p>
-    </div>
-    <div class="relative mr-3 rotate-6 rounded-lg bg-hc-yellow px-7 py-4 text-hc-black shadow-xl">
-      <span class="absolute -left-3 top-1/2 size-6 -translate-y-1/2 rounded-full bg-neutral"></span>
-      <span class="absolute -right-3 top-1/2 size-6 -translate-y-1/2 rounded-full bg-neutral"></span>
-      <p class="text-xs font-bold uppercase tracking-widest opacity-60">Admit one</p>
-      <p class="text-2xl font-bold">Black market</p>
-      <p class="mt-2 border-t-2 border-dashed border-hc-black/25 pt-2 text-sm font-bold">Rare. Win one.</p>
-    </div>
-  </div>
+  <p class="flex items-center gap-2 text-sm font-bold uppercase tracking-widest text-hc-yellow">{% icon "private" "size-5" %} Locked</p>
+  <h2 class="mt-2 text-4xl font-bold sm:text-5xl">The black market</h2>
+  <p class="mt-2 text-lg opacity-70">Everything {{ discount }}x cheaper. Ticket only.</p>
 
   <div class="relative mt-10">
     <ul class="grid select-none grid-cols-2 gap-3 opacity-50 sm:gap-4 lg:grid-cols-4" aria-label="Locked black market items">
@@ -33,12 +22,6 @@
       {% endfor %}
     </ul>
 
-    <div aria-hidden="true" class="pointer-events-none absolute -inset-x-20 top-[16%] -translate-y-1/2 lg:top-[38%] -rotate-6 shadow-xl">
-      <div class="h-2 bg-[repeating-linear-gradient(-45deg,var(--color-hc-black)_0_10px,var(--color-hc-yellow)_10px_20px)]"></div>
-      <p class="overflow-hidden whitespace-nowrap bg-hc-yellow py-2 text-center font-bold uppercase tracking-[0.3em] text-hc-black">
-        {% for _ in "12345678" %}Ticket only &nbsp;&#9733;&nbsp; {% endfor %}
-      </p>
-      <div class="h-2 bg-[repeating-linear-gradient(-45deg,var(--color-hc-black)_0_10px,var(--color-hc-yellow)_10px_20px)]"></div>
-    </div>
+    <div aria-hidden="true" class="pointer-events-none absolute -inset-x-20 top-[16%] h-9 -translate-y-1/2 -rotate-6 bg-[repeating-linear-gradient(-45deg,var(--color-hc-black)_0_14px,var(--color-hc-yellow)_14px_28px)] shadow-xl lg:top-[38%]"></div>
   </div>
 </section>
