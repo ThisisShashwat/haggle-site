@@ -49,6 +49,7 @@ def _prize_kinds():
         "podium": haggle.PODIUM,
         "podium_ladder": haggle.PODIUM_LADDER,
         "roadmap": haggle.ROADMAP,
+        "road_map": ROAD_MAP,
         "free_hours": haggle.FREE_HOURS_PER_WEEK,
         **_shops(),
     }
@@ -69,7 +70,6 @@ def prizes(request):
     return render(request, "competitions/prizes.html", {
         "nav": "prizes",
         "rsvp": _rsvp(),
-        "road_map": ROAD_MAP,
         **_prize_kinds(),
     })
 

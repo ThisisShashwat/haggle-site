@@ -45,21 +45,21 @@
     <a href="{% url 'prizes' %}" class="btn btn-ghost btn-sm">Prizes {% icon "right-caret" "size-4" %}</a>
   </div>
 
-  <div class="mt-8" data-section="black-market">
-    <c-prize-kind name="Shop" note="1 hour = 1 coin" />
-    <div class="mt-4"><c-black-market :items="black_market" :discount="discount" :ticket_hours="ticket_hours" /></div>
+  <div class="mt-6 grid gap-8 lg:grid-cols-3 lg:gap-5">
+    <div class="flex flex-col gap-3">
+      <c-prize-kind name="Shop" note="1 hour = 1 coin" />
+      <div class="flex-1"><c-mini-black-market :items="black_market" :discount="discount" /></div>
+    </div>
+    <div class="flex flex-col gap-3">
+      <c-prize-kind name="Roadmap" note="your hours add up" />
+      <div class="flex-1"><c-mini-road :road="roadmap" :map="road_map" /></div>
+    </div>
+    <div class="flex flex-col gap-3">
+      <c-prize-kind name="Leaderboard" note="every week" />
+      <div class="flex-1"><c-mini-podium :podium="podium" /></div>
+    </div>
   </div>
-
-  <div class="mt-14" data-section="podium">
-    <c-prize-kind name="Leaderboard" note="every week" />
-    <div class="mt-4"><c-podium :podium="podium" /></div>
-  </div>
-
-  <div class="mt-14" data-section="road">
-    <c-prize-kind name="Roadmap" note="your hours add up" />
-    <div class="mt-2"><c-prize-road :road="roadmap" /></div>
-  </div>
-  <div class="mt-6"><c-photo-credits /></div>
+  <div class="mt-4"><c-photo-credits /></div>
 </section>
 
 <section data-section="weeks" class="mt-16">

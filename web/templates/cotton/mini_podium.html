@@ -1,0 +1,15 @@
+<c-vars podium />
+{# Home's small podium: the Prizes podium in miniature. #}
+<a href="{% url 'prizes' %}#leaderboard" data-track="home-podium" class="flex h-full flex-col rounded-box bg-neutral p-5 pb-0 text-neutral-content">
+  <p class="text-2xl font-bold">Top 3 every week.</p>
+  <p class="mt-1 text-sm opacity-70">#1 wins a <span class="font-bold text-hc-yellow">black market ticket</span>. #2 and #3 get bigger the more everyone codes.</p>
+  <div class="mt-auto grid grid-cols-3 items-end gap-2 pt-6">
+    {% for place, style, height in podium %}
+    <div class="text-center">
+      {% if place == 1 %}<div class="flex h-9 items-center justify-center"><c-ticket size="text-[6px]" /></div>
+      {% else %}<div class="mx-auto grid size-9 place-items-center rounded-full border-2 border-dashed border-white/30 text-lg font-bold text-white/60">?</div>{% endif %}
+      <div class="mt-2 grid place-items-start justify-center rounded-t-lg pt-1.5 text-2xl font-bold {{ style }} {% if place == 1 %}h-24{% elif place == 2 %}h-16{% else %}h-12{% endif %}">{{ place }}</div>
+    </div>
+    {% endfor %}
+  </div>
+</a>
