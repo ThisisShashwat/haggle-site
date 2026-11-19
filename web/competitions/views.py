@@ -18,11 +18,32 @@ def _road_path(stops):
     return d
 
 
-ROAD_MAP = {"path": _road_path(len(haggle.PRIZE_ROAD)), "height": 100 * len(haggle.PRIZE_ROAD)}
+ROAD_MAP = {"path": _road_path(len(haggle.ROADMAP)), "height": 100 * len(haggle.ROADMAP)}
 
 
 def _rsvp():
     return {"count": signed_up_count(), "goal": haggle.RSVP_GOAL, "launched": haggle.LAUNCHED}
+
+
+def _coins(dollars, coin_value):
+    """Rounded up, so a coin never buys more than it is worth."""
+    return math.ceil(dollars / coin_value)
+
+
+def _shop_items():
+    return [(name, _coins(usd, haggle.COIN_VALUE), photo) for name, usd, photo in haggle.SHOP]
+
+
+def _prize_kinds():
+    """What Home and Prizes both show: the leaderboard, the roadmap and the shop."""
+    return {
+        "podium": haggle.PODIUM,
+        "podium_ladder": haggle.PODIUM_LADDER,
+        "roadmap": haggle.ROADMAP,
+        "free_hours": haggle.FREE_HOURS_PER_WEEK,
+        "shop": _shop_items(),
+        "discount": int(haggle.BLACK_MARKET_COIN_VALUE / haggle.COIN_VALUE),
+    }
 
 
 def home(request):
@@ -31,10 +52,8 @@ def home(request):
         "rsvp": _rsvp(),
         "steps": haggle.STEPS,
         "weeks": catalog.all_competitions(),
-        "prize_road": haggle.PRIZE_ROAD,
-        "sticker_hours": haggle.STICKER_HOURS,
-        "podium": haggle.PODIUM,
         "faq": haggle.FAQ,
+        **_prize_kinds(),
     })
 
 
@@ -42,24 +61,16 @@ def prizes(request):
     return render(request, "competitions/prizes.html", {
         "nav": "prizes",
         "rsvp": _rsvp(),
-        "prize_road": haggle.PRIZE_ROAD,
         "road_map": ROAD_MAP,
-        "sticker_hours": haggle.STICKER_HOURS,
-        "podium": haggle.PODIUM,
-        "stretch_goals": haggle.STRETCH_GOALS,
+        **_prize_kinds(),
     })
-
-
-def _coins(dollars, coin_value):
-    """Rounded up, so a coin never buys more than it is worth."""
-    return math.ceil(dollars / coin_value)
 
 
 def shop(request):
     return render(request, "competitions/shop.html", {
         "nav": "shop",
         "launched": haggle.LAUNCHED,
-        "shop": [(name, _coins(usd, haggle.COIN_VALUE), photo) for name, usd, photo in haggle.SHOP],
+        "shop": _shop_items(),
         "black_market": [
             (name, usd and _coins(usd, haggle.COIN_VALUE), usd and _coins(usd, haggle.BLACK_MARKET_COIN_VALUE), photo)
             for name, usd, photo in haggle.BLACK_MARKET

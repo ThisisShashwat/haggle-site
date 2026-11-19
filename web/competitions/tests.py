@@ -14,6 +14,18 @@ class Shop(TestCase):
         self.assertContains(response, "Ticket only")
 
 
+class Prizes(TestCase):
+    def test_home_shows_the_three_kinds(self):
+        response = self.client.get("/")
+        for text in ("Three ways to win", "Leaderboard", "Roadmap", "1 hour = 1 coin", "Black market ticket"):
+            self.assertContains(response, text)
+
+    def test_prizes_page_shows_ladder_roadmap_and_shop(self):
+        response = self.client.get("/prizes/")
+        for text in ('id="leaderboard"', 'id="roadmap"', 'id="shop"', "#1 gets 2 tickets", "150 hrs", "after your first 2 each week"):
+            self.assertContains(response, text)
+
+
 class Seo(TestCase):
     def test_home_has_share_preview_tags(self):
         html = self.client.get("/prizes/").content.decode()

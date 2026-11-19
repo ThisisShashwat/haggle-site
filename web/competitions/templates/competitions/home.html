@@ -39,16 +39,44 @@
   {% endfor %}
 </section>
 
-<section data-section="road" class="mt-16">
+<section data-section="prizes" class="mt-16">
   <div class="flex items-end justify-between gap-4">
-    <h2 class="text-3xl font-bold">Code more. Pick your prize.</h2>
-    <a href="{% url 'prizes' %}" class="btn btn-ghost btn-sm">Prizes {% icon "right-caret" "size-4" %}</a>
+    <h2 class="text-3xl font-bold">Three ways to win</h2>
+    <a href="{% url 'prizes' %}" class="btn btn-ghost btn-sm">All prizes {% icon "right-caret" "size-4" %}</a>
   </div>
-  <div class="mt-6"><c-stickers :hours="sticker_hours" /></div>
-  <div class="mt-6"><c-prize-road :road="prize_road" /></div>
+  <div class="mt-6 grid gap-5 lg:grid-cols-3">
+    <a href="{% url 'prizes' %}#leaderboard" class="flex flex-col rounded-box bg-neutral p-6 pb-0 text-neutral-content" data-track="home-prizes-leaderboard">
+      <p class="flex items-center gap-2 font-bold text-hc-yellow">{% icon "trophy" "size-5" %} Leaderboard</p>
+      <p class="mt-2 text-2xl font-bold">Top 3 every week.</p>
+      <p class="mt-1 opacity-80">#1 wins a black market ticket. #2 and #3 grow with everyone's hours.</p>
+      <div class="mt-auto grid grid-cols-3 items-end gap-2 pt-6">
+        {% for place, style, height in podium %}
+        <div class="text-center">
+          {% if place == 1 %}<c-ticket size="h-7 w-11" />{% endif %}
+          <div class="mt-2 grid place-items-start justify-center rounded-t-lg pt-1 text-2xl font-bold {{ style }} {% if place == 1 %}h-20{% elif place == 2 %}h-14{% else %}h-10{% endif %}">{{ place }}</div>
+        </div>
+        {% endfor %}
+      </div>
+    </a>
+    <a href="{% url 'prizes' %}#roadmap" class="rounded-box border border-base-300 p-6" data-track="home-prizes-roadmap">
+      <p class="flex items-center gap-2 font-bold text-primary">{% icon "flag" "size-5" %} Roadmap</p>
+      <p class="mt-2 text-2xl font-bold">Your hours unlock prizes.</p>
+      <div class="mt-4"><c-prize-road :road="roadmap" /></div>
+    </a>
+    <a href="{% url 'shop' %}" class="flex flex-col rounded-box bg-hc-yellow p-6 text-hc-black" data-track="home-prizes-shop">
+      <p class="flex items-center gap-2 font-bold">{% icon "bag" "size-5" %} Shop</p>
+      <p class="mt-2 text-2xl font-bold">1 hour = 1 coin.</p>
+      <p class="mt-1 opacity-80">After your first {{ free_hours }} each week. A ticket opens the black market: {{ discount }}x cheaper.</p>
+      {# Only the hoodie here: it is Hack Club's own photo, so Home needs no credits line #}
+      {% for name, price, photo in shop %}{% if photo == "hoodie.jpg" %}
+      <div class="mt-auto flex items-center gap-4 pt-6">
+        <img src="{% static 'prizes/'|add:photo %}" alt="{{ name }}" class="size-24 rounded-lg bg-white object-contain p-1" loading="lazy">
+        <p class="font-bold">{{ name }}<span class="mt-1 flex items-center gap-1.5"><c-coin /> {{ price }}</span></p>
+      </div>
+      {% endif %}{% endfor %}
+    </a>
+  </div>
 </section>
-
-<section data-section="podium" class="mt-16"><c-podium :podium="podium" /></section>
 
 <section data-section="weeks" class="mt-16">
   <h2 class="text-3xl font-bold">The weeks</h2>

@@ -4,34 +4,63 @@
 
 {% block content %}
 <section data-section="title" class="pt-10">
-  <h1 class="text-5xl font-bold tracking-tight">Code more.<br><span class="text-primary">Pick your prize.</span></h1>
+  <h1 class="text-5xl font-bold tracking-tight">Three ways <span class="text-primary">to win.</span></h1>
+  <nav class="mt-6 flex flex-wrap gap-2" aria-label="Prize types">
+    <a href="#leaderboard" class="btn btn-sm rounded-full" data-track="prizes-jump-leaderboard">{% icon "trophy" "size-4" %} Leaderboard</a>
+    <a href="#roadmap" class="btn btn-sm rounded-full" data-track="prizes-jump-roadmap">{% icon "flag" "size-4" %} Roadmap</a>
+    <a href="#shop" class="btn btn-sm rounded-full" data-track="prizes-jump-shop">{% icon "bag" "size-4" %} Shop</a>
+  </nav>
 </section>
 
-<section data-section="stickers" class="mt-10"><c-stickers :hours="sticker_hours" /></section>
-
-<section data-section="map" class="mt-10">
-  <c-prize-map :road="prize_road" :map="road_map" />
+<section id="leaderboard" data-section="leaderboard" class="mt-12 scroll-mt-20">
+  <h2 class="flex items-center gap-3 text-3xl font-bold"><span class="grid size-11 place-items-center rounded-full bg-hc-yellow text-hc-black">{% icon "trophy" "size-6" %}</span> Leaderboard</h2>
+  <div class="mt-6"><c-podium :podium="podium" /></div>
+  <p class="mt-8 text-lg font-bold">Everyone's hours this week</p>
+  <ol class="mt-3 grid gap-3 sm:grid-cols-3">
+    {% for hours, prize, photo, extra in podium_ladder %}
+    <li class="flex items-center gap-4 rounded-box border border-base-300 p-4 sm:block" data-track="ladder-{{ hours }}h">
+      <div class="size-20 shrink-0 rounded-lg bg-white sm:h-36 sm:w-full"><img src="{% static 'prizes/'|add:photo %}" alt="{{ prize }}" class="size-full object-contain p-2" loading="lazy"></div>
+      <div class="sm:mt-3">
+        <p class="text-2xl font-bold">{{ hours|intcomma }} hrs</p>
+        <p class="text-base-content/70">#2 and #3 win {{ prize }}</p>
+        {% if extra %}<p class="font-bold text-primary">{{ extra }}</p>{% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ol>
 </section>
 
-<section data-section="podium" class="mt-16"><c-podium :podium="podium" /></section>
-
-
-<section data-section="goals" class="mt-16">
-  <h2 class="text-3xl font-bold">More signups, bigger prizes.</h2>
-  <div class="mt-6 rounded-box border border-base-300 p-6">
-    <p class="text-4xl font-bold">{{ rsvp.count|intcomma }} <span class="text-lg font-normal text-base-content/50">signed up</span></p>
-    <progress class="progress progress-primary mt-4 h-4 w-full" value="{{ rsvp.count }}" max="{{ stretch_goals|last|first }}"></progress>
-    <ul class="mt-6 grid gap-3 sm:grid-cols-2">
-      {% for goal, reward in stretch_goals %}
-      <li class="flex items-center gap-3 rounded-field border px-4 py-3 {% if rsvp.count >= goal %}border-success bg-success/10{% else %}border-base-300{% endif %}">
-        <span class="font-bold tabular-nums">{{ goal|intcomma }}</span>
-        <span class="text-base-content/70">{{ reward }}</span>
-      </li>
-      {% endfor %}
-    </ul>
-  </div>
-  {% if not me %}<a href="{% url 'home' %}#rsvp" class="btn btn-primary btn-lg mt-6" data-track="rsvp-prizes">RSVP</a>{% endif %}
+<section id="roadmap" data-section="roadmap" class="mt-16 scroll-mt-20">
+  <h2 class="flex items-center gap-3 text-3xl font-bold"><span class="grid size-11 place-items-center rounded-full bg-primary text-primary-content">{% icon "flag" "size-6" %}</span> Roadmap</h2>
+  <p class="mt-2 text-lg text-base-content/70">Your hours add up. Every stop is yours to keep.</p>
+  <div class="mt-8"><c-prize-map :road="roadmap" :map="road_map" /></div>
 </section>
+
+<section id="shop" data-section="shop" class="mt-16 scroll-mt-20">
+  <h2 class="flex items-center gap-3 text-3xl font-bold"><span class="grid size-11 place-items-center rounded-full bg-hc-blue text-white">{% icon "bag" "size-6" %}</span> Shop</h2>
+  <p class="mt-2 text-lg text-base-content/70">1 hour = 1 coin, after your first {{ free_hours }} each week.</p>
+  <ul class="mt-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+    {% for name, price, photo in shop %}
+    <li class="rounded-box border border-base-300 p-3" data-track="prizes-shop-{{ name|slugify }}">
+      <div class="aspect-square overflow-hidden rounded-lg bg-white"><img src="{% static 'prizes/'|add:photo %}" alt="{{ name }}" class="size-full object-contain p-3" loading="lazy"></div>
+      <p class="mt-3 font-bold leading-tight">{{ name }}</p>
+      <p class="mt-1 flex items-center gap-1.5 font-bold"><c-coin /> {{ price }}</p>
+    </li>
+    {% endfor %}
+    <li>
+      <a href="{% url 'shop' %}" class="relative flex h-full min-h-40 flex-col justify-end overflow-hidden rounded-box bg-[#10151c] p-4 text-white" data-track="prizes-black-market">
+        <span aria-hidden="true" class="absolute -inset-x-6 top-6 h-6 -rotate-6 bg-[repeating-linear-gradient(-45deg,var(--color-hc-black)_0_10px,var(--color-hc-yellow)_10px_20px)]"></span>
+        <p class="text-xl font-bold">Black market</p>
+        <p class="text-sm text-white/70">{{ discount }}x cheaper. Ticket only.</p>
+      </a>
+    </li>
+  </ul>
+  <a href="{% url 'shop' %}" class="btn btn-primary mt-6" data-track="prizes-open-shop">Open the shop {% icon "right-caret" "size-4" %}</a>
+</section>
+
+{% if not me %}<a href="{% url 'home' %}#rsvp" class="btn btn-primary btn-lg mt-16" data-track="rsvp-prizes">RSVP</a>{% endif %}
 
 <p class="mt-10 text-sm text-base-content/40">Prizes are a draft and may change.</p>
+{# Must match assets/prizes/CREDITS.md for the photos used above #}
+<p class="mt-1 text-xs text-base-content/40">Photos: Raspberry Pi 5 by SimonWaldherr (CC BY 4.0). AI Camera and Raspberry Pi 500 by SparkFun (CC BY 2.0).</p>
 {% endblock %}

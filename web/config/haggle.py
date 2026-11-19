@@ -30,25 +30,31 @@ STEPS = (
 
 # Prizes -----------------------------------------------------------------------------------------
 
-STICKER_HOURS = 5  # everyone who ships this many hours gets free stickers (a thank-you, not a road prize)
+# Three kinds of prizes (D33): the leaderboard (top 3 each week), the roadmap (your total hours), the shop (coins).
+FREE_HOURS_PER_WEEK = 2  # the first hours of each week earn no coins; every hour after is 1 coin
 
-# The road: hours unlock a checkpoint, people pick 1 prize there. Prizes are not decided, so the site shows "?".
-PRIZE_ROAD = (  # (hours, card colour); add or remove rows freely, the road redraws itself
-    (5, "bg-hc-yellow text-hc-black"),
-    (15, "bg-hc-orange text-white"),
-    (25, "bg-hc-blue text-white"),
-    (45, "bg-hc-purple text-white"),
-    (70, "bg-hc-red text-white"),
+# Roadmap: total hours unlock a prize. Add or remove rows freely, the road redraws itself.
+# (hours, prize, picture, card colour). Picture: a photo in assets/prizes/, "ticket", "?" for a mystery, or None for the name alone.
+ROADMAP = (
+    (5, "Stickers", "stickers.webp", "bg-hc-yellow text-hc-black"),
+    (15, "$10 credit", None, "bg-hc-orange text-white"),
+    (40, "Mystery prize", "?", "bg-hc-blue text-white"),
+    (150, "Black market ticket", "ticket", "bg-hc-red text-white"),
 )
+STICKER_HOURS = ROADMAP[0][0]  # the FAQ names the first stop
 
-# Top 3 each week, secret until launch. In podium order 2, 1, 3: (place, teaser, colour, height)
-PODIUM = (
-    (2, "Something big", "bg-hc-cyan text-white", "h-28"),
-    (1, "Something crazy", "bg-hc-yellow text-hc-black", "h-40"),
-    (3, "Something big", "bg-hc-orange text-white", "h-20"),
+# Leaderboard: #1 always wins a ticket; #2 and #3 grow with everyone's hours that week.
+# (everyone's hours that week, what #2 and #3 each win, photo, extra line or "")
+PODIUM_LADDER = (
+    (400, "AI Camera", "ai-camera.jpg", ""),
+    (700, "Raspberry Pi 5", "raspberry-pi-5.jpg", ""),
+    (1000, "Raspberry Pi 500", "pi-500.jpg", "#1 gets 2 tickets"),
 )
-
-STRETCH_GOALS = ((RSVP_GOAL, "We launch"), (1000, "Bigger grand prize"))  # Prizes page: (sign-ups, what unlocks)
+PODIUM = (  # in podium order 2, 1, 3: (place, colour, height)
+    (2, "bg-hc-cyan text-white", "h-28"),
+    (1, "bg-hc-yellow text-hc-black", "h-40"),
+    (3, "bg-hc-orange text-white", "h-20"),
+)
 
 # Shop (draft, D33) -------------------------------------------------------------------------------
 # 1 hour = 1 coin. Prices here are US dollars (item plus shipping); the page shows coins, rounded up.
@@ -74,7 +80,8 @@ BLACK_MARKET = (  # same shape; dollars None is a mystery card
 FAQ = (
     ("Who can join?", "Anyone 13 to 18. It's free."),
     ("Do I need to know ML?", "No. Every week has a starter notebook and guides."),
-    ("What do I win?", f"Free stickers at {STICKER_HOURS}+ hrs. A prize at each checkpoint. Secret prizes for the top 3."),
+    ("What do I win?", f"Three ways: top 3 on the weekly leaderboard, roadmap prizes as your hours add up (stickers at {STICKER_HOURS}), "
+                       f"and coins for the shop: every hour after your first {FREE_HOURS_PER_WEEK} each week is 1 coin."),
     ("Teams?", "Solo only."),
     ("When does it start?", f"When {RSVP_GOAL} people RSVP. You'll get a Slack ping."),
 )

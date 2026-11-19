@@ -1,10 +1,11 @@
-<c-vars hours style />
-<div class="rounded-box p-4 text-center shadow-sm {{ style }}" data-track="checkpoint-{{ hours }}h">
+<c-vars hours prize picture style />
+<div class="rounded-box p-4 text-center shadow-sm {{ style }}" data-track="roadmap-{{ hours }}h">
   <p class="text-3xl font-bold">{{ hours }} hrs</p>
-  <div class="mt-3 flex justify-center text-hc-black" aria-hidden="true">
-    <span class="grid h-16 w-12 -rotate-12 place-items-center rounded-lg bg-white text-2xl font-bold text-hc-black/30 shadow">?</span>
-    <span class="z-10 -mx-3 -mt-2 grid h-16 w-12 place-items-center rounded-lg bg-white text-2xl font-bold text-hc-black/30 shadow">?</span>
-    <span class="grid h-16 w-12 rotate-12 place-items-center rounded-lg bg-white text-2xl font-bold text-hc-black/30 shadow">?</span>
+  <div class="mt-3 grid h-20 place-items-center">
+    {% if picture == "ticket" %}<c-ticket size="h-12 w-20" />
+    {% elif picture == "?" %}<span class="grid h-16 w-12 place-items-center rounded-lg bg-white text-2xl font-bold text-hc-black/30 shadow" aria-hidden="true">?</span>
+    {% elif picture %}<img src="{% static 'prizes/'|add:picture %}" alt="" class="h-20 object-contain">
+    {% else %}<span class="text-4xl font-bold">{{ prize }}</span>{% endif %}
   </div>
-  <p class="mt-3 text-xs font-bold uppercase tracking-wider opacity-80">Pick 1 prize</p>
+  {% if picture %}<p class="mt-3 font-bold">{{ prize }}</p>{% endif %}
 </div>
