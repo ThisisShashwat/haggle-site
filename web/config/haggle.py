@@ -53,8 +53,8 @@ STRETCH_GOALS = ((RSVP_GOAL, "We launch"), (1000, "Bigger grand prize"))  # Priz
 # Shop (draft, D33) -------------------------------------------------------------------------------
 # 1 hour = 1 coin. Prices here are US dollars (item plus shipping); the page shows coins, rounded up.
 
-COIN_VALUE = 4.50  # dollars one coin buys in the shop
-BLACK_MARKET_COIN_VALUE = 20  # dollars one coin buys in the black market, which needs a ticket
+COIN_VALUE = 4  # dollars one coin buys in the shop (Shashwat, 2026-11-20)
+BLACK_MARKET_COIN_VALUE = 16  # dollars one coin buys in the black market; one ticket buys one item, items up to $400 (Shashwat, 2026-11-20)
 
 SHOP = (  # (name, dollars, photo in assets/prizes/), shown in this order
     ("AI Camera", 70, "ai-camera.jpg"),
