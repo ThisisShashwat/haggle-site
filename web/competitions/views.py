@@ -30,8 +30,17 @@ def _coins(dollars, coin_value):
     return math.ceil(dollars / coin_value)
 
 
-def _shop_items():
-    return [(name, _coins(usd, haggle.COIN_VALUE), photo) for name, usd, photo in haggle.SHOP]
+def _shops():
+    """Both shops in coins: (name, coins, photo) and the black market's (name, shop coins, black market coins, photo)."""
+    return {
+        "shop": [(name, _coins(usd, haggle.COIN_VALUE), photo) for name, usd, photo in haggle.SHOP],
+        "black_market": [
+            (name, usd and _coins(usd, haggle.COIN_VALUE), usd and _coins(usd, haggle.BLACK_MARKET_COIN_VALUE), photo)
+            for name, usd, photo in haggle.BLACK_MARKET
+        ],
+        "discount": int(haggle.BLACK_MARKET_COIN_VALUE / haggle.COIN_VALUE),
+        "ticket_hours": next(hours for hours, _, picture, _ in haggle.ROADMAP if picture == "ticket"),
+    }
 
 
 def _prize_kinds():
@@ -41,8 +50,7 @@ def _prize_kinds():
         "podium_ladder": haggle.PODIUM_LADDER,
         "roadmap": haggle.ROADMAP,
         "free_hours": haggle.FREE_HOURS_PER_WEEK,
-        "shop": _shop_items(),
-        "discount": int(haggle.BLACK_MARKET_COIN_VALUE / haggle.COIN_VALUE),
+        **_shops(),
     }
 
 
@@ -70,12 +78,7 @@ def shop(request):
     return render(request, "competitions/shop.html", {
         "nav": "shop",
         "launched": haggle.LAUNCHED,
-        "shop": _shop_items(),
-        "black_market": [
-            (name, usd and _coins(usd, haggle.COIN_VALUE), usd and _coins(usd, haggle.BLACK_MARKET_COIN_VALUE), photo)
-            for name, usd, photo in haggle.BLACK_MARKET
-        ],
-        "discount": int(haggle.BLACK_MARKET_COIN_VALUE / haggle.COIN_VALUE),
+        **_shops(),
     })
 
 

@@ -1,18 +1,18 @@
 <c-vars podium />
 <div data-track="podium" class="grid items-end gap-8 rounded-box bg-neutral p-8 pb-0 text-neutral-content sm:p-10 sm:pb-0 lg:grid-cols-[1fr_1.3fr]">
   <div class="self-center lg:pb-10">
-    <h3 class="text-3xl font-bold">Top 3 every week.</h3>
-    <p class="mt-3 text-lg opacity-80">#1 always wins a <span class="font-bold text-hc-yellow">black market ticket</span>. #2 and #3 get better the more everyone codes.</p>
+    <p class="text-3xl font-bold">Top 3 every week. #1 wins a <span class="text-hc-yellow">black market ticket</span>.</p>
+    <p class="mt-3 opacity-70">#2 and #3 get bigger the more everyone codes.</p>
   </div>
   <div class="grid grid-cols-3 items-end gap-3 sm:gap-5">
     {% for place, style, height in podium %}
     <div class="text-center">
       {% if place == 1 %}
-      <div class="grid h-14 place-items-center sm:h-16"><c-ticket size="h-10 w-16" /></div>
+      <div class="flex h-14 items-center justify-center sm:h-16"><c-ticket size="text-[7px] sm:text-[9px]" /></div>
       <p class="mt-2 text-sm font-bold">Ticket</p>
       {% else %}
       <div class="mx-auto grid size-14 place-items-center rounded-full border-2 border-dashed border-white/30 text-3xl font-bold text-white/60 sm:size-16">?</div>
-      <p class="mt-2 text-sm font-bold">Grows</p>
+      <p class="mt-2 text-sm font-bold">Gets bigger</p>
       {% endif %}
       <div class="mt-3 grid {{ height }} place-items-start justify-center rounded-t-box pt-3 {{ style }}">
         <span class="text-4xl font-bold sm:text-5xl">{{ place }}</span>

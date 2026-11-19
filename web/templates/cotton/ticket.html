@@ -1,3 +1,12 @@
-<c-vars size="h-10 w-16" />
-{# A black market ticket: a scrap of the hazard tape from the shop's shutter. #}
-<span aria-hidden="true" class="inline-block -rotate-6 rounded-md bg-[repeating-linear-gradient(-45deg,var(--color-hc-black)_0_8px,var(--color-hc-yellow)_8px_16px)] shadow-md ring-2 ring-white {{ size }}"></span>
+<c-vars size="text-xs" />
+{# A black market ticket: notched sides, a perforated stub. Everything is in em, so `size` (a text size class) scales the whole ticket. #}
+<span role="img" aria-label="Black market ticket" class="inline-block -rotate-3 drop-shadow-md {{ size }}">
+  <span class="flex items-stretch rounded-[0.5em] bg-hc-yellow font-bold uppercase leading-none text-hc-black"
+        style="--notch: radial-gradient(circle at 0 50%, #0000 0.55em, #000 0.6em) left / 51% 100% no-repeat, radial-gradient(circle at 100% 50%, #0000 0.55em, #000 0.6em) right / 51% 100% no-repeat; -webkit-mask: var(--notch); mask: var(--notch);">
+    <span class="px-[1.3em] py-[0.9em] text-left">
+      <span class="block whitespace-nowrap text-[1.15em] tracking-wide">Black market</span>
+      <span class="mt-[0.45em] block whitespace-nowrap text-[0.6em] tracking-[0.2em] opacity-70">Good for 1 item</span>
+    </span>
+    <span class="grid place-items-center border-l-2 border-dashed border-hc-black/30 px-[0.9em] text-center text-[0.65em] leading-tight tracking-widest">No.<br>001</span>
+  </span>
+</span>

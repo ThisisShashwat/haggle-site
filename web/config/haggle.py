@@ -34,10 +34,10 @@ STEPS = (
 FREE_HOURS_PER_WEEK = 2  # the first hours of each week earn no coins; every hour after is 1 coin
 
 # Roadmap: total hours unlock a prize. Add or remove rows freely, the road redraws itself.
-# (hours, prize, picture, card colour). Picture: a photo in assets/prizes/, "ticket", "?" for a mystery, or None for the name alone.
+# (hours, prize, picture, card colour). Picture: a photo in assets/prizes/, "ticket", "?" for a mystery, or "$10" (a coin with that text).
 ROADMAP = (
     (5, "Stickers", "stickers.webp", "bg-hc-yellow text-hc-black"),
-    (15, "$10 credit", None, "bg-hc-orange text-white"),
+    (15, "$10 credit", "$10", "bg-hc-orange text-white"),
     (40, "Mystery prize", "?", "bg-hc-blue text-white"),
     (150, "Black market ticket", "ticket", "bg-hc-red text-white"),
 )

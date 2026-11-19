@@ -1,10 +1,8 @@
 <c-vars road />
-{# The roadmap as a short list, for the Home panel. The Prizes page draws it as a winding road (prize_map). #}
-<ol class="space-y-2">
+<ul class="steps steps-vertical w-full lg:steps-horizontal">
   {% for hours, prize, picture, style in road %}
-  <li class="flex items-center gap-3" data-track="roadmap-{{ hours }}h">
-    <span class="w-20 shrink-0 rounded-full py-1.5 text-center text-sm font-bold {{ style }}">{{ hours }} hrs</span>
-    <span class="font-bold">{{ prize }}</span>
+  <li class="step step-primary gap-x-4">
+    <div class="my-3 w-full lg:mx-2 lg:mt-4 lg:w-auto lg:justify-self-stretch"><c-checkpoint :hours="hours" :prize="prize" :picture="picture" :style="style" /></div>
   </li>
   {% endfor %}
-</ol>
+</ul>

@@ -1,0 +1,34 @@
+<c-vars items discount ticket_hours />
+{# The black market (Shop, Home, Prizes). Hover or tap (focus) rolls the shutter up to the top of the photos, showing the tape behind it. No JS. #}
+<div data-track="black-market" tabindex="0" class="group relative overflow-hidden rounded-box bg-[#10151c] text-neutral-content outline-none">
+  <ul class="flex gap-3 overflow-x-auto px-6 pb-6 pt-44 opacity-70 sm:grid sm:grid-cols-4 sm:gap-4 sm:overflow-visible sm:px-10 sm:pb-10" aria-label="Black market items">
+    {% for name, normal, price, photo in items %}
+    <li class="w-36 shrink-0 sm:w-auto">
+      {% if photo %}
+      <div class="aspect-square rounded-lg bg-white"><img src="{% static 'prizes/'|add:photo %}" alt="{{ name }}" class="size-full object-contain p-3" loading="lazy"></div>
+      {% else %}
+      <div class="grid aspect-square place-items-center rounded-lg border-2 border-dashed border-white/25 text-6xl font-bold text-white/40">?</div>
+      {% endif %}
+      <p class="mt-3 font-bold leading-tight">{{ name }}</p>
+      <p class="mt-1 flex items-center gap-1.5"><c-coin /> {% if price %}<b class="text-xl text-hc-yellow">{{ price }}</b> <s class="text-sm opacity-50">{{ normal }}</s>{% else %}<b class="text-xl text-hc-yellow">?</b>{% endif %}</p>
+    </li>
+    {% endfor %}
+  </ul>
+
+  {# Hazard tape across the top of the photos, behind the shutter. #}
+  <div aria-hidden="true" class="pointer-events-none absolute -inset-x-20 top-68 h-9 -translate-y-1/2 -rotate-6 bg-[repeating-linear-gradient(-45deg,var(--color-hc-black)_0_14px,var(--color-hc-yellow)_14px_28px)] shadow-xl"></div>
+
+  {# The shutter carries the heading near its bottom, so the heading stays in view when it rolls up. #}
+  <div class="absolute inset-x-0 top-0 h-68 shadow-xl transition-transform duration-700 ease-out group-hover:-translate-y-28 group-focus:-translate-y-28">
+    <div class="flex h-full flex-col justify-end bg-[repeating-linear-gradient(to_bottom,#4b535e_0_15px,#353c45_15px_18px)] px-6 pb-6 [text-shadow:0_1px_2px_rgb(0_0_0/0.4)] sm:px-10">
+      <p class="flex items-center gap-2 text-sm font-bold uppercase tracking-widest text-hc-yellow">{% icon "private" "size-5" %} Locked</p>
+      <h2 class="mt-2 text-4xl font-bold sm:text-5xl">The black market</h2>
+      <p class="mt-2 text-lg text-white/80">Everything {{ discount }}x cheaper. Ticket only.</p>
+    </div>
+    <div class="relative h-4 bg-[#22282f]"><span class="absolute left-1/2 top-1 h-2 w-16 -translate-x-1/2 rounded-full bg-[#9aa3ad]"></span></div>
+  </div>
+</div>
+<div class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+  <c-ticket size="text-[9px]" />
+  <p class="text-base-content/70">Get a ticket: win <b class="text-base-content">#1</b> on the leaderboard, or reach <b class="text-base-content">{{ ticket_hours }} hours</b> on the roadmap.</p>
+</div>
