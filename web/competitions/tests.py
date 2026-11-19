@@ -1,6 +1,6 @@
 from django.test import TestCase
 
-from .views import BLACK_MARKET_LOOKS, _coins
+from .views import _coins
 
 
 class Shop(TestCase):
@@ -12,10 +12,6 @@ class Shop(TestCase):
         response = self.client.get("/shop/")
         self.assertContains(response, "The black market")
         self.assertContains(response, "Ticket only")
-
-    def test_every_draft_look_renders(self):
-        for look in BLACK_MARKET_LOOKS + ("not-a-look",):
-            self.assertContains(self.client.get(f"/shop/?look={look}"), 'data-section="black-market"')
 
 
 class Seo(TestCase):

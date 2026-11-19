@@ -55,11 +55,7 @@ def _coins(dollars, coin_value):
     return math.ceil(dollars / coin_value)
 
 
-BLACK_MARKET_LOOKS = ("current", "taped", "shutter", "list", "quiet")  # draft: compare looks with ?look=, drop once one is picked
-
-
 def shop(request):
-    look = request.GET.get("look")
     return render(request, "competitions/shop.html", {
         "nav": "shop",
         "launched": haggle.LAUNCHED,
@@ -69,8 +65,6 @@ def shop(request):
             for name, usd, photo in haggle.BLACK_MARKET
         ],
         "discount": int(haggle.BLACK_MARKET_COIN_VALUE / haggle.COIN_VALUE),
-        "looks": BLACK_MARKET_LOOKS,
-        "look": look if look in BLACK_MARKET_LOOKS else BLACK_MARKET_LOOKS[0],
     })
 
 
