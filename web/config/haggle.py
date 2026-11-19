@@ -39,7 +39,7 @@ ROADMAP = (
     (5, "Stickers", "stickers.webp", "bg-hc-yellow text-hc-black"),
     (15, "$10 credit", "$10", "bg-hc-orange text-white"),
     (40, "Mystery prize", "?", "bg-hc-blue text-white"),
-    (150, "Black market ticket", "ticket", "bg-hc-red text-white"),
+    (150, "Ticket", "ticket", "bg-hc-red text-white"),  # the ticket itself says "Black market"
 )
 STICKER_HOURS = ROADMAP[0][0]  # the FAQ names the first stop
 

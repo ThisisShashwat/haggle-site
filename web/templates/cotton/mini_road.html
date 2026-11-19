@@ -1,14 +1,19 @@
 <c-vars road />
-{# Home's small roadmap: a straight road, the stops in their colours, hours lined up beside it, the ticket at the end. #}
+{# Home's small roadmap: a straight road, the stops in their colours, each with its hours and its prize. #}
 <a href="{% url 'prizes' %}#roadmap" data-track="home-road" class="flex h-full flex-col rounded-box border border-base-300 p-6">
-  <ol class="relative flex flex-1 flex-col justify-between gap-6">
+  <ol class="relative flex flex-1 flex-col justify-between gap-5">
     <span aria-hidden="true" class="absolute -inset-y-2 left-0 w-8 rounded-full bg-base-300"></span>
     <span aria-hidden="true" class="absolute inset-y-0 left-4 border-l-2 border-dashed border-white"></span>
     {% for hours, prize, picture, style in road %}
-    <li class="relative flex items-center gap-5" title="{{ hours }} hrs: {{ prize }}">
+    <li class="relative flex items-center gap-5">
       <span class="ml-1.5 size-5 shrink-0 rounded-full border-[3px] border-white shadow {{ style }}"></span>
-      {% if forloop.last %}<span class="flex items-center gap-3"><span class="text-lg font-bold">{{ hours }} hrs</span><c-ticket size="text-[6px]" /></span>
-      {% else %}<span class="text-lg font-bold">{{ hours }} hrs</span>{% endif %}
+      <span class="w-16 shrink-0 text-lg font-bold">{{ hours }} hrs</span>
+      <span class="flex h-10 items-center text-hc-black" title="{{ prize }}">
+        {% if picture == "ticket" %}<c-ticket size="text-[6px]" />
+        {% elif picture == "?" %}<span class="grid h-10 w-8 rotate-6 place-items-center rounded-md border border-base-300 bg-white font-bold text-hc-black/30 shadow-sm">?</span>
+        {% elif picture|first == "$" %}<span class="grid size-9 place-items-center rounded-full border-[3px] border-amber-600 bg-hc-yellow text-xs font-bold">{{ picture }}</span>
+        {% else %}<img src="{% static 'prizes/'|add:picture %}" alt="{{ prize }}" class="h-10 object-contain">{% endif %}
+      </span>
     </li>
     {% endfor %}
   </ol>
