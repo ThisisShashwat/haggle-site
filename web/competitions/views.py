@@ -55,7 +55,7 @@ def _coins(dollars, coin_value):
     return math.ceil(dollars / coin_value)
 
 
-BLACK_MARKET_LOOKS = ("current", "shutter", "list", "quiet")  # draft: compare looks with ?look=, drop once one is picked
+BLACK_MARKET_LOOKS = ("current", "taped", "shutter", "list", "quiet")  # draft: compare looks with ?look=, drop once one is picked
 
 
 def shop(request):
