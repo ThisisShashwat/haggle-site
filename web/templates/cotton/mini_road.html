@@ -1,21 +1,15 @@
-<c-vars road map />
-{# Home's small roadmap: the Prizes winding road in miniature. Hours only; the last stop shows the ticket. #}
-<a href="{% url 'prizes' %}#roadmap" data-track="home-road" class="block h-full rounded-box border border-base-300 px-6 py-4">
-  <div class="relative">
-    <svg class="absolute inset-0 size-full" viewBox="0 0 100 {{ map.height }}" preserveAspectRatio="none" aria-hidden="true">
-      <path d="{{ map.path }}" fill="none" class="stroke-base-300" stroke-width="18" stroke-linecap="round" vector-effect="non-scaling-stroke" />
-      <path d="{{ map.path }}" fill="none" class="stroke-white" stroke-width="1.5" stroke-dasharray="6 5" vector-effect="non-scaling-stroke" />
-    </svg>
-    <ol class="relative">
-      {% for hours, prize, picture, style in road %}
-      <li class="relative grid h-16 grid-cols-2 items-center" title="{{ hours }} hrs: {{ prize }}">
-        <span class="absolute top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-primary shadow {% cycle 'left-1/4' 'left-3/4' %}"></span>
-        <div class="{% cycle 'col-start-2 pl-4' 'pr-4 text-right' %}">
-          {% if forloop.last %}<c-ticket size="text-[6px]" />
-          {% else %}<span class="inline-block rounded-full px-3 py-1 text-sm font-bold {{ style }}">{{ hours }} hrs</span>{% endif %}
-        </div>
-      </li>
-      {% endfor %}
-    </ol>
-  </div>
+<c-vars road />
+{# Home's small roadmap: a straight road, the stops in their colours, hours lined up beside it, the ticket at the end. #}
+<a href="{% url 'prizes' %}#roadmap" data-track="home-road" class="flex h-full flex-col rounded-box border border-base-300 p-6">
+  <ol class="relative flex flex-1 flex-col justify-between gap-6">
+    <span aria-hidden="true" class="absolute -inset-y-2 left-0 w-8 rounded-full bg-base-300"></span>
+    <span aria-hidden="true" class="absolute inset-y-0 left-4 border-l-2 border-dashed border-white"></span>
+    {% for hours, prize, picture, style in road %}
+    <li class="relative flex items-center gap-5" title="{{ hours }} hrs: {{ prize }}">
+      <span class="ml-1.5 size-5 shrink-0 rounded-full border-[3px] border-white shadow {{ style }}"></span>
+      {% if forloop.last %}<span class="flex items-center gap-3"><span class="text-lg font-bold">{{ hours }} hrs</span><c-ticket size="text-[6px]" /></span>
+      {% else %}<span class="text-lg font-bold">{{ hours }} hrs</span>{% endif %}
+    </li>
+    {% endfor %}
+  </ol>
 </a>
