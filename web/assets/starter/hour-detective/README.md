@@ -2,6 +2,8 @@
 
 My model for [haggle](https://haggle.hackclub.com) Week 1: it guesses how many hours a software project took.
 
+> **Keep committing.** Commit every 30 minutes while you work. More than 60 minutes of coding without a commit gets your ship disqualified.
+
 ## What's here
 
 | File | What it does |
