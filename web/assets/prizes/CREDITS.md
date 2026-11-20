@@ -65,6 +65,7 @@ Retrieved 2026-10-29.
 - mx-keys-s-combo.png: Logitech, logitech.com/en-us/shop/p/mx-keys-s-combo (resource.logitech.com, graphite top view).
 - sony-zv-1f.jpg: Sony press image as hosted on Best Buy's product page (pisces.bbystatic.com, 6522416_sd.jpg).
 - lego-shield-helicarrier.png: The LEGO Group, lego.com/en-us/product/shield-helicarrier-76354 (lego.com CDN, 76354_Prod_en-gb.png).
+- galaxy-watch9.png: Samsung US gallery (images.samsung.com, sm-l340nzkaxaa). wacom-one-14.jpg: Wacom US store (estore.wacom.com, wacom-one-14-dtc141w0-main_1.jpg). alienware-aw2725dm.png: Dell (i.dell.com, monitor-aw2725dm-gallery-1; the screen shows a game scene).
 - anker-maggo-power-bank.png, anker-prime-67w-charger.png: Anker, anker.com product pages (cdn.shopify.com, A1664 and A2669 images).
 - tee.jpg: https://shop.hackclub.com/gifts/tee.jpg, Hack Club's own asset (like hoodie.jpg).
 

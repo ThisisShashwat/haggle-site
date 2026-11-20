@@ -71,6 +71,9 @@ SHOP = (  # (name, dollars, photo in assets/prizes/), shown in this order; dolla
 
 BLACK_MARKET = (  # same shape; dollars None is a mystery card. Official US prices checked 2026-11-21, all at or under $400.
     ("Samsung Galaxy A27", 379.99, "galaxy-a27.png"),  # samsung.com, 128GB unlocked
+    ("Samsung Galaxy Watch9", 379.99, "galaxy-watch9.png"),  # samsung.com, 40mm Bluetooth (44mm is $409.99, over the cap)
+    ("Wacom One 14 pen display", 299.95, "wacom-one-14.jpg"),  # estore.wacom.com regular ($224.95 on sale today)
+    ("Alienware 27 monitor", 269.99, "alienware-aw2725dm.png"),  # dell.com AW2725DM, 27" QHD 180Hz; $199.99 on sale, $269.99 is Dell's "estimated value"
     ("Jetson Orin Nano Super", 399, "jetson-orin-nano-super.jpg"),  # NVIDIA FAQ (was $249); often backordered
     ("Bambu Lab A1 mini", 219, "bambu-a1-mini.jpg"),  # regular price; $199 in Bambu's Black Friday sale until 2026-12-01
     ("LEGO S.H.I.E.L.D. Helicarrier", 399.99, "lego-shield-helicarrier.png"),  # lego.com, set 76354, 3,057 pieces
