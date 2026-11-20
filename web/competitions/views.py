@@ -37,6 +37,7 @@ def _prize_kinds():
         "fee_hours": haggle.WEEKLY_FEE_HOURS,
         "podium": haggle.PODIUM,
         "podium_ladder": haggle.PODIUM_LADDER,
+        "podium_unlock": haggle.PODIUM_UNLOCK_HOURS,
         **_shops(),
     }
 
@@ -93,7 +94,8 @@ def detail(request, slug, tab="overview"):
         raise Http404("No such competition")
     nav = "leaderboard" if tab == "leaderboard" else "competitions"
     context = {"nav": nav, "competition": competition, "tab": tab,
-               "daily_limit": haggle.SUBMISSIONS_PER_DAY, "fee_hours": haggle.WEEKLY_FEE_HOURS}
+               "daily_limit": haggle.SUBMISSIONS_PER_DAY, "fee_hours": haggle.WEEKLY_FEE_HOURS,
+               "podium_unlock": haggle.PODIUM_UNLOCK_HOURS}
     if tab == "leaderboard":
         context |= _leaderboard_context(request, competition)
         context["target"] = _hours_target(leaderboard.community_hours(competition))
@@ -101,14 +103,16 @@ def detail(request, slug, tab="overview"):
 
 
 def _hours_target(hours):
-    """Everyone's hours this week against the podium ladder: what #2 and #3 win now, and what is next."""
-    top = haggle.PODIUM_LADDER[-1][0]
-    rungs = [{"hours": h, "prize": prize, "photo": photo, "extra": extra, "pct": round(100 * h / top), "unlocked": hours >= h}
-             for h, prize, photo, extra in haggle.PODIUM_LADDER]
+    """Everyone's hours this week against the shown podium marks; hidden marks are only counted, never described."""
+    shown = [rung for rung in haggle.PODIUM_LADDER if rung[3]]
+    top = shown[-1][0]
+    rungs = [{"hours": h, "prize": prize, "picture": picture, "pct": round(100 * h / top), "unlocked": hours >= h}
+             for h, prize, picture, _ in shown]
     upcoming = next((r for r in rungs if not r["unlocked"]), None)
     now = next((r for r in reversed(rungs) if r["unlocked"]), None)
     return {"hours": hours, "pct": min(100, round(100 * hours / top)), "rungs": rungs,
-            "now": now, "next": upcoming, "to_go": upcoming and upcoming["hours"] - hours}
+            "hidden": len(haggle.PODIUM_LADDER) - len(shown), "now": now, "next": upcoming,
+            "to_go": upcoming and upcoming["hours"] - hours}
 
 
 def download(request, slug, name):

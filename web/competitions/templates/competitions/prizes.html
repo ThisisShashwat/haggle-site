@@ -14,20 +14,29 @@
 
 <section id="leaderboard" data-section="leaderboard" class="mt-16 scroll-mt-20">
   <c-prize-kind name="Leaderboard" note="every week" />
-  <div class="mt-4"><c-podium :podium="podium" /></div>
+  <div class="mt-4"><c-podium :podium="podium" :unlock="podium_unlock" /></div>
   <div class="mt-6 rounded-box border border-base-300 p-6">
     <p class="text-xl font-bold">Everyone's hours this week</p>
-    <p class="text-base-content/60">The more everyone codes, the bigger #2 and #3 get.</p>
+    <p class="text-base-content/60">Nothing unlocks until everyone's shipped hours reach {{ podium_unlock|intcomma }}.</p>
     <ul class="steps steps-vertical mt-2 w-full lg:steps-horizontal">
-      {% for hours, prize, photo, extra in podium_ladder %}
-      <li class="step step-primary gap-x-4" data-track="ladder-{{ hours }}h">
+      {% for hours, prize, picture, shown in podium_ladder %}
+      <li class="step {% if shown %}step-primary{% endif %} gap-x-4">
         <div class="my-3 flex w-full items-center gap-4 text-left lg:mx-2 lg:mt-4 lg:w-auto lg:flex-col lg:gap-2 lg:text-center">
-          <img src="{% static 'prizes/'|add:photo %}" alt="{{ prize }}" class="size-20 shrink-0 rounded-lg border border-base-300 bg-white object-contain p-2" loading="lazy">
+          {% if shown %}
+          <span class="grid size-20 shrink-0 place-items-center rounded-lg border border-base-300 bg-white">
+            {% if picture == "ticket" %}<c-ticket size="text-[7px]" />{% else %}<img src="{% static 'prizes/'|add:picture %}" alt="" class="size-full object-contain p-2" loading="lazy">{% endif %}
+          </span>
           <div>
             <p class="text-2xl font-bold">{{ hours|intcomma }} hrs</p>
-            <p class="text-sm text-base-content/70">#2 and #3 win {{ prize }}</p>
-            {% if extra %}<p class="text-sm font-bold text-primary">{{ extra }}</p>{% endif %}
+            <p class="text-sm text-base-content/70">{{ prize }}</p>
           </div>
+          {% else %}
+          <span class="grid size-20 shrink-0 place-items-center rounded-lg border-2 border-dashed border-base-300 text-base-content/40">{% icon "private" "size-8" %}</span>
+          <div>
+            <p class="text-2xl font-bold text-base-content/40">???</p>
+            <p class="text-sm text-base-content/50">Revealed later</p>
+          </div>
+          {% endif %}
         </div>
       </li>
       {% endfor %}

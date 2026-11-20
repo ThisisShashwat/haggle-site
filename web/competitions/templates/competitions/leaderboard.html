@@ -5,7 +5,7 @@
 
 <ul class="mb-8 mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
   <li class="flex items-center gap-2">{% icon "trophy" "size-4 text-warning" %} Top 3 on the final board win</li>
-  <li class="flex items-center gap-2">{% icon "badge-award" "size-4 text-primary" %} #1 always gets a black market ticket</li>
+  <li class="flex items-center gap-2">{% icon "badge-award" "size-4 text-primary" %} #1 wins a ticket at {{ podium_unlock|intcomma }} hrs together</li>
   <li class="flex items-center gap-2">{% icon "clock" "size-4 text-base-content/50" %} Ties go to the earlier ship</li>
   <li><a href="{% url 'rules' competition.slug %}" class="link font-bold">All rules</a></li>
 </ul>

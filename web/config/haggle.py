@@ -34,13 +34,15 @@ STEPS = (
 STICKER_HOURS = 5  # ship this many hours in total, get free stickers
 WEEKLY_FEE_HOURS = 2  # each week your first hours are the fee: no coins, they pay for the podium; every hour after is 1 coin
 
-# Leaderboard: #1 always wins a ticket; #2 and #3 grow with everyone's hours that week.
-# (everyone's hours that week, what #2 and #3 each win, photo, extra line or "")
+# Podium: nothing unlocks until everyone's shipped hours that week reach the first mark; then #1 wins a ticket.
+# Marks with shown=False appear as a locked "?" (no hours, no prize) until we reveal them (Shashwat, 2026-11-20).
+# (everyone's hours that week, what unlocks, picture: "ticket" or a photo in assets/prizes/, shown)
 PODIUM_LADDER = (
-    (400, "AI Camera", "ai-camera.jpg", ""),
-    (700, "Raspberry Pi 5", "raspberry-pi-5.jpg", ""),
-    (1000, "Raspberry Pi 500", "pi-500.jpg", "#1 gets 2 tickets"),
+    (400, "#1 wins a black market ticket", "ticket", True),
+    (700, "#2 and #3 win a Raspberry Pi 5", "raspberry-pi-5.jpg", False),  # draft, hidden
+    (1000, "#2 and #3 win a Raspberry Pi 500, #1 gets 2 tickets", "pi-500.jpg", False),  # draft, hidden
 )
+PODIUM_UNLOCK_HOURS = PODIUM_LADDER[0][0]
 PODIUM = (  # in podium order 2, 1, 3: (place, colour, height)
     (2, "bg-hc-cyan text-white", "h-28"),
     (1, "bg-hc-yellow text-hc-black", "h-40"),
@@ -72,7 +74,8 @@ FAQ = (
     ("Who can join?", "Anyone 13 to 18. It's free."),
     ("Do I need to know ML?", "No. Every week has a starter notebook and guides."),
     ("What do I win?", f"Free stickers once you ship {STICKER_HOURS} hours. Each week your first {WEEKLY_FEE_HOURS} hours are the fee, "
-                       f"which pays for the top 3 prizes. Every hour after that is 1 coin for the shop."),
+                       f"which pays for the podium: once everyone's hours that week reach {PODIUM_UNLOCK_HOURS}, #1 wins a black market ticket, "
+                       f"and more unlocks later. Every hour after the fee is 1 coin for the shop."),
     ("Teams?", "Solo only."),
     ("When does it start?", f"When {RSVP_GOAL} people RSVP. You'll get a Slack ping."),
 )

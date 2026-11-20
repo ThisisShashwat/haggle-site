@@ -1,24 +1,35 @@
 <c-vars target />
-{# Everyone's hours this week on one bar, with the #2 and #3 prizes each mark unlocks. #}
+{# Everyone's hours this week on one bar up to the last shown mark; hidden marks sit after it as a locked block. #}
 <div class="rounded-box border border-base-300 p-6">
   <div class="flex flex-wrap items-baseline justify-between gap-x-4">
     <p class="text-xl font-bold">Everyone's hours this week</p>
     <p class="text-2xl font-bold tabular-nums">{{ target.hours|intcomma }} <span class="text-base font-normal text-base-content/50">hrs</span></p>
   </div>
-  <div class="relative mb-20 mt-5 sm:mb-24">
-    <progress class="progress progress-primary block h-3 w-full" value="{{ target.pct }}" max="100"></progress>
-    {% for r in target.rungs %}
-    <div class="absolute top-0 flex flex-col {% if forloop.last %}-translate-x-full items-end text-right{% else %}-translate-x-1/2 items-center text-center{% endif %}" style="left: {{ r.pct }}%" title="#2 and #3 win {{ r.prize }}">
-      <span class="h-3 w-1 bg-base-100"></span>
-      <img src="{% static 'prizes/'|add:r.photo %}" alt="{{ r.prize }}" class="mt-2 size-10 rounded-lg border border-base-300 bg-white object-contain p-1 {% if not r.unlocked %}opacity-50 grayscale{% endif %}" loading="lazy">
-      <p class="mt-1 whitespace-nowrap text-sm font-bold">{{ r.hours|intcomma }}</p>
-      <p class="hidden whitespace-nowrap text-xs text-base-content/60 sm:block">{{ r.prize }}</p>
+  <div class="mb-4 mt-5 flex items-start gap-3">
+    <div class="relative flex-1">
+      <progress class="progress progress-primary block h-3 w-full" value="{{ target.pct }}" max="100"></progress>
+      {% for r in target.rungs %}
+      <div class="absolute top-0 flex flex-col {% if forloop.last %}-translate-x-full items-end text-right{% else %}-translate-x-1/2 items-center text-center{% endif %}" style="left: {{ r.pct }}%">
+        <span class="h-3 w-1 bg-base-100"></span>
+        <span class="mt-3 flex h-10 items-center {% if not r.unlocked %}opacity-50 grayscale{% endif %}">
+          {% if r.picture == "ticket" %}<c-ticket size="text-[6px]" />{% else %}<img src="{% static 'prizes/'|add:r.picture %}" alt="" class="size-10 rounded-lg border border-base-300 bg-white object-contain p-1" loading="lazy">{% endif %}
+        </span>
+        <p class="mt-1 whitespace-nowrap text-sm font-bold">{{ r.hours|intcomma }} hrs</p>
+      </div>
+      {% endfor %}
+      <div class="h-20"></div>
     </div>
-    {% endfor %}
+    {% if target.hidden %}
+    <div class="w-1/4 text-center sm:w-1/5" title="Revealed later">
+      <div class="h-3 rounded-full border-2 border-dashed border-base-300"></div>
+      <span class="mx-auto mt-3 grid size-10 place-items-center rounded-lg border-2 border-dashed border-base-300 text-base-content/40">{% icon "private" "size-5" %}</span>
+      <p class="mt-1 text-sm font-bold text-base-content/40">???</p>
+    </div>
+    {% endif %}
   </div>
   <p class="text-base-content/70">
-    {% if not target.now %}Only #1 wins until everyone reaches {{ target.next.hours|intcomma }} hrs.
-    {% elif target.next %}#2 and #3 win {{ target.now.prize }}. <b class="text-base-content">{{ target.to_go|intcomma }} more hrs</b> for {{ target.next.prize }}.
-    {% else %}#2 and #3 win {{ target.now.prize }}. {{ target.now.extra }}.{% endif %}
+    {% if not target.now %}Nothing unlocks until everyone reaches {{ target.next.hours|intcomma }} hrs.{% if target.hours %} <b class="text-base-content">{{ target.to_go|intcomma }} to go.</b>{% endif %}
+    {% elif target.next %}{{ target.now.prize }}. <b class="text-base-content">{{ target.to_go|intcomma }} more hrs</b> for the next one.
+    {% else %}{{ target.now.prize }}.{% if target.hidden %} The rest get revealed later.{% endif %}{% endif %}
   </p>
 </div>

@@ -25,9 +25,11 @@ class Prizes(TestCase):
 
     def test_prizes_page_shows_fee_ladder_and_shop_without_roadmap(self):
         response = self.client.get("/prizes/")
-        for text in ('id="leaderboard"', 'id="shop"', "#1 gets 2 tickets", "Your first 2 hrs each week are the fee", "every hour after the fee is 1 coin"):
+        for text in ('id="leaderboard"', 'id="shop"', "Nothing unlocks until everyone's shipped hours reach 400", "Revealed later",
+                     "Your first 2 hrs each week are the fee", "every hour after the fee is 1 coin"):
             self.assertContains(response, text)
-        self.assertNotContains(response, "Roadmap")
+        for hidden in ("Roadmap", "#1 gets 2 tickets", "700 hrs", "1,000 hrs"):
+            self.assertNotContains(response, hidden)
 
 
 class Downloads(TestCase):
@@ -62,7 +64,7 @@ class Downloads(TestCase):
 class Week1Pages(TestCase):
     def test_leaderboard_shows_the_hours_target_and_rules(self):
         response = self.client.get("/competitions/hour-detective/leaderboard/")
-        for text in ("Everyone's hours this week", "Only #1 wins until everyone reaches 400 hrs.", "Ties go to the earlier ship"):
+        for text in ("Everyone's hours this week", "Nothing unlocks until everyone reaches 400 hrs.", "Ties go to the earlier ship"):
             self.assertContains(response, text)
 
     def test_rules_and_ship_say_code(self):
