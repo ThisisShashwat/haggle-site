@@ -74,7 +74,7 @@ BLACK_MARKET = (  # same shape; dollars None is a mystery card
 
 FAQ = (
     ("Who can join?", "Anyone 13 to 18. It's free."),
-    ("Do I need to know ML?", "No. Every week has a starter notebook and guides."),
+    ("Do I need to know ML?", "No, but you need basic Python. Every week has a starter kit and guides."),
     ("What do I win?", f"Free stickers once you ship {STICKER_HOURS} hours. Each week your first {WEEKLY_FEE_HOURS} hours are the fee, "
                        f"which pays for the podium: once everyone's hours that week reach {PODIUM_UNLOCK_HOURS}, #1 wins a black market ticket, "
                        f"and more unlocks later. Every hour after the fee is 1 coin for the shop."),
@@ -91,16 +91,9 @@ OUR_GUIDES = (  # (title, icon, slug): a slug links to competitions/content/guid
     ("Your first ship", "bolt", "first-ship"),
 )
 
-RESOURCES = (  # "Start from zero" on the Guides page, in order: (stage, ((title, link, what it's for), ...))
+RESOURCES = (  # "New to ML?" on the Guides page, in order: (stage, ((title, link, what it's for), ...))
+    # For people who know basic Python but not ML (Shashwat, 2026-11-20: no "never coded" material, the weeks are too short).
     # Every link checked 2026-11-20 (loads, no paywall, no sign-in to read), see docs/05-research-notes.md.
-    ("Never coded?", (
-        ("CS50's Python course", "https://cs50.harvard.edu/python/", "Harvard's free course for people who've never coded"),
-        ("Kaggle: Intro to Programming", "https://www.kaggle.com/learn/intro-to-programming", "Short lessons you do in the browser"),
-    )),
-    ("Python in VS Code", (
-        ("Python in VS Code", "https://code.visualstudio.com/docs/python/python-tutorial", "Set up Python and run your first file"),
-        ("Kaggle: Python", "https://www.kaggle.com/learn/python", "The Python you need for data"),
-    )),
     ("Work with data", (
         ("Kaggle: Pandas", "https://www.kaggle.com/learn/pandas", "Load, pick and clean tables"),
         ("10 minutes to pandas", "https://pandas.pydata.org/docs/user_guide/10min.html", "The official quick tour"),

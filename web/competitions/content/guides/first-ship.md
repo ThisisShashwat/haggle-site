@@ -34,5 +34,5 @@ One row for every project in `test.csv`, done within 10 minutes. pandas, scikit-
 2. Open the folder in VS Code and run `starter.ipynb` ([setup guide](/guides/setup/)).
 3. Beat the starter's score. Copy what works into `predict.py`.
 4. The notebook's last cell makes a practice `test.csv`. Run `python predict.py` to check it works.
-5. Put the folder on GitHub. In VS Code: **Source Control** panel, **Publish to GitHub**, pick **public**.
+5. Put the folder on GitHub as a **public** repo: [Git and GitHub in VS Code](https://code.visualstudio.com/docs/sourcecontrol/overview).
 6. Write your README, take a screenshot, and fill in the **Ship** tab.

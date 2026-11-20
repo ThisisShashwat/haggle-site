@@ -1,8 +1,8 @@
 <c-vars podium unlock />
 <div data-track="podium" class="grid items-end gap-8 rounded-box bg-neutral p-8 pb-0 text-neutral-content sm:p-10 sm:pb-0 lg:grid-cols-[1fr_1.3fr]">
   <div class="self-center lg:pb-10">
-    <p class="text-3xl font-bold">Hit {{ unlock|intcomma }} hrs together and #1 wins a <span class="text-hc-yellow">black market ticket</span>.</p>
-    <p class="mt-3 opacity-70">Top 3 every week. #2 and #3 get revealed later.</p>
+    <p class="text-3xl font-bold">Top 3 every week win <span class="text-hc-yellow">secret</span> prizes.</p>
+    <p class="mt-3 opacity-70">Unlocks at {{ unlock|intcomma }} hrs together.</p>
   </div>
   <div class="grid grid-cols-3 items-end gap-3 sm:gap-5">
     {% for place, style, height in podium %}

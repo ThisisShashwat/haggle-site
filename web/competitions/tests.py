@@ -25,8 +25,8 @@ class Prizes(TestCase):
 
     def test_prizes_page_shows_fee_ladder_and_shop_without_roadmap(self):
         response = self.client.get("/prizes/")
-        for text in ('id="leaderboard"', 'id="shop"', "Nothing unlocks until everyone's shipped hours reach 200", "Revealed later",
-                     "Your first 2 hrs each week are the fee", "every hour after the fee is 1 coin"):
+        for text in ('id="leaderboard"', 'id="shop"', "First stop: 200 hrs.", "Coming soon",
+                     "Your first 2 hrs each week are the fee", "every hour after the fee is 1 coin", "Spend your coins in the shop"):
             self.assertContains(response, text)
         for hidden in ("Roadmap", "#1 gets 2 tickets", "700 hrs", "1,000 hrs"):
             self.assertNotContains(response, hidden)
@@ -64,7 +64,7 @@ class Downloads(TestCase):
 class Week1Pages(TestCase):
     def test_leaderboard_shows_the_hours_target_and_rules(self):
         response = self.client.get("/competitions/hour-detective/leaderboard/")
-        for text in ("Everyone's hours this week", "Nothing unlocks until everyone reaches 200 hrs combined.", "Ties go to the earlier ship"):
+        for text in ("Everyone's hours this week", "200 hrs together unlocks the first prize.", "Ties go to the earlier ship"):
             self.assertContains(response, text)
 
     def test_live_site_shows_no_made_up_players(self):
@@ -100,7 +100,7 @@ class StarterAndGuides(TestCase):
         self.assertEqual(self.client.get("/competitions/nope/starter.zip").status_code, 404)
 
     def test_guides_render_and_unknown_guides_404(self):
-        self.assertContains(self.client.get("/guides/setup/"), "Hackatime Time Tracker")
+        self.assertContains(self.client.get("/guides/setup/"), "https://hackatime.hackclub.com/docs/editors/vs-code")
         self.assertContains(self.client.get("/guides/first-ship/"), "predict.py")
         self.assertEqual(self.client.get("/guides/nope/").status_code, 404)
 

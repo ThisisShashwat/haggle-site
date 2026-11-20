@@ -15,9 +15,21 @@
 <section id="leaderboard" data-section="leaderboard" class="mt-16 scroll-mt-20">
   <c-prize-kind name="Leaderboard" note="every week" />
   <div class="mt-4"><c-podium :podium="podium" :unlock="podium_unlock" /></div>
-  <div class="mt-6 rounded-box border border-base-300 p-6">
+</section>
+
+<section id="shop" data-section="shop" class="mt-16 scroll-mt-20">
+  <c-prize-kind name="Shop" note="every hour after the fee is 1 coin" />
+  <a href="{% url 'shop' %}" class="group mt-4 flex items-center gap-4 rounded-box border border-base-300 p-5 transition hover:border-base-content/30" data-track="prizes-open-shop">
+    <span class="grid size-12 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">{% icon "bag" "size-6" %}</span>
+    <span class="flex-1"><span class="block text-lg font-bold">Spend your coins in the shop</span><span class="block text-base-content/60">And in the black market, with a ticket.</span></span>
+    {% icon "right-caret" "size-5 opacity-40 group-hover:opacity-80" %}
+  </a>
+</section>
+
+<section id="ladder" data-section="ladder" class="mt-16 scroll-mt-20">
+  <div class="rounded-box border border-base-300 p-6">
     <p class="text-xl font-bold">Everyone's hours this week</p>
-    <p class="text-base-content/60">Nothing unlocks until everyone's shipped hours reach {{ podium_unlock|intcomma }} combined.</p>
+    <p class="text-base-content/60">The more everyone ships, the more unlocks. First stop: {{ podium_unlock|intcomma }} hrs.</p>
     <ul class="steps steps-vertical mt-2 w-full lg:steps-horizontal">
       {% for hours, prize, picture, shown in podium_ladder %}
       <li class="step {% if shown %}step-primary{% endif %} gap-x-4">
@@ -34,7 +46,7 @@
           <span class="grid size-20 shrink-0 place-items-center rounded-lg border-2 border-dashed border-base-300 text-base-content/40">{% icon "private" "size-8" %}</span>
           <div>
             <p class="text-2xl font-bold text-base-content/40">???</p>
-            <p class="text-sm text-base-content/50">Revealed later</p>
+            <p class="text-sm text-base-content/50">Coming soon</p>
           </div>
           {% endif %}
         </div>
@@ -44,15 +56,7 @@
   </div>
 </section>
 
-<section id="shop" data-section="shop" class="mt-16 scroll-mt-20">
-  <c-prize-kind name="Shop" note="every hour after the fee is 1 coin" />
-  <div class="mt-4"><c-black-market :items="black_market" :discount="discount" /></div>
-  <div class="mt-8"><c-shop-items :items="shop" /></div>
-  <a href="{% url 'shop' %}" class="btn btn-ghost mt-4" data-track="prizes-open-shop">Open the shop {% icon "right-caret" "size-4" %}</a>
-</section>
-
 {% if not me %}<a href="{% url 'home' %}#rsvp" class="btn btn-primary btn-lg mt-16" data-track="rsvp-prizes">Join</a>{% endif %}
 
 <p class="mt-10 text-sm text-base-content/40">Prizes are a draft and may change.</p>
-<div class="mt-1"><c-photo-credits /></div>
 {% endblock %}
