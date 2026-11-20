@@ -144,14 +144,18 @@ def _hours_target(hours):
 
 
 def starter_kit(request, slug):
-    """The example repo as a zip, built from assets/starter/<slug>/ (code only, no data)."""
+    """The example repo as a zip: the code from assets/starter/<slug>/ plus the data files this server has."""
+    competition = catalog.get(slug)
     folder = settings.BASE_DIR / "assets" / "starter" / slug
-    if catalog.get(slug) is None or not folder.is_dir():
+    if competition is None or not folder.is_dir():
         raise Http404("No starter kit")
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as kit:
         for path in sorted(p for p in folder.rglob("*") if p.is_file()):
             kit.write(path, f"{slug}/{path.relative_to(folder).as_posix()}")
+        for file in competition.files:
+            if file.size is not None:
+                kit.write(file.path, f"{slug}/{file.name}")
     return HttpResponse(buffer.getvalue(), content_type="application/zip",
                         headers={"Content-Disposition": f'attachment; filename="{slug}-starter.zip"'})
 

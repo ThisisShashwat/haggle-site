@@ -89,14 +89,23 @@ class Week1Pages(TestCase):
 
 
 class StarterAndGuides(TestCase):
-    def test_starter_kit_zip_has_the_code_and_no_data(self):
+    def test_starter_kit_zip_has_the_code_and_the_data_this_server_has(self):
         import io
         import zipfile
-        response = self.client.get("/competitions/hour-detective/starter.zip")
-        names = zipfile.ZipFile(io.BytesIO(response.content)).namelist()
+
+        def names():
+            response = self.client.get("/competitions/hour-detective/starter.zip")
+            return zipfile.ZipFile(io.BytesIO(response.content)).namelist()
+
+        with tempfile.TemporaryDirectory() as folder, override_settings(PUBLIC_DATA_DIR=Path(folder)):
+            without_data = names()
+            (Path(folder) / "hour-detective").mkdir()
+            (Path(folder) / "hour-detective" / "train.csv").write_text("project_id,hours_spent")  # made up, never real data
+            with_data = names()
         for name in ("predict.py", "starter.ipynb", "requirements.txt", "README.md", ".gitignore"):
-            self.assertIn(f"hour-detective/{name}", names)
-        self.assertFalse([n for n in names if n.endswith(".csv")])
+            self.assertIn(f"hour-detective/{name}", without_data)
+        self.assertNotIn("hour-detective/train.csv", without_data)
+        self.assertIn("hour-detective/train.csv", with_data)
         self.assertEqual(self.client.get("/competitions/nope/starter.zip").status_code, 404)
 
     def test_guides_render_and_unknown_guides_404(self):
