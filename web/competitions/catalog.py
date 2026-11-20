@@ -111,10 +111,7 @@ def all_competitions():
             kind="Tabular regression", tags=("Tabular", "Regression"),
             metric=Metric("RMSLE", False, 0.97, 0.60),  # median guess 0.967, plain boosting 0.669 (2026-11-20)
             id_column="project_id", target_column="hours_spent", test_rows=500,
-            files=(
-                DataFile("train.csv", "4,500 real projects and their hours", _release("hour-detective", "train.csv")),
-                DataFile("Starter kit", "Notebook, predict.py, a web app, README and train.csv", _release("hour-detective", "hour-detective-starter.zip")),
-            ),
+            files=(DataFile("train.csv", "4,500 real projects and their hours", _release("hour-detective", "train.csv")),),
             participants=137 if settings.DEBUG else signed_up_count(), submissions=_made_up(642), beginner=True, **_dates(haggle.WEEK_1),
         ),
     )

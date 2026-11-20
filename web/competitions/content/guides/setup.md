@@ -4,6 +4,6 @@
 2. **Turn on Hackatime.** Follow [Hackatime's VS Code guide](https://hackatime.hackclub.com/docs/editors/vs-code). Its setup command does the work.
 3. **Record with Lapse too.** Start a timelapse at [lapse.hackclub.com](https://lapse.hackclub.com) whenever you code, and share your **entire screen**, not one tab. It's your backup if Hackatime misses notebook time. Lapse works best in Chrome.
 4. **Get notebooks working.** [Jupyter notebooks in VS Code](https://code.visualstudio.com/docs/datascience/jupyter-notebooks).
-5. **Open the starter kit.** Download it from the [Data tab](/competitions/hour-detective/data/) (`train.csv` is inside), unzip it, and open the folder in VS Code. Run `pip install -r requirements.txt`, then open `starter.ipynb` and press **Run All**.
+5. **Start your project.** Download `train.csv` from the [Data tab](/competitions/hour-detective/data/), put it in a new folder, open the folder in VS Code and create a notebook (a file ending in `.ipynb`). Install what you use, like `pip install pandas scikit-learn`.
 6. **Save and commit as you go.** Save often (**Ctrl + S**, or Cmd + S on a Mac): Hackatime notices notebook work when you save. **Commit every 30 minutes** ([Git in VS Code](https://code.visualstudio.com/docs/sourcecontrol/overview)): more than 60 minutes of coding without a commit gets your ship disqualified.
 7. **Check it's tracked.** After a few minutes of coding, open [hackatime.hackclub.com](https://hackatime.hackclub.com): it shows how much you've logged today. If it shows nothing, fix it before you keep going.

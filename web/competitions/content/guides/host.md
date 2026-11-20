@@ -1,10 +1,10 @@
-Your **playable URL** is a web page where anyone can try your model, with no setup. The starter kit's `app.py` is that page: people type in a few numbers about a project and get its hours. Each step links to the official guide.
+Your **playable URL** is a web page where anyone can try your model, with no setup: they type in a few numbers about a project and get its hours. Each step links to the official guide.
 
-### Run it on your computer
+### Make the page
 
-1. **Make the model.** Run `python train_app_model.py`. It saves `model.joblib`.
-2. **Try it.** Run `python app.py` and open [127.0.0.1:5000](http://127.0.0.1:5000). To ask for different numbers, change the columns in `train_app_model.py` and run it again.
-3. **Push to GitHub**, with `model.joblib`: the hosted app needs it, and it isn't the data. `train.csv` stays off GitHub.
+1. **Save your model** to a file with joblib ([how](https://scikit-learn.org/stable/model_persistence.html)). Train it on a few columns people can type in, like lines of code and commits.
+2. **Build a small Flask app** in `app.py` that loads that file and shows a form ([Flask quickstart](https://flask.palletsprojects.com/en/stable/quickstart/)). Name the Flask object `app`.
+3. **Try it** on your computer, then push it to GitHub with your model file. `train.csv` stays off GitHub.
 
 ### Put it online
 
@@ -30,7 +30,7 @@ Pick one. Vercel is the quickest.
 3. In **Settings > Networking**, click **Generate Domain**.
 4. The free plan can put your app to sleep when nobody uses it. Leave it alone for an hour, then check the first load takes under 30 seconds.
 
-**Works on your computer but not online?** Run `pip install -U scikit-learn`, run `train_app_model.py` again, and push the new `model.joblib`. Hosts install the newest scikit-learn, and the model file has to match it.
+**Works on your computer but not online?** Run `pip install -U scikit-learn`, save your model again, and push the new file. Hosts install the newest scikit-learn, and the model file has to match it.
 
 ### Ship it
 

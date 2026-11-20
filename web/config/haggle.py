@@ -8,7 +8,7 @@ Page wording lives in the templates; each week's text lives in competitions/cont
 
 LAUNCHED = True  # launched 2026-11-20 (Shashwat). False: the site only collects RSVPs and every week says "Starts at launch"
 RSVP_GOAL = 200  # before launch: the home page bar fills up to this, and the FAQ names it
-DATA_REPO = "https://github.com/ThisisShashwat/haggle-data"  # public: each week's data and starter kit as release assets (2026-11-21)
+DATA_REPO = "https://github.com/ThisisShashwat/haggle-data"  # public: each week's data as release assets (2026-11-21)
 WEEK_1 = ("2026-11-20 00:00", "2026-11-29 23:59")  # UTC: Week 1 opens at launch, closes Sunday night (Shashwat, 2026-11-20)
 SUBMISSIONS_PER_DAY = 5  # shown in the rules
 SHIPPING_OPENS = "Monday 23 Nov"  # the Ship tab stays locked and says when it opens; set None once ships work (Shashwat, 2026-11-20)
@@ -26,7 +26,7 @@ CREDITS = (  # footer: "Program run with love by ..."
 # Home: how a week works, under the hero. (label, icon, circle colour)
 STEPS = (
     ("Get the data", "download", "bg-hc-yellow text-hc-black"),
-    ("Build a detector", "code", "bg-hc-orange text-white"),
+    ("Build ML models", "code", "bg-hc-orange text-white"),
     ("Catch the fraudsters", "search", "bg-hc-red text-white"),
     ("Climb the leaderboard", "leader", "bg-hc-blue text-white"),
 )
@@ -87,7 +87,7 @@ BLACK_MARKET = (  # same shape; dollars None is a mystery card. Official US pric
 
 FAQ = (
     ("Who can join?", "Anyone 13 to 18. It's free."),
-    ("Do I need to know ML?", "No, but you need basic Python. Every week has a starter kit and guides."),
+    ("Do I need to know ML?", "No, but you need basic Python. Every week has guides."),
     ("What do I win?", f"Free stickers once you ship {STICKER_HOURS} hours. Each week your first {WEEKLY_FEE_HOURS} hours are the fee, "
                        f"which pays for the podium: once everyone's hours that week reach {PODIUM_UNLOCK_HOURS}, #1 wins a black market ticket, "
                        f"and more unlocks later. Every hour after the fee is 1 coin for the shop."),
@@ -118,10 +118,10 @@ RESOURCES = (  # "New to ML?" on the Guides page, in order: (stage, ((title, lin
     ("Your first model", (
         ("Kaggle: Intro to Machine Learning", "https://www.kaggle.com/learn/intro-to-machine-learning", "Predict a number from a table and check your score: Week 1 in small"),
     )),
-    ("Beat the starter", (
+    ("Get better", (
         ("Kaggle: Intermediate Machine Learning", "https://www.kaggle.com/learn/intermediate-machine-learning", "Empty cells, text columns and XGBoost, all in train.csv"),
         ("Kaggle: Feature Engineering", "https://www.kaggle.com/learn/feature-engineering", "Make new columns, like lines of code per active day"),
-        ("Training on the log of the target", "https://scikit-learn.org/stable/auto_examples/compose/plot_transformed_target.html", "Why the starter learns log(hours): it's how RMSLE scores"),
+        ("Training on the log of the target", "https://scikit-learn.org/stable/auto_examples/compose/plot_transformed_target.html", "Train on log(hours): it's how RMSLE scores"),
         ("House Prices on Kaggle", "https://www.kaggle.com/competitions/house-prices-advanced-regression-techniques", "Practice on a twin task: a table, a number, a log-scale score"),
     )),
     ("Ship it", (

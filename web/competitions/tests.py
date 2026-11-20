@@ -34,7 +34,7 @@ class Downloads(TestCase):
         response = self.client.get("/competitions/hour-detective/data/")
         release = "https://github.com/ThisisShashwat/haggle-data/releases/download/hour-detective/"
         self.assertContains(response, f'href="{release}train.csv"')
-        self.assertContains(response, f'href="{release}hour-detective-starter.zip"')
+        self.assertNotContains(response, "starter")
         self.assertEqual(self.client.get("/competitions/hour-detective/starter.zip").status_code, 404)  # served from GitHub now
 
 
