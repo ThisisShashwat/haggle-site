@@ -6,7 +6,7 @@
     <p class="text-lg font-bold opacity-80 lg:hidden">Week 1: Hour Detective</p>
     <h1 class="mt-4 text-5xl lg:mt-0 font-bold leading-[1.05] tracking-tight text-primary-content sm:text-6xl">Catch fraud with<br>machine learning.</h1>
     <p class="mt-4 text-xl opacity-90">A new challenge every week. Climb the leaderboard, unlock prizes.</p>
-    <p class="mt-1 opacity-70">Ages 13 to 18 · free</p>
+    <p class="mt-1 opacity-70">Ages 13 to 18</p>
 
     {% if me %}
     <div class="mt-8">
@@ -21,9 +21,7 @@
       <button class="btn btn-lg border-0 bg-white text-primary hover:bg-white/90" data-track="rsvp-hero">Join</button>
     </form>
     {% endif %}
-    {% if launched %}
-    <p class="mt-6 flex flex-wrap items-center gap-x-2 font-bold">{% if current.status == "active" %}<span class="size-2.5 animate-pulse rounded-full bg-white"></span> {{ current.round_label }} is live{% else %}{{ current.round_label }}{% endif %} <span class="font-normal opacity-80">· {{ current.deadline_label }} ·</span> <a href="{% url 'data' current.slug %}" class="underline underline-offset-4" data-track="hero-get-data">Get the data</a></p>
-    {% else %}
+    {% if not launched %}
     <div class="mt-6 max-w-md">
       <progress class="progress h-3 w-full bg-white/25 text-white" value="{{ rsvp.count }}" max="{{ rsvp.goal }}"></progress>
       <p class="mt-2 font-bold">{{ rsvp.count|intcomma }} / {{ rsvp.goal|intcomma }} <span class="font-normal opacity-80">signed up. We launch at {{ rsvp.goal|intcomma }}.</span></p>

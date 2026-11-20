@@ -51,7 +51,6 @@ def home(request):
         "rsvp": _rsvp(),
         "steps": haggle.STEPS,
         "weeks": catalog.all_competitions(),
-        "current": catalog.current(),
         "faq": haggle.FAQ,
         **_prize_kinds(),
     })
