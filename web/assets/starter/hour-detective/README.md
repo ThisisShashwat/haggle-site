@@ -12,6 +12,8 @@ My model for [haggle](https://haggle.hackclub.com) Week 1: it guesses how many h
 |---|---|
 | `starter.ipynb` | Look at the data, train a model, check the score |
 | `predict.py` | The file haggle runs: reads `train.csv` and `test.csv`, writes `predictions.csv` |
+| `train_app_model.py` | Trains the small model behind the app and saves `model.joblib` |
+| `app.py` | The playable web page: type in a project's numbers, get its hours |
 | `requirements.txt` | The Python packages it needs |
 
 ## Run it
@@ -20,6 +22,8 @@ My model for [haggle](https://haggle.hackclub.com) Week 1: it guesses how many h
 2. `pip install -r requirements.txt`
 3. Open `starter.ipynb` in VS Code and press **Run All**. The last cell makes a practice `test.csv`.
 4. `python predict.py` writes `predictions.csv`.
+5. `python train_app_model.py` saves `model.joblib`. Commit it: the hosted app needs it.
+6. `python app.py`, then open http://127.0.0.1:5000. To put it online, follow [Host your playable URL](https://haggle.hackclub.com/guides/host/).
 
 ## How it works
 
