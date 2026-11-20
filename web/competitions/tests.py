@@ -1,7 +1,4 @@
-import tempfile
-from pathlib import Path
-
-from django.test import TestCase, override_settings
+from django.test import TestCase
 
 from .views import _coins
 
@@ -33,32 +30,12 @@ class Prizes(TestCase):
 
 
 class Downloads(TestCase):
-    """Uses a made-up file in a temp folder, never the real data."""
-
-    def setUp(self):
-        folder = tempfile.TemporaryDirectory()
-        self.addCleanup(folder.cleanup)
-        (Path(folder.name) / "hour-detective").mkdir()
-        (Path(folder.name) / "hour-detective" / "train.csv").write_text("project_id,hours_spent")
-        (Path(folder.name) / "hour-detective" / "secret.csv").write_text("hidden")
-        override = override_settings(PUBLIC_DATA_DIR=Path(folder.name))
-        override.enable()
-        self.addCleanup(override.disable)
-
-    def test_listed_file_downloads(self):
-        response = self.client.get("/competitions/hour-detective/data/train.csv")
-        self.assertEqual(response["Content-Disposition"], 'attachment; filename="train.csv"')
-        self.assertEqual(b"".join(response.streaming_content), b"project_id,hours_spent")
-
-    def test_unlisted_or_missing_files_404(self):
-        for name in ("secret.csv", "starter.ipynb", "..%2Fhour-detective%2Ftrain.csv"):
-            self.assertEqual(self.client.get(f"/competitions/hour-detective/data/{name}").status_code, 404)
-
-    def test_data_tab_links_present_files_only(self):
+    def test_data_tab_links_the_public_release(self):
         response = self.client.get("/competitions/hour-detective/data/")
-        self.assertContains(response, 'href="/competitions/hour-detective/data/train.csv"')
-        self.assertNotContains(response, 'href="/competitions/hour-detective/data/secret.csv"')
-        self.assertContains(response, 'href="/competitions/hour-detective/starter.zip"')
+        release = "https://github.com/ThisisShashwat/haggle-data/releases/download/hour-detective/"
+        self.assertContains(response, f'href="{release}train.csv"')
+        self.assertContains(response, f'href="{release}hour-detective-starter.zip"')
+        self.assertEqual(self.client.get("/competitions/hour-detective/starter.zip").status_code, 404)  # served from GitHub now
 
 
 class Week1Pages(TestCase):
@@ -93,25 +70,6 @@ class Week1Pages(TestCase):
 
 
 class StarterAndGuides(TestCase):
-    def test_starter_kit_zip_has_the_code_and_the_data_this_server_has(self):
-        import io
-        import zipfile
-
-        def names():
-            response = self.client.get("/competitions/hour-detective/starter.zip")
-            return zipfile.ZipFile(io.BytesIO(response.content)).namelist()
-
-        with tempfile.TemporaryDirectory() as folder, override_settings(PUBLIC_DATA_DIR=Path(folder)):
-            without_data = names()
-            (Path(folder) / "hour-detective").mkdir()
-            (Path(folder) / "hour-detective" / "train.csv").write_text("project_id,hours_spent")  # made up, never real data
-            with_data = names()
-        for name in ("predict.py", "starter.ipynb", "requirements.txt", "README.md", ".gitignore"):
-            self.assertIn(f"hour-detective/{name}", without_data)
-        self.assertNotIn("hour-detective/train.csv", without_data)
-        self.assertIn("hour-detective/train.csv", with_data)
-        self.assertEqual(self.client.get("/competitions/nope/starter.zip").status_code, 404)
-
     def test_guides_render_and_unknown_guides_404(self):
         self.assertContains(self.client.get("/guides/setup/"), "https://hackatime.hackclub.com/docs/editors/vs-code")
         self.assertContains(self.client.get("/guides/first-ship/"), "predict.py")

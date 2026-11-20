@@ -1,9 +1,6 @@
-import io
 import math
-import zipfile
 
-from django.conf import settings
-from django.http import FileResponse, Http404, HttpResponse
+from django.http import Http404
 from django.shortcuts import redirect, render
 
 from config import haggle
@@ -106,7 +103,8 @@ def detail(request, slug, tab="overview"):
     nav = "leaderboard" if tab == "leaderboard" else "competitions"
     context = {"nav": nav, "competition": competition, "tab": tab,
                "daily_limit": haggle.SUBMISSIONS_PER_DAY, "fee_hours": haggle.WEEKLY_FEE_HOURS,
-               "podium_unlock": haggle.PODIUM_UNLOCK_HOURS, "shipping_opens": haggle.SHIPPING_OPENS}
+               "podium_unlock": haggle.PODIUM_UNLOCK_HOURS, "shipping_opens": haggle.SHIPPING_OPENS,
+               "data_repo": haggle.DATA_REPO}
     if tab == "leaderboard":
         context |= _leaderboard_context(request, competition)
         context["target"] = _hours_target(leaderboard.community_hours(competition))
@@ -143,30 +141,6 @@ def _hours_target(hours):
             "pct": round(_fill(hours, [(h, p) for (h, *_), p in zip(haggle.PODIUM_LADDER, positions)]))}
 
 
-def starter_kit(request, slug):
-    """The example repo as a zip: the code from assets/starter/<slug>/ plus the data files this server has."""
-    competition = catalog.get(slug)
-    folder = settings.BASE_DIR / "assets" / "starter" / slug
-    if competition is None or not folder.is_dir():
-        raise Http404("No starter kit")
-    buffer = io.BytesIO()
-    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as kit:
-        for path in sorted(p for p in folder.rglob("*") if p.is_file()):
-            kit.write(path, f"{slug}/{path.relative_to(folder).as_posix()}")
-        for file in competition.files:
-            if file.size is not None:
-                kit.write(file.path, f"{slug}/{file.name}")
-    return HttpResponse(buffer.getvalue(), content_type="application/zip",
-                        headers={"Content-Disposition": f'attachment; filename="{slug}-starter.zip"'})
-
-
-def download(request, slug, name):
-    """Serve one of the competition's public files; only names listed in the catalog, only if present."""
-    competition = catalog.get(slug)
-    file = next((f for f in competition.files if f.name == name and f.size is not None), None) if competition else None
-    if file is None:
-        raise Http404("No such file")
-    return FileResponse(file.path.open("rb"), as_attachment=True, filename=file.name)
 
 
 def _leaderboard_context(request, competition):

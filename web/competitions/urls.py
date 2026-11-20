@@ -14,8 +14,6 @@ urlpatterns = [
     path("leaderboard/", views.current_leaderboard, name="current_leaderboard"),
     path("competitions/", views.competition_list, name="competitions"),
     path("competitions/<slug:slug>/", views.detail, name="overview"),
-    path("competitions/<slug:slug>/data/<str:name>", views.download, name="download"),
-    path("competitions/<slug:slug>/starter.zip", views.starter_kit, name="starter_kit"),
 ]
 
 for tab in ("data", "leaderboard", "rules", "submit"):

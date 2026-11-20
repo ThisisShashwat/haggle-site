@@ -8,7 +8,7 @@ A **ship** is your project, sent to us to score. It counts when it has all five,
 
 ### The example repo
 
-[Download the starter kit](/competitions/hour-detective/starter.zip). It already works, so build on it:
+[Download the starter kit](https://github.com/ThisisShashwat/haggle-data/releases/download/hour-detective/hour-detective-starter.zip) (`train.csv` is inside). It already works, so build on it:
 
 ```
 hour-detective/
@@ -30,7 +30,7 @@ One row for every project in `test.csv`, done within 10 minutes. pandas, scikit-
 
 ### Step by step
 
-1. Download the starter kit and `train.csv`, unzip the kit, put `train.csv` inside.
+1. Download the starter kit from the Data tab and unzip it. `train.csv` is inside.
 2. Open the folder in VS Code and run `starter.ipynb` ([setup guide](/guides/setup/)).
 3. Beat the starter's score. Copy what works into `predict.py`.
 4. The notebook's last cell makes a practice `test.csv`. Run `python predict.py` to check it works.

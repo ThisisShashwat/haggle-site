@@ -25,19 +25,10 @@ class Metric:
 
 @dataclass(frozen=True)
 class DataFile:
-    """A file anyone can download, kept in settings.PUBLIC_DATA_DIR/<slug>/, never in git."""
-    slug: str
+    """A public download, hosted as a release asset in haggle.DATA_REPO (see _release)."""
     name: str
     about: str
-
-    @property
-    def path(self):
-        return settings.PUBLIC_DATA_DIR / self.slug / self.name
-
-    @property
-    def size(self):
-        """Bytes, or None while the file is not on this server yet."""
-        return self.path.stat().st_size if self.path.is_file() else None
+    url: str
 
 
 @dataclass(frozen=True)
@@ -102,6 +93,11 @@ def _dates(span):
     return {"opens_at": opens, "closes_at": closes}
 
 
+def _release(slug, asset):
+    """A file in the data repo's release tagged with the competition's slug."""
+    return f"{haggle.DATA_REPO}/releases/download/{slug}/{asset}"
+
+
 def _made_up(number):
     """Local previews show made-up players and entries; the live site shows the real count (0 until the backend counts)."""
     return number if settings.DEBUG else 0
@@ -115,7 +111,10 @@ def all_competitions():
             kind="Tabular regression", tags=("Tabular", "Regression"),
             metric=Metric("RMSLE", False, 0.97, 0.60),  # median guess 0.967, plain boosting 0.669 (2026-11-20)
             id_column="project_id", target_column="hours_spent", test_rows=500,
-            files=(DataFile("hour-detective", "train.csv", "4,500 real projects and their hours"),),
+            files=(
+                DataFile("train.csv", "4,500 real projects and their hours", _release("hour-detective", "train.csv")),
+                DataFile("Starter kit", "Notebook, predict.py, README and train.csv", _release("hour-detective", "hour-detective-starter.zip")),
+            ),
             participants=137 if settings.DEBUG else signed_up_count(), submissions=_made_up(642), beginner=True, **_dates(haggle.WEEK_1),
         ),
     )

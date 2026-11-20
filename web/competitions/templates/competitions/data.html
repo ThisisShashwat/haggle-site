@@ -13,19 +13,13 @@
       <ul class="space-y-4 text-sm">
         {% for f in competition.files %}
         <li>
-          <p class="flex items-center gap-2 font-bold">{% icon "docs" "size-5 text-base-content/50" %} {{ f.name }}
-            {% if f.size %}<span class="font-normal text-base-content/50">{{ f.size|filesizeformat }}</span>{% else %}<span class="badge badge-ghost badge-sm">Soon</span>{% endif %}</p>
+          <p class="flex items-center gap-2 font-bold">{% icon "docs" "size-5 text-base-content/50" %} {{ f.name }}</p>
           <p class="ml-7 text-base-content/60">{{ f.about }}</p>
-          {% if f.size %}<a href="{% url 'download' competition.slug f.name %}" class="btn btn-primary btn-block mt-3" data-track="download-{{ f.name }}">{% icon "download" "size-5" %} Download</a>{% endif %}
+          <a href="{{ f.url }}" class="btn {% if forloop.first %}btn-primary{% endif %} btn-block mt-3" data-track="download-{{ f.name|slugify }}">{% icon "download" "size-5" %} Download</a>
         </li>
         {% endfor %}
-        <li>
-          <p class="flex items-center gap-2 font-bold">{% icon "code" "size-5 text-base-content/50" %} Starter kit</p>
-          <p class="ml-7 text-base-content/60">An example repo: notebook, <code>predict.py</code>, README</p>
-          <a href="{% url 'starter_kit' competition.slug %}" class="btn btn-block mt-3" data-track="download-starter-kit">{% icon "download" "size-5" %} Download</a>
-          <a href="{% url 'guide' 'first-ship' %}" class="link mt-2 block text-center text-sm" data-track="data-first-ship">How to ship it</a>
-        </li>
       </ul>
+      <p class="text-center text-sm"><a href="{% url 'guide' 'first-ship' %}" class="link" data-track="data-first-ship">How to ship it</a> · <a href="{{ data_repo }}" target="_blank" rel="noopener" class="link" data-track="data-repo">On GitHub</a></p>
     </div>
   </aside>
 </div>
