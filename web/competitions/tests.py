@@ -64,7 +64,7 @@ class Downloads(TestCase):
 class Week1Pages(TestCase):
     def test_leaderboard_shows_the_hours_target_and_rules(self):
         response = self.client.get("/competitions/hour-detective/leaderboard/")
-        for text in ("Everyone's hours this week", "Nothing unlocks until everyone reaches 200 hrs.", "Ties go to the earlier ship"):
+        for text in ("Everyone's hours this week", "Nothing unlocks until everyone reaches 200 hrs combined.", "Ties go to the earlier ship"):
             self.assertContains(response, text)
 
     def test_live_site_shows_no_made_up_players(self):
@@ -78,8 +78,14 @@ class Week1Pages(TestCase):
     def test_rules_and_ship_say_code(self):
         self.assertContains(self.client.get("/competitions/hour-detective/rules/"), "Data about Hack Club projects")
         ship = self.client.get("/competitions/hour-detective/submit/")
-        self.assertContains(ship, "What we run")
-        self.assertContains(ship, "project_id,hours_spent")
+        for text in ("What we run", "project_id,hours_spent", "Shipping opens Monday 23 Nov.", "Playable URL", "Screenshot", "Hackatime project"):
+            self.assertContains(ship, text)
+
+    def test_hidden_podium_marks_leak_nothing(self):
+        board = self.client.get("/competitions/hour-detective/leaderboard/").content.decode()
+        for secret in ("700 hrs", "1,000 hrs", "Raspberry Pi 5", "2 tickets"):
+            self.assertNotIn(secret, board)
+        self.assertEqual(board.count("???"), 2)
 
 
 class Seo(TestCase):

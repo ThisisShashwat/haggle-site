@@ -77,6 +77,15 @@ def guides(request):
     })
 
 
+def guide(request, slug):
+    """One of our guides: its title from OUR_GUIDES, its text from content/guides/<slug>.md."""
+    title = next((t for t, _, s in haggle.OUR_GUIDES if s == slug), None)
+    if title is None:
+        raise Http404("No such guide")
+    body = (catalog.CONTENT_DIR / "guides" / f"{slug}.md").read_text(encoding="utf-8")
+    return render(request, "competitions/guide.html", {"nav": "guides", "title": title, "body": body})
+
+
 def competition_list(request):
     return render(request, "competitions/list.html", {
         "nav": "competitions",
@@ -95,24 +104,41 @@ def detail(request, slug, tab="overview"):
     nav = "leaderboard" if tab == "leaderboard" else "competitions"
     context = {"nav": nav, "competition": competition, "tab": tab,
                "daily_limit": haggle.SUBMISSIONS_PER_DAY, "fee_hours": haggle.WEEKLY_FEE_HOURS,
-               "podium_unlock": haggle.PODIUM_UNLOCK_HOURS}
+               "podium_unlock": haggle.PODIUM_UNLOCK_HOURS, "shipping_opens": haggle.SHIPPING_OPENS}
     if tab == "leaderboard":
         context |= _leaderboard_context(request, competition)
         context["target"] = _hours_target(leaderboard.community_hours(competition))
     return render(request, f"competitions/{tab}.html", context)
 
 
+FIRST_MARK_AT = 20  # percent of the bar where the first mark sits, so the first goal looks close
+
+
+def _mark_positions(count):
+    """Where each podium mark sits on the bar: the first early, the rest evenly up to the end."""
+    return [FIRST_MARK_AT + (100 - FIRST_MARK_AT) * i / max(count - 1, 1) for i in range(count)]
+
+
+def _fill(hours, marks):
+    """How full the bar is: straight lines between the marks, so the bar never shows a hidden mark's hours."""
+    points = [(0, 0)] + marks
+    for (h0, p0), (h1, p1) in zip(points, points[1:]):
+        if hours < h1:
+            return p0 + (p1 - p0) * (hours - h0) / (h1 - h0)
+    return 100
+
+
 def _hours_target(hours):
-    """Everyone's hours this week against the shown podium marks; hidden marks are only counted, never described."""
-    shown = [rung for rung in haggle.PODIUM_LADDER if rung[3]]
-    top = shown[-1][0]
-    rungs = [{"hours": h, "prize": prize, "picture": picture, "pct": round(100 * h / top), "unlocked": hours >= h}
-             for h, prize, picture, _ in shown]
-    upcoming = next((r for r in rungs if not r["unlocked"]), None)
-    now = next((r for r in reversed(rungs) if r["unlocked"]), None)
-    return {"hours": hours, "pct": min(100, round(100 * hours / top)), "rungs": rungs,
-            "hidden": len(haggle.PODIUM_LADDER) - len(shown), "now": now, "next": upcoming,
-            "to_go": upcoming and upcoming["hours"] - hours}
+    """Everyone's hours this week against every podium mark. Hidden marks keep only their place on the bar."""
+    positions = _mark_positions(len(haggle.PODIUM_LADDER))
+    rungs = [{"shown": shown, "pct": round(pct), "unlocked": hours >= h,
+              "hours": h if shown else None, "prize": prize if shown else None, "picture": picture if shown else None}
+             for (h, prize, picture, shown), pct in zip(haggle.PODIUM_LADDER, positions)]
+    shown = [r for r in rungs if r["shown"]]
+    upcoming = next((r for r in shown if not r["unlocked"]), None)
+    return {"hours": hours, "rungs": rungs, "next": upcoming, "to_go": upcoming and upcoming["hours"] - hours,
+            "now": next((r for r in reversed(shown) if r["unlocked"]), None),
+            "pct": round(_fill(hours, [(h, p) for (h, *_), p in zip(haggle.PODIUM_LADDER, positions)]))}
 
 
 def download(request, slug, name):

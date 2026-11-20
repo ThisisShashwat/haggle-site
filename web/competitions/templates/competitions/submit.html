@@ -4,16 +4,44 @@
 {% if competition.status == "finished" %}
 <div role="alert" class="alert alert-soft">{% icon "clock" "size-5" %} Closed</div>
 {% else %}
+{% if shipping_opens %}
+<div role="note" class="mb-8 flex items-center gap-3 rounded-box border border-base-300 bg-base-200 p-4">
+  {% icon "private" "size-6 text-base-content/50" %}
+  <p><b>Shipping opens {{ shipping_opens }}.</b> Build your model now, ship it then.</p>
+</div>
+{% endif %}
 <div class="grid gap-10 lg:grid-cols-[1fr_340px]">
-  <form class="min-w-0" onsubmit="return false">
-    <label for="repo" class="text-lg font-bold">Your GitHub repo</label>
-    <label class="input input-lg mt-2 w-full">
-      {% icon "github" "size-5 opacity-50" %}
-      <input id="repo" type="url" name="repo" placeholder="https://github.com/you/hour-detective" disabled>
-    </label>
-    <p class="mt-2 text-sm text-base-content/60">{{ daily_limit }} ships a day. Scored in minutes.</p>
-    <div class="tooltip mt-6" data-tip="{% if competition.status == 'upcoming' %}Opens at launch{% else %}Coming soon{% endif %}">
-      <button type="submit" class="btn btn-primary btn-lg" disabled>{% icon "cloud-upload" "size-5" %} Ship</button>
+  <form class="min-w-0 space-y-6" onsubmit="return false">
+    <fieldset disabled class="contents">
+      <label class="block">
+        <span class="font-bold">GitHub repo</span>
+        <span class="input mt-2 w-full">{% icon "github" "size-5 opacity-50" %}<input type="url" name="repo" placeholder="https://github.com/you/hour-detective"></span>
+        <span class="mt-1 block text-sm text-base-content/60">Public, with a <code>predict.py</code> at the top.</span>
+      </label>
+      <label class="block">
+        <span class="font-bold">Playable URL</span>
+        <span class="input mt-2 w-full">{% icon "external" "size-5 opacity-50" %}<input type="url" name="demo" placeholder="https://huggingface.co/spaces/you/hour-detective"></span>
+        <span class="mt-1 block text-sm text-base-content/60">A link anyone can try: a Hugging Face Space, a Streamlit app, or your notebook on GitHub.</span>
+      </label>
+      <label class="block">
+        <span class="font-bold">Description</span>
+        <textarea name="description" rows="4" class="textarea mt-2 w-full" placeholder="What did you build? What did you try, and what worked?"></textarea>
+      </label>
+      <label class="block">
+        <span class="font-bold">Screenshot</span>
+        <input type="file" name="screenshot" accept="image/*" class="file-input mt-2 w-full">
+      </label>
+      <label class="block">
+        <span class="font-bold">Hackatime project</span>
+        <span class="input mt-2 w-full">{% icon "clock" "size-5 opacity-50" %}<input type="text" name="hackatime_project" placeholder="hour-detective"></span>
+        <span class="mt-1 block text-sm text-base-content/60">The project name in Hackatime, so we can count your hours.</span>
+      </label>
+    </fieldset>
+    <div>
+      <div class="tooltip" data-tip="{% if shipping_opens %}Opens {{ shipping_opens }}{% elif competition.status == 'upcoming' %}Opens at launch{% else %}Coming soon{% endif %}">
+        <button type="submit" class="btn btn-primary btn-lg" disabled>{% icon "cloud-upload" "size-5" %} Ship</button>
+      </div>
+      <p class="mt-2 text-sm text-base-content/60">{{ daily_limit }} ships a day. Scored in minutes.</p>
     </div>
   </form>
 

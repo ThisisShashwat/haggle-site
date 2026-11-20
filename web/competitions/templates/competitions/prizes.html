@@ -17,7 +17,7 @@
   <div class="mt-4"><c-podium :podium="podium" :unlock="podium_unlock" /></div>
   <div class="mt-6 rounded-box border border-base-300 p-6">
     <p class="text-xl font-bold">Everyone's hours this week</p>
-    <p class="text-base-content/60">Nothing unlocks until everyone's shipped hours reach {{ podium_unlock|intcomma }}.</p>
+    <p class="text-base-content/60">Nothing unlocks until everyone's shipped hours reach {{ podium_unlock|intcomma }} combined.</p>
     <ul class="steps steps-vertical mt-2 w-full lg:steps-horizontal">
       {% for hours, prize, picture, shown in podium_ladder %}
       <li class="step {% if shown %}step-primary{% endif %} gap-x-4">

@@ -17,7 +17,10 @@ class Pages(Sitemap):
         return urlsplit(haggle.SITE_URL).netloc  # same host as the canonical links, whatever host was asked
 
     def items(self):
-        return ["home", "prizes", "shop", "guides", "competitions", "privacy"] + [c.slug for c in catalog.all_competitions()]
+        guides = [f"guide:{slug}" for _, _, slug in haggle.OUR_GUIDES if slug]
+        return ["home", "prizes", "shop", "guides", "competitions", "privacy"] + guides + [c.slug for c in catalog.all_competitions()]
 
     def location(self, item):
+        if item.startswith("guide:"):
+            return reverse("guide", args=[item.removeprefix("guide:")])
         return reverse("overview", args=[item]) if catalog.get(item) else reverse(item)

@@ -10,6 +10,7 @@ LAUNCHED = True  # launched 2026-11-20 (Shashwat). False: the site only collects
 RSVP_GOAL = 200  # before launch: the home page bar fills up to this, and the FAQ names it
 WEEK_1 = ("2026-11-20 00:00", "2026-11-29 23:59")  # UTC: Week 1 opens at launch, closes Sunday night (Shashwat, 2026-11-20)
 SUBMISSIONS_PER_DAY = 5  # shown in the rules
+SHIPPING_OPENS = "Monday 23 Nov"  # the Ship tab stays locked and says when it opens; set None once ships work (Shashwat, 2026-11-20)
 
 # Links ------------------------------------------------------------------------------------------
 
@@ -83,11 +84,10 @@ FAQ = (
 
 # Guides page ------------------------------------------------------------------------------------
 
-OUR_GUIDES = (  # (title, icon); shown as "Soon"
-    ("Your first submission", "bolt"),
-    ("Using the starter notebook", "terminal"),
-    ("Tracking hours with Hackatime", "clock"),
-    ("Shipping your project", "github"),
+OUR_GUIDES = (  # (title, icon, slug): a slug links to competitions/content/guides/<slug>.md; None shows "Soon"
+    ("Set up VS Code and Hackatime", "clock", "setup"),
+    ("Your first ship", "bolt", None),
+    ("Shipping your project", "github", None),
 )
 
 KAGGLE_GUIDES = (  # (title, link, colour); links verified 2026-10-29, see docs/05-research-notes.md

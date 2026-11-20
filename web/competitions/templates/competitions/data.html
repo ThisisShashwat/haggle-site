@@ -1,6 +1,7 @@
 {% extends "competitions/competition_base.html" %}
 
 {% block tab %}
+<div class="mb-8"><c-tracking-note /></div>
 <div class="grid gap-10 lg:grid-cols-[1fr_300px]">
   <div class="prose order-last min-w-0 max-w-none overflow-x-auto prose-headings:text-base-content prose-code:text-base-content lg:order-first">
     {{ competition.data_description|markdown }}

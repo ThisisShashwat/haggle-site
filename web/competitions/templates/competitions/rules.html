@@ -23,7 +23,7 @@
 
 <h2 class="mt-12 text-xl font-bold">Each week</h2>
 <ul class="mt-4 max-w-3xl space-y-4 text-lg">
-  <li class="flex gap-3">{% icon "cloud-upload" "mt-1 size-5 text-primary" %}<span><b>Ship</b> a public GitHub repo with a <code>predict.py</code>. We run it on {{ competition.test_rows|intcomma }} projects you never see. {{ daily_limit }} ships a day, reset at midnight UTC.</span></li>
+  <li class="flex gap-3">{% icon "cloud-upload" "mt-1 size-5 text-primary" %}<span><b>Ship</b> a public GitHub repo with a <code>predict.py</code>, plus a playable link, a description and a screenshot. We run it on {{ competition.test_rows|intcomma }} projects you never see. {{ daily_limit }} ships a day, reset at midnight UTC.{% if shipping_opens %} Shipping opens {{ shipping_opens }}.{% endif %}</span></li>
   <li class="flex gap-3">{% icon "leader" "mt-1 size-5 text-primary" %}<span><b>Board.</b> Each ship is scored in minutes on 30% of those projects. The other 70% decide the final board when the week closes, using your best live ship.</span></li>
   <li class="flex gap-3">{% icon "trophy" "mt-1 size-5 text-primary" %}<span><b>Prizes.</b> Top 3 on the final board. Once <a href="{% url 'leaderboard' competition.slug %}" class="link">everyone's hours</a> reach {{ podium_unlock|intcomma }} that week, #1 wins a black market ticket. The rest get revealed later. Ties go to the earlier ship.</span></li>
   <li class="flex gap-3">{% icon "clock" "mt-1 size-5 text-primary" %}<span><b>Hours.</b> Track them with Hackatime. Your first {{ fee_hours }} each week are the fee that pays for the podium. Every hour after is a coin.</span></li>
