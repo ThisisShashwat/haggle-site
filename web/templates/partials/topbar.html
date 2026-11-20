@@ -9,10 +9,10 @@
         {% icon "sun" "size-6 swap-on" %}
       </label>
       {% if me %}
-      <span class="hidden text-sm font-bold text-base-content/60 sm:inline">RSVP #{{ me.number }}</span>
+      <span class="hidden text-sm font-bold text-base-content/60 sm:inline">#{{ me.number }}</span>
       <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn" data-track="logout">Log out</button></form>
       {% else %}
-      <a href="{% url 'home' %}#rsvp" class="btn btn-primary" data-track="rsvp-topbar">RSVP</a>
+      <a href="{% url 'home' %}#rsvp" class="btn btn-primary" data-track="rsvp-topbar">Join</a>
       {% endif %}
     </div>
   </div>

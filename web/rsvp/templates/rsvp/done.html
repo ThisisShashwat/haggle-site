@@ -4,7 +4,7 @@
 
 {% block content %}
 <section data-section="done" class="mt-4 rounded-box bg-primary p-8 text-primary-content sm:p-12">
-  <p class="inline-flex rounded-full bg-white/15 px-3 py-1 text-sm font-bold">RSVP #{{ number }}</p>
+  <p class="inline-flex rounded-full bg-white/15 px-3 py-1 text-sm font-bold">#{{ number }}</p>
   <h1 class="mt-4 text-5xl font-bold leading-[1.05] tracking-tight">Thanks{% if rsvp.name %}, {{ rsvp.name.split.0 }}{% endif %}!</h1>
   <p class="mt-4 text-xl opacity-90">{% if launched %}Week 1 is live. Grab the data on the Competitions page.{% else %}We'll DM you on Slack when we launch.{% endif %}</p>
 

@@ -14,7 +14,9 @@ Build a model that predicts `hours_spent`. Ship it as a GitHub repo, and we run 
 
 ### Scoring
 
-RMSLE: how far off your guesses are, on a log scale. Guessing 20 hours for a 10-hour project costs the same as guessing 200 for a 100-hour one. Lower wins. Guessing the median for every project scores about 0.97.
+Lower wins. For every project, we check how many times off your guess is, not how many hours. If a project took 10 hours and you guess 20, you're 2 times too high. Being 2 times too high on a 100-hour project costs exactly the same, so small projects count as much as big ones.
+
+The score is called RMSLE. Guessing the same number for every project scores about 0.97.
 
 ```python
 from sklearn.metrics import root_mean_squared_log_error

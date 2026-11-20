@@ -11,14 +11,14 @@
     {% if me %}
     <div class="mt-8">
       <p class="text-2xl font-bold">You're in, {{ me.name }}!</p>
-      <p class="opacity-80">RSVP #{{ me.number }} · {% if launched %}Week 1 is live.{% else %}We'll DM you on Slack when we launch.{% endif %}</p>
+      <p class="opacity-80">You're #{{ me.number }} · {% if launched %}Week 1 is live.{% else %}We'll DM you on Slack when we launch.{% endif %}</p>
       <a href="{{ slack_channel_url }}" target="_blank" rel="noopener" class="btn mt-4 border-0 bg-white text-primary hover:bg-white/90" data-track="open-haggle-channel-hero">{% icon "slack" "size-5" %} Open #haggle</a>
     </div>
     {% else %}
     <form method="post" action="{% url 'rsvp' %}" class="mt-8 flex max-w-md gap-2">
       {% csrf_token %}
       <input type="email" name="email" required placeholder="you@email.com" autocomplete="email" class="input input-lg flex-1 border-0 bg-white text-hc-black placeholder:text-hc-black/50">
-      <button class="btn btn-lg border-0 bg-white text-primary hover:bg-white/90" data-track="rsvp-hero">RSVP</button>
+      <button class="btn btn-lg border-0 bg-white text-primary hover:bg-white/90" data-track="rsvp-hero">Join</button>
     </form>
     {% endif %}
     {% if launched %}
@@ -83,7 +83,7 @@
   <a href="{{ slack_channel_url }}" target="_blank" rel="noopener" class="btn btn-primary btn-lg" data-track="open-haggle-channel-closing">Open #haggle</a>
   {% else %}
   <p class="text-3xl font-bold">Grab your spot.</p>
-  <a href="#rsvp" class="btn btn-primary btn-lg" data-track="rsvp-closing">RSVP</a>
+  <a href="#rsvp" class="btn btn-primary btn-lg" data-track="rsvp-closing">Join</a>
   {% endif %}
 </section>
 

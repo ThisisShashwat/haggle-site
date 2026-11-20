@@ -109,7 +109,7 @@ class SignUp(TestCase):
         self.rsvp_and_sign_in()
         home = self.client.get("/").content.decode()
         self.assertIn("You're in, Ada!", home)
-        self.assertIn("RSVP #1", home)
+        self.assertIn("You're #1", home)
         self.assertIn("Log out", home)
         self.assertNotIn('name="email"', home)
         self.assertAlmostEqual(self.client.session.get_expiry_age(), 90 * 86400, delta=60)
