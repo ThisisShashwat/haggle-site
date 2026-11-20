@@ -3,13 +3,21 @@
 We run this file when you ship. It reads train.csv and test.csv from this folder
 and writes predictions.csv. Try it yourself with: python predict.py
 """
+import sys
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 from sklearn.ensemble import HistGradientBoostingRegressor
 
 LABELS = ["hours_spent", "log_hours", "hours_bucket"]  # the answers: only train.csv has them
 
+if not Path("train.csv").exists():
+    sys.exit("Put train.csv from the haggle Data tab next to predict.py, then run it again.")
 train = pd.read_csv("train.csv")
+
+if not Path("test.csv").exists():  # when you ship, we give the real test.csv
+    sys.exit("No test.csv yet. Run the last cell of starter.ipynb to make a practice one, then run this again.")
 test = pd.read_csv("test.csv")
 
 # Use every column except the id and the answers.
