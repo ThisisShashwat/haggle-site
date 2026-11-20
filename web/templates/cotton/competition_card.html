@@ -2,7 +2,7 @@
 <a href="{% url 'overview' competition.slug %}" data-track="week-{{ competition.slug }}" class="card overflow-hidden border border-base-300 bg-base-100 transition hover:border-base-content/25 hover:shadow-md">
   <figure class="aspect-video"><img src="{% static competition.cover %}" alt="" class="size-full object-cover"></figure>
   <div class="card-body gap-1 p-4">
-    <p class="text-xs font-bold text-base-content/50">{{ competition.round_label }}</p>
+    <p class="flex items-center gap-2 text-xs font-bold text-base-content/50">{{ competition.round_label }}{% if competition.beginner %} <span class="badge badge-success badge-soft badge-xs font-bold">Beginner friendly</span>{% endif %}</p>
     <h3 class="text-lg font-bold leading-snug">{{ competition.title }}</h3>
     <p class="line-clamp-1 text-sm text-base-content/70">{{ competition.subtitle }}</p>
   </div>

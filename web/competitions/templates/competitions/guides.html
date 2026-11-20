@@ -30,15 +30,22 @@
 </section>
 
 <section class="mt-12">
-  <h2 class="text-xl font-bold">Learn ML, free on Kaggle</h2>
-  <div class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-    {% for title, url, color in kaggle %}
-    <a href="{{ url }}" target="_blank" rel="noopener" class="group flex items-center gap-4 rounded-box border border-base-300 p-5 transition hover:border-base-content/30">
-      <span class="h-10 w-1.5 rounded-full {{ color }}"></span>
-      <span class="flex-1 font-bold">{{ title }}</span>
-      {% icon "external" "size-5 opacity-40 group-hover:opacity-80" %}
-    </a>
+  <h2 class="text-xl font-bold">Start from zero</h2>
+  <p class="mt-1 text-base-content/60">Never coded? Go top to bottom. Know some Python already? Skip ahead.</p>
+  <ol class="mt-6 space-y-8">
+    {% for stage, links in resources %}
+    <li class="grid gap-3 lg:grid-cols-[13rem_1fr]">
+      <p class="flex items-center gap-3 self-start font-bold lg:pt-4"><span class="grid size-8 shrink-0 place-items-center rounded-full bg-primary text-sm text-primary-content">{{ forloop.counter }}</span>{{ stage }}</p>
+      <div class="grid gap-3 sm:grid-cols-2">
+        {% for title, url, about in links %}
+        <a href="{{ url }}" target="_blank" rel="noopener" class="group flex items-start gap-3 rounded-box border border-base-300 p-4 transition hover:border-base-content/30" data-track="resource">
+          <span class="min-w-0 flex-1"><span class="block font-bold">{{ title }}</span><span class="block text-sm text-base-content/60">{{ about }}</span></span>
+          {% icon "external" "mt-1 size-4 opacity-40 group-hover:opacity-80" %}
+        </a>
+        {% endfor %}
+      </div>
+    </li>
     {% endfor %}
-  </div>
+  </ol>
 </section>
 {% endblock %}

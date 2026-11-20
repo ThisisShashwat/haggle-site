@@ -8,6 +8,7 @@
     <p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
       <span class="font-bold text-base-content/50">{{ competition.round_label }}</span>
       <c-status :competition="competition" />
+      {% if competition.beginner %}<span class="badge badge-success badge-soft badge-sm font-bold">Beginner friendly</span>{% endif %}
     </p>
     <h1 class="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">{{ competition.title }}</h1>
     <p class="mt-2 text-lg text-base-content/70">{{ competition.subtitle }}</p>

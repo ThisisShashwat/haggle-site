@@ -1,0 +1,5 @@
+# The data stays on your computer: don't upload it to GitHub.
+*.csv
+.venv/
+__pycache__/
+.ipynb_checkpoints/

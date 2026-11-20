@@ -78,6 +78,8 @@ FAQ = (
     ("What do I win?", f"Free stickers once you ship {STICKER_HOURS} hours. Each week your first {WEEKLY_FEE_HOURS} hours are the fee, "
                        f"which pays for the podium: once everyone's hours that week reach {PODIUM_UNLOCK_HOURS}, #1 wins a black market ticket, "
                        f"and more unlocks later. Every hour after the fee is 1 coin for the shop."),
+    ("Where do I code?", "In VS Code with Hackatime on, so your hours count. Hours in Google Colab, Kaggle or other browser notebooks don't. "
+                         "The Guides page shows how to set it up."),
     ("Teams?", "Solo only."),
     ("When does it start?", "Now. Week 1 is live." if LAUNCHED else f"When {RSVP_GOAL} people RSVP. You'll get a Slack ping."),
 )
@@ -86,19 +88,38 @@ FAQ = (
 
 OUR_GUIDES = (  # (title, icon, slug): a slug links to competitions/content/guides/<slug>.md; None shows "Soon"
     ("Set up VS Code and Hackatime", "clock", "setup"),
-    ("Your first ship", "bolt", None),
-    ("Shipping your project", "github", None),
+    ("Your first ship", "bolt", "first-ship"),
 )
 
-KAGGLE_GUIDES = (  # (title, link, colour); links verified 2026-10-29, see docs/05-research-notes.md
-    ("Intro to Programming", "https://www.kaggle.com/learn/intro-to-programming", "bg-hc-yellow"),
-    ("Python", "https://www.kaggle.com/learn/python", "bg-hc-orange"),
-    ("Pandas", "https://www.kaggle.com/learn/pandas", "bg-hc-red"),
-    ("Intro to Machine Learning", "https://www.kaggle.com/learn/intro-to-machine-learning", "bg-hc-green"),
-    ("Intermediate Machine Learning", "https://www.kaggle.com/learn/intermediate-machine-learning", "bg-hc-cyan"),
-    ("Intro to Deep Learning", "https://www.kaggle.com/learn/intro-to-deep-learning", "bg-hc-blue"),
-    ("Computer Vision", "https://www.kaggle.com/learn/computer-vision", "bg-hc-purple"),
-    ("Kaggle competition docs", "https://www.kaggle.com/docs/competitions", "bg-base-300"),
+RESOURCES = (  # "Start from zero" on the Guides page, in order: (stage, ((title, link, what it's for), ...))
+    # Every link checked 2026-11-20 (loads, no paywall, no sign-in to read), see docs/05-research-notes.md.
+    ("Never coded?", (
+        ("CS50's Python course", "https://cs50.harvard.edu/python/", "Harvard's free course for people who've never coded"),
+        ("Kaggle: Intro to Programming", "https://www.kaggle.com/learn/intro-to-programming", "Short lessons you do in the browser"),
+    )),
+    ("Python in VS Code", (
+        ("Python in VS Code", "https://code.visualstudio.com/docs/python/python-tutorial", "Set up Python and run your first file"),
+        ("Kaggle: Python", "https://www.kaggle.com/learn/python", "The Python you need for data"),
+    )),
+    ("Work with data", (
+        ("Kaggle: Pandas", "https://www.kaggle.com/learn/pandas", "Load, pick and clean tables"),
+        ("10 minutes to pandas", "https://pandas.pydata.org/docs/user_guide/10min.html", "The official quick tour"),
+    )),
+    ("Your first model", (
+        ("Kaggle: Intro to Machine Learning", "https://www.kaggle.com/learn/intro-to-machine-learning", "Train and check your first model"),
+        ("Google's ML Crash Course", "https://developers.google.com/machine-learning/crash-course", "What ML is, with a regression module"),
+        ("StatQuest", "https://www.youtube.com/@statquest", "Short videos that explain ML clearly"),
+    )),
+    ("Get better", (
+        ("Kaggle: Intermediate Machine Learning", "https://www.kaggle.com/learn/intermediate-machine-learning", "Missing values, text columns, leakage"),
+        ("Kaggle: Feature Engineering", "https://www.kaggle.com/learn/feature-engineering", "Make new columns that help"),
+        ("scikit-learn course", "https://inria.github.io/scikit-learn-mooc/", "Tabular data and regression, from the makers"),
+        ("House Prices on Kaggle", "https://www.kaggle.com/competitions/house-prices-advanced-regression-techniques", "Practice: a very similar task"),
+    )),
+    ("Ship on GitHub", (
+        ("Git in VS Code", "https://code.visualstudio.com/docs/sourcecontrol/overview", "Commit and publish without the terminal"),
+        ("GitHub Hello World", "https://docs.github.com/en/get-started/using-github/hello-world", "Repos and commits in 10 minutes"),
+    )),
 )
 
 # Admin, limits and analytics --------------------------------------------------------------------

@@ -56,6 +56,7 @@ class Competition:
     files: tuple[DataFile, ...] = ()
     participants: int = 0
     submissions: int = 0
+    beginner: bool = False  # shows a "Beginner friendly" tag
 
     @property
     def status(self):
@@ -113,11 +114,8 @@ def all_competitions():
             kind="Tabular regression", tags=("Tabular", "Regression"),
             metric=Metric("RMSLE", False, 0.97, 0.60),  # median guess 0.967, plain boosting 0.669 (2026-11-20)
             id_column="project_id", target_column="hours_spent", test_rows=500,
-            files=(
-                DataFile("hour-detective", "train.csv", "4,500 real projects and their hours"),
-                DataFile("hour-detective", "starter.ipynb", "Starter notebook"),
-            ),
-            participants=_made_up(137), submissions=_made_up(642), **_dates(haggle.WEEK_1),
+            files=(DataFile("hour-detective", "train.csv", "4,500 real projects and their hours"),),
+            participants=_made_up(137), submissions=_made_up(642), beginner=True, **_dates(haggle.WEEK_1),
         ),
     )
 

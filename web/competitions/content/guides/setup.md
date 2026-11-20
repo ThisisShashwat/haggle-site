@@ -1,4 +1,4 @@
-Your hours only count if Hackatime sees them. Hackatime tracks your code editor, not your browser: **Google Colab, Kaggle notebooks and other online editors are not tracked**, so time spent there doesn't count.
+Your hours only count if Hackatime saw them in your editor. **Hours in Google Colab, Kaggle or any other browser notebook don't count**, so work in VS Code.
 
 ### 1. Install the basics
 
@@ -7,20 +7,23 @@ Your hours only count if Hackatime sees them. Hackatime tracks your code editor,
 
 ### 2. Turn on Hackatime
 
-Sign in at [hackatime.hackclub.com](https://hackatime.hackclub.com) with your Hack Club Slack account and follow its setup for VS Code. It connects VS Code to your Hackatime account.
+1. Sign in at [hackatime.hackclub.com](https://hackatime.hackclub.com).
+2. Open the [setup page](https://hackatime.hackclub.com/setup). It sets up your computer.
+3. In VS Code, open **Extensions** (the squares icon on the left), search **Hackatime Time Tracker** and install it. Not the one called just "Hackatime": that one doesn't work.
+4. When it asks, log in with your Hackatime account. If it doesn't ask, press **F1** and run **Hackatime Login**.
 
-### 3. Get notebooks working in VS Code
+### 3. Get notebooks working
 
-In VS Code, open the Extensions panel and install **Python** and **Jupyter** (both by Microsoft).
+In **Extensions**, install **Python** and **Jupyter**, both by Microsoft.
 
-### 4. Open the starter notebook
+### 4. Open the starter kit
 
-1. Make a folder, say `hour-detective`, and put `train.csv` and `starter.ipynb` from the [Data tab](/competitions/hour-detective/data/) in it.
+1. Download the **starter kit** and `train.csv` from the [Data tab](/competitions/hour-detective/data/). Unzip the kit and put `train.csv` inside the folder.
 2. In VS Code: **File → Open Folder**, pick that folder.
-3. Open `starter.ipynb`. Click **Select Kernel** at the top right and pick your Python.
-4. If VS Code asks to install `ipykernel`, say yes.
-5. Press **Run All**.
+3. Open a terminal (**Terminal → New Terminal**) and run `pip install -r requirements.txt`.
+4. Open `starter.ipynb`, click **Select Kernel** at the top right and pick your Python.
+5. Press **Run All**. Save with **Ctrl + S** (Cmd + S on a Mac) as you go: saving is when Hackatime notices notebook work.
 
 ### 5. Check it's tracked
 
-Code for a few minutes, then open [hackatime.hackclub.com](https://hackatime.hackclub.com). Your time should be there under today. If it isn't, fix it before you keep going: hours Hackatime didn't see can't be counted.
+Code for a few minutes, then open [hackatime.hackclub.com](https://hackatime.hackclub.com). It should say how much you've logged today. The VS Code status bar shows it too. If it shows nothing, fix it before you keep going: hours Hackatime didn't see can't count.

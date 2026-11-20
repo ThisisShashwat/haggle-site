@@ -57,8 +57,8 @@ class Downloads(TestCase):
     def test_data_tab_links_present_files_only(self):
         response = self.client.get("/competitions/hour-detective/data/")
         self.assertContains(response, 'href="/competitions/hour-detective/data/train.csv"')
-        self.assertNotContains(response, 'href="/competitions/hour-detective/data/starter.ipynb"')
-        self.assertContains(response, "Soon")
+        self.assertNotContains(response, 'href="/competitions/hour-detective/data/secret.csv"')
+        self.assertContains(response, 'href="/competitions/hour-detective/starter.zip"')
 
 
 class Week1Pages(TestCase):
@@ -86,6 +86,27 @@ class Week1Pages(TestCase):
         for secret in ("700 hrs", "1,000 hrs", "Raspberry Pi 5", "2 tickets"):
             self.assertNotIn(secret, board)
         self.assertEqual(board.count("???"), 2)
+
+
+class StarterAndGuides(TestCase):
+    def test_starter_kit_zip_has_the_code_and_no_data(self):
+        import io
+        import zipfile
+        response = self.client.get("/competitions/hour-detective/starter.zip")
+        names = zipfile.ZipFile(io.BytesIO(response.content)).namelist()
+        for name in ("predict.py", "starter.ipynb", "requirements.txt", "README.md", ".gitignore"):
+            self.assertIn(f"hour-detective/{name}", names)
+        self.assertFalse([n for n in names if n.endswith(".csv")])
+        self.assertEqual(self.client.get("/competitions/nope/starter.zip").status_code, 404)
+
+    def test_guides_render_and_unknown_guides_404(self):
+        self.assertContains(self.client.get("/guides/setup/"), "Hackatime Time Tracker")
+        self.assertContains(self.client.get("/guides/first-ship/"), "predict.py")
+        self.assertEqual(self.client.get("/guides/nope/").status_code, 404)
+
+    def test_week_1_is_tagged_beginner_friendly(self):
+        self.assertContains(self.client.get("/competitions/hour-detective/"), "Beginner friendly")
+        self.assertContains(self.client.get("/"), "Beginner friendly")
 
 
 class Seo(TestCase):

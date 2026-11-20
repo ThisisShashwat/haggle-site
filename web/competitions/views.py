@@ -1,6 +1,9 @@
+import io
 import math
+import zipfile
 
-from django.http import FileResponse, Http404
+from django.conf import settings
+from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import redirect, render
 
 from config import haggle
@@ -73,7 +76,7 @@ def guides(request):
     return render(request, "competitions/guides.html", {
         "nav": "guides",
         "ours": haggle.OUR_GUIDES,
-        "kaggle": haggle.KAGGLE_GUIDES,
+        "resources": haggle.RESOURCES,
     })
 
 
@@ -139,6 +142,19 @@ def _hours_target(hours):
     return {"hours": hours, "rungs": rungs, "next": upcoming, "to_go": upcoming and upcoming["hours"] - hours,
             "now": next((r for r in reversed(shown) if r["unlocked"]), None),
             "pct": round(_fill(hours, [(h, p) for (h, *_), p in zip(haggle.PODIUM_LADDER, positions)]))}
+
+
+def starter_kit(request, slug):
+    """The example repo as a zip, built from assets/starter/<slug>/ (code only, no data)."""
+    folder = settings.BASE_DIR / "assets" / "starter" / slug
+    if catalog.get(slug) is None or not folder.is_dir():
+        raise Http404("No starter kit")
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as kit:
+        for path in sorted(p for p in folder.rglob("*") if p.is_file()):
+            kit.write(path, f"{slug}/{path.relative_to(folder).as_posix()}")
+    return HttpResponse(buffer.getvalue(), content_type="application/zip",
+                        headers={"Content-Disposition": f'attachment; filename="{slug}-starter.zip"'})
 
 
 def download(request, slug, name):

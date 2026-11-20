@@ -19,6 +19,12 @@
           {% if f.size %}<a href="{% url 'download' competition.slug f.name %}" class="btn btn-primary btn-block mt-3" data-track="download-{{ f.name }}">{% icon "download" "size-5" %} Download</a>{% endif %}
         </li>
         {% endfor %}
+        <li>
+          <p class="flex items-center gap-2 font-bold">{% icon "code" "size-5 text-base-content/50" %} Starter kit</p>
+          <p class="ml-7 text-base-content/60">An example repo: notebook, <code>predict.py</code>, README</p>
+          <a href="{% url 'starter_kit' competition.slug %}" class="btn btn-block mt-3" data-track="download-starter-kit">{% icon "download" "size-5" %} Download</a>
+          <a href="{% url 'guide' 'first-ship' %}" class="link mt-2 block text-center text-sm" data-track="data-first-ship">How to ship it</a>
+        </li>
       </ul>
     </div>
   </aside>
