@@ -94,24 +94,23 @@ OUR_GUIDES = (  # (title, icon, slug): a slug links to competitions/content/guid
 RESOURCES = (  # "New to ML?" on the Guides page, in order: (stage, ((title, link, what it's for), ...))
     # For people who know basic Python but not ML (Shashwat, 2026-11-20: no "never coded" material, the weeks are too short).
     # Every link checked 2026-11-20 (loads, no paywall, no sign-in to read), see docs/05-research-notes.md.
-    ("Work with data", (
-        ("Kaggle: Pandas", "https://www.kaggle.com/learn/pandas", "Load, pick and clean tables"),
-        ("10 minutes to pandas", "https://pandas.pydata.org/docs/user_guide/10min.html", "The official quick tour"),
+    # Only what Week 1 uses: pandas, a model on a table, missing values and text columns, a log-scale target, shipping
+    # (Shashwat, 2026-11-20: nothing that isn't relevant to the task).
+    ("Read the data", (
+        ("Kaggle: Pandas", "https://www.kaggle.com/learn/pandas", "Load train.csv, pick columns, find what's missing"),
+        ("10 minutes to pandas", "https://pandas.pydata.org/docs/user_guide/10min.html", "The official tour, for looking things up"),
     )),
     ("Your first model", (
-        ("Kaggle: Intro to Machine Learning", "https://www.kaggle.com/learn/intro-to-machine-learning", "Train and check your first model"),
-        ("Google's ML Crash Course", "https://developers.google.com/machine-learning/crash-course", "What ML is, with a regression module"),
-        ("StatQuest", "https://www.youtube.com/@statquest", "Short videos that explain ML clearly"),
+        ("Kaggle: Intro to Machine Learning", "https://www.kaggle.com/learn/intro-to-machine-learning", "Predict a number from a table and check your score: Week 1 in small"),
     )),
-    ("Get better", (
-        ("Kaggle: Intermediate Machine Learning", "https://www.kaggle.com/learn/intermediate-machine-learning", "Missing values, text columns, leakage"),
-        ("Kaggle: Feature Engineering", "https://www.kaggle.com/learn/feature-engineering", "Make new columns that help"),
-        ("scikit-learn course", "https://inria.github.io/scikit-learn-mooc/", "Tabular data and regression, from the makers"),
-        ("House Prices on Kaggle", "https://www.kaggle.com/competitions/house-prices-advanced-regression-techniques", "Practice: a very similar task"),
+    ("Beat the starter", (
+        ("Kaggle: Intermediate Machine Learning", "https://www.kaggle.com/learn/intermediate-machine-learning", "Empty cells, text columns and XGBoost, all in train.csv"),
+        ("Kaggle: Feature Engineering", "https://www.kaggle.com/learn/feature-engineering", "Make new columns, like lines of code per active day"),
+        ("Training on the log of the target", "https://scikit-learn.org/stable/auto_examples/compose/plot_transformed_target.html", "Why the starter learns log(hours): it's how RMSLE scores"),
+        ("House Prices on Kaggle", "https://www.kaggle.com/competitions/house-prices-advanced-regression-techniques", "Practice on a twin task: a table, a number, a log-scale score"),
     )),
-    ("Ship on GitHub", (
-        ("Git in VS Code", "https://code.visualstudio.com/docs/sourcecontrol/overview", "Commit and publish without the terminal"),
-        ("GitHub Hello World", "https://docs.github.com/en/get-started/using-github/hello-world", "Repos and commits in 10 minutes"),
+    ("Ship it", (
+        ("Git in VS Code", "https://code.visualstudio.com/docs/sourcecontrol/overview", "Commit your repo and publish it to GitHub"),
     )),
 )
 

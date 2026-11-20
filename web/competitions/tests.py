@@ -76,7 +76,9 @@ class Week1Pages(TestCase):
         self.assertContains(self.client.get("/competitions/hour-detective/"), '<div class="stat-value text-2xl">0</div>')
 
     def test_rules_and_ship_say_code(self):
-        self.assertContains(self.client.get("/competitions/hour-detective/rules/"), "Data about Hack Club projects")
+        rules = self.client.get("/competitions/hour-detective/rules/")
+        self.assertContains(rules, "Data about Hack Club projects")
+        self.assertContains(rules, "More than 60 minutes of coding without a commit")
         ship = self.client.get("/competitions/hour-detective/submit/")
         for text in ("What we run", "project_id,hours_spent", "Shipping opens Monday 23 Nov.", "Playable URL", "Screenshot", "Hackatime project"):
             self.assertContains(ship, text)
