@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from django.conf import settings
 from django.utils import timezone
 from django.utils.timesince import timesince, timeuntil
 
@@ -22,9 +23,19 @@ class Metric:
 
 @dataclass(frozen=True)
 class DataFile:
+    """A file anyone can download, kept in settings.PUBLIC_DATA_DIR/<slug>/, never in git."""
+    slug: str
     name: str
-    size: int
     about: str
+
+    @property
+    def path(self):
+        return settings.PUBLIC_DATA_DIR / self.slug / self.name
+
+    @property
+    def size(self):
+        """Bytes, or None while the file is not on this server yet."""
+        return self.path.stat().st_size if self.path.is_file() else None
 
 
 @dataclass(frozen=True)
@@ -89,22 +100,17 @@ def _week(offset):
     return {"opens_at": opens, "closes_at": opens + timedelta(days=7, minutes=-1)}
 
 
-STARTER = DataFile("starter.ipynb", 19_456, "Starter notebook")
-
-
 def all_competitions():
     return (
         Competition(
             slug="hour-detective", round_label="Week 1", title="Hour Detective",
-            subtitle="Some projects log way more hours than they worked. Can you catch them?",
-            kind="Tabular classification", tags=("Tabular", "Imbalanced"),
-            metric=Metric("PR-AUC", True, 0.18, 0.86),
-            id_column="project_id", target_column="is_padded", test_rows=10_000,
+            subtitle="Some projects claim more hours than they took. Predict how long a project really took.",
+            kind="Tabular regression", tags=("Tabular", "Regression"),
+            metric=Metric("RMSLE", False, 0.97, 0.60),  # median guess 0.967, plain boosting 0.669 (2026-11-20)
+            id_column="project_id", target_column="hours_spent", test_rows=500,
             files=(
-                DataFile("train.csv", 3_048_217, "700 gazillion labelled rows"),
-                DataFile("test.csv", 711_530, "10,000 rows, no labels"),
-                DataFile("sample_submission.csv", 98_901, "Example submission"),
-                STARTER,
+                DataFile("hour-detective", "train.csv", "4,500 real projects and their hours"),
+                DataFile("hour-detective", "starter.ipynb", "Starter notebook"),
             ),
             participants=137, submissions=642, **_week(0),
         ),

@@ -1,6 +1,6 @@
 import math
 
-from django.http import Http404
+from django.http import FileResponse, Http404
 from django.shortcuts import redirect, render
 
 from config import haggle
@@ -110,6 +110,15 @@ def detail(request, slug, tab="overview"):
     if tab == "leaderboard":
         context |= _leaderboard_context(request, competition)
     return render(request, f"competitions/{tab}.html", context)
+
+
+def download(request, slug, name):
+    """Serve one of the competition's public files; only names listed in the catalog, only if present."""
+    competition = catalog.get(slug)
+    file = next((f for f in competition.files if f.name == name and f.size is not None), None) if competition else None
+    if file is None:
+        raise Http404("No such file")
+    return FileResponse(file.path.open("rb"), as_attachment=True, filename=file.name)
 
 
 def _leaderboard_context(request, competition):

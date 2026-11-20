@@ -1,4 +1,7 @@
-from django.test import TestCase
+import tempfile
+from pathlib import Path
+
+from django.test import TestCase, override_settings
 
 from .views import _coins
 
@@ -24,6 +27,35 @@ class Prizes(TestCase):
         response = self.client.get("/prizes/")
         for text in ('id="leaderboard"', 'id="roadmap"', 'id="shop"', "#1 gets 2 tickets", "150 hrs", "after your first 2 each week"):
             self.assertContains(response, text)
+
+
+class Downloads(TestCase):
+    """Uses a made-up file in a temp folder, never the real data."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        (Path(folder.name) / "hour-detective").mkdir()
+        (Path(folder.name) / "hour-detective" / "train.csv").write_text("project_id,hours_spent")
+        (Path(folder.name) / "hour-detective" / "secret.csv").write_text("hidden")
+        override = override_settings(PUBLIC_DATA_DIR=Path(folder.name))
+        override.enable()
+        self.addCleanup(override.disable)
+
+    def test_listed_file_downloads(self):
+        response = self.client.get("/competitions/hour-detective/data/train.csv")
+        self.assertEqual(response["Content-Disposition"], 'attachment; filename="train.csv"')
+        self.assertEqual(b"".join(response.streaming_content), b"project_id,hours_spent")
+
+    def test_unlisted_or_missing_files_404(self):
+        for name in ("secret.csv", "starter.ipynb", "..%2Fhour-detective%2Ftrain.csv"):
+            self.assertEqual(self.client.get(f"/competitions/hour-detective/data/{name}").status_code, 404)
+
+    def test_data_tab_links_present_files_only(self):
+        response = self.client.get("/competitions/hour-detective/data/")
+        self.assertContains(response, 'href="/competitions/hour-detective/data/train.csv"')
+        self.assertNotContains(response, 'href="/competitions/hour-detective/data/starter.ipynb"')
+        self.assertContains(response, "Soon")
 
 
 class Seo(TestCase):

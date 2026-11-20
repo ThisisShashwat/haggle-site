@@ -1,39 +1,31 @@
 {% extends "competitions/competition_base.html" %}
 
 {% block tab %}
-{% if competition.status == "upcoming" %}
-<div class="rounded-box border border-dashed border-base-300 p-12 text-center">
-  {% icon "private" "mx-auto size-8 text-base-content/40" %}
-  <p class="mt-3 font-bold">{{ competition.deadline_label }}</p>
-  {% with competition.files|first as f %}{% if f %}<p class="mt-1 text-sm text-base-content/60">{{ f.about|capfirst }} incoming.</p>{% endif %}{% endwith %}
-</div>
-{% else %}
 <div class="grid gap-10 lg:grid-cols-[1fr_300px]">
-  <div class="min-w-0">
-    <div class="prose max-w-none overflow-x-auto prose-headings:text-base-content prose-code:text-base-content">
-      {{ competition.data_description|markdown }}
-    </div>
+  <div class="prose order-last min-w-0 max-w-none overflow-x-auto prose-headings:text-base-content prose-code:text-base-content lg:order-first">
+    {{ competition.data_description|markdown }}
   </div>
 
-  <aside class="card border border-base-300 h-fit">
+  <aside class="card h-fit border border-base-300">
     <div class="card-body gap-4 p-5">
       <h3 class="font-bold">Files</h3>
-      <ul class="space-y-3 text-sm">
+      <ul class="space-y-4 text-sm">
         {% for f in competition.files %}
-        <li class="flex gap-3">
-          {% icon "docs" "size-5 text-base-content/50" %}
+        <li class="flex items-center gap-3">
+          {% icon "docs" "size-5 shrink-0 text-base-content/50" %}
           <div class="min-w-0 flex-1">
-            <p class="flex justify-between gap-2 font-bold"><span class="truncate">{{ f.name }}</span><span class="font-normal text-base-content/50">{{ f.size|filesizeformat }}</span></p>
+            <p class="font-bold">{{ f.name }} {% if f.size %}<span class="font-normal text-base-content/50">{{ f.size|filesizeformat }}</span>{% endif %}</p>
             <p class="text-base-content/60">{{ f.about }}</p>
           </div>
+          {% if f.size %}
+          <a href="{% url 'download' competition.slug f.name %}" class="btn btn-primary btn-sm btn-square" aria-label="Download {{ f.name }}" data-track="download-{{ f.name }}">{% icon "download" "size-4" %}</a>
+          {% else %}
+          <span class="badge badge-ghost badge-sm">Soon</span>
+          {% endif %}
         </li>
         {% endfor %}
       </ul>
-      <div class="tooltip" data-tip="Coming soon">
-        <button type="button" class="btn btn-neutral btn-block" disabled>{% icon "download" "size-5" %} Download all</button>
-      </div>
     </div>
   </aside>
 </div>
-{% endif %}
 {% endblock %}

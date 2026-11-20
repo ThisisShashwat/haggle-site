@@ -94,6 +94,10 @@ STORAGES = {
     "staticfiles": {"BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"},
 }
 
+# Competition files anyone may download, one folder per competition (data/public/<slug>/train.csv).
+# Outside git and outside the Docker image: on a server, point this at a volume. Never put hidden test data here.
+PUBLIC_DATA_DIR = Path(os.environ.get("PUBLIC_DATA_DIR", BASE_DIR.parent / "data" / "public"))
+
 # Production: cookies only over HTTPS, HSTS, and trust the host's proxy for HTTPS (it must strip the
 # header from outside requests, which hosting platforms do). Set DJANGO_SSL_REDIRECT=1 if the host
 # does not already force HTTPS.
