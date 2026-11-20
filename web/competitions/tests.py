@@ -75,6 +75,7 @@ class StarterAndGuides(TestCase):
     def test_guides_render_and_unknown_guides_404(self):
         self.assertContains(self.client.get("/guides/setup/"), "https://hackatime.hackclub.com/docs/editors/vs-code")
         self.assertContains(self.client.get("/guides/first-ship/"), "predict.py")
+        self.assertContains(self.client.get("/guides/host/"), "vercel.com/new")
         self.assertEqual(self.client.get("/guides/nope/").status_code, 404)
 
     def test_week_1_is_tagged_beginner_friendly(self):

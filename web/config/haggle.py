@@ -70,13 +70,14 @@ SHOP = (  # (name, dollars, photo in assets/prizes/), shown in this order; dolla
 )
 
 BLACK_MARKET = (  # same shape; dollars None is a mystery card. Official US prices checked 2026-11-21, all at or under $400.
+    # Order (Shashwat, 2026-11-21): printer, Jetson, monitor, LEGO, then the rest.
+    ("Bambu Lab A1 mini", 219, "bambu-a1-mini.jpg"),  # regular price; $199 in Bambu's Black Friday sale until 2026-12-01
+    ("Jetson Orin Nano Super", 399, "jetson-orin-nano-super.jpg"),  # NVIDIA FAQ (was $249); often backordered
+    ("Alienware 27 monitor", 269.99, "alienware-aw2725dm.png"),  # dell.com AW2725DM, 27" QHD 180Hz; $199.99 on sale, $269.99 is Dell's "estimated value"
+    ("LEGO S.H.I.E.L.D. Helicarrier", 399.99, "lego-shield-helicarrier.png"),  # lego.com, set 76354, 3,057 pieces
     ("Samsung Galaxy A27", 379.99, "galaxy-a27.png"),  # samsung.com, 128GB unlocked
     ("Samsung Galaxy Watch9", 379.99, "galaxy-watch9.png"),  # samsung.com, 40mm Bluetooth (44mm is $409.99, over the cap)
     ("Wacom One 14 pen display", 299.95, "wacom-one-14.jpg"),  # estore.wacom.com regular ($224.95 on sale today)
-    ("Alienware 27 monitor", 269.99, "alienware-aw2725dm.png"),  # dell.com AW2725DM, 27" QHD 180Hz; $199.99 on sale, $269.99 is Dell's "estimated value"
-    ("Jetson Orin Nano Super", 399, "jetson-orin-nano-super.jpg"),  # NVIDIA FAQ (was $249); often backordered
-    ("Bambu Lab A1 mini", 219, "bambu-a1-mini.jpg"),  # regular price; $199 in Bambu's Black Friday sale until 2026-12-01
-    ("LEGO S.H.I.E.L.D. Helicarrier", 399.99, "lego-shield-helicarrier.png"),  # lego.com, set 76354, 3,057 pieces
     ("???", None, None),
     # Left out: iPad (A16) is $449 on apple.com since 2026-06-25, over the $400 cap. Nothing Phone (4a) is not sold in the US
     # (us.nothing.tech sends it to the (4a) Pro, $399 only on sale, regular $499).
@@ -102,6 +103,7 @@ FAQ = (
 OUR_GUIDES = (  # (title, icon, slug): a slug links to competitions/content/guides/<slug>.md; None shows "Soon"
     ("Set up VS Code and Hackatime", "clock", "setup"),
     ("Your first ship", "bolt", "first-ship"),
+    ("Host your playable URL", "external", "host"),
 )
 
 RESOURCES = (  # "New to ML?" on the Guides page, in order: (stage, ((title, link, what it's for), ...))

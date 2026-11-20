@@ -113,7 +113,7 @@ def all_competitions():
             id_column="project_id", target_column="hours_spent", test_rows=500,
             files=(
                 DataFile("train.csv", "4,500 real projects and their hours", _release("hour-detective", "train.csv")),
-                DataFile("Starter kit", "Notebook, predict.py, README and train.csv", _release("hour-detective", "hour-detective-starter.zip")),
+                DataFile("Starter kit", "Notebook, predict.py, a web app, README and train.csv", _release("hour-detective", "hour-detective-starter.zip")),
             ),
             participants=137 if settings.DEBUG else signed_up_count(), submissions=_made_up(642), beginner=True, **_dates(haggle.WEEK_1),
         ),
