@@ -38,7 +38,7 @@ WEEKLY_FEE_HOURS = 2  # each week your first hours are the fee: no coins, they p
 # Marks with shown=False appear as a locked "?" (no hours, no prize) until we reveal them (Shashwat, 2026-11-20).
 # (everyone's hours that week, what unlocks, picture: "ticket" or a photo in assets/prizes/, shown)
 PODIUM_LADDER = (
-    (400, "#1 wins a black market ticket", "ticket", True),
+    (200, "#1 wins a black market ticket", "ticket", True),  # Shashwat, 2026-11-20
     (700, "#2 and #3 win a Raspberry Pi 5", "raspberry-pi-5.jpg", False),  # draft, hidden
     (1000, "#2 and #3 win a Raspberry Pi 500, #1 gets 2 tickets", "pi-500.jpg", False),  # draft, hidden
 )
