@@ -78,7 +78,7 @@ FAQ = (
     ("What do I win?", f"Free stickers once you ship {STICKER_HOURS} hours. Each week your first {WEEKLY_FEE_HOURS} hours are the fee, "
                        f"which pays for the podium: once everyone's hours that week reach {PODIUM_UNLOCK_HOURS}, #1 wins a black market ticket, "
                        f"and more unlocks later. Every hour after the fee is 1 coin for the shop."),
-    ("Where do I code?", "In VS Code with Hackatime on, so your hours count, committing every 30 minutes. Hours in Google Colab, Kaggle or other browser notebooks don't. "
+    ("Where do I code?", "In VS Code with Hackatime on. It's required: hours it didn't track don't count. Commit every 30 minutes. Hours in Google Colab, Kaggle or other browser notebooks don't. "
                          "The Guides page shows how to set it up."),
     ("Teams?", "Solo only."),
     ("When does it start?", "Now. Week 1 is live." if LAUNCHED else f"When {RSVP_GOAL} people RSVP. You'll get a Slack ping."),

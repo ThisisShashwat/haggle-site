@@ -27,7 +27,7 @@
   <li class="flex gap-3">{% icon "leader" "mt-1 size-5 text-primary" %}<span><b>Board.</b> Each ship is scored in minutes on 30% of those projects. The other 70% decide the final board when the week closes, using your best live ship.</span></li>
   <li class="flex gap-3">{% icon "trophy" "mt-1 size-5 text-primary" %}<span><b>Prizes.</b> Top 3 on the final board. Once <a href="{% url 'leaderboard' competition.slug %}" class="link">everyone's hours</a> reach {{ podium_unlock|intcomma }} that week, #1 wins a black market ticket, and more unlocks are coming. Ties go to the earlier ship.</span></li>
   <li class="flex gap-3">{% icon "github" "mt-1 size-5 text-primary" %}<span><b>Commits.</b> Commit every 30 minutes. More than 60 minutes of coding without a commit gets your ship disqualified.</span></li>
-  <li class="flex gap-3">{% icon "clock" "mt-1 size-5 text-primary" %}<span><b>Hours.</b> Track them with Hackatime. Your first {{ fee_hours }} each week are the fee that pays for the podium. Every hour after is a coin.</span></li>
+  <li class="flex gap-3">{% icon "clock" "mt-1 size-5 text-primary" %}<span><b>Hours.</b> Hackatime is required: hours it didn't track don't count, and a ship without them can be rejected. Your first {{ fee_hours }} each week are the fee that pays for the podium. Every hour after is a coin.</span></li>
 </ul>
 
 <p class="mt-10 flex items-center gap-2 text-base-content/70">{% icon "search" "size-5 text-warning" %} Before prizes go out, we read and rerun the top 3. Code that looks up real projects is out.</p>

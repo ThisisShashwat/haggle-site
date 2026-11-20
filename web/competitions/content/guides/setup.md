@@ -1,4 +1,4 @@
-Your hours only count if Hackatime saw them in your editor. **Hours in Google Colab, Kaggle or any other browser notebook don't count**, so work in VS Code. Each step links to the official guide.
+**Hackatime is required.** If Hackatime didn't track your hours, we can't count them and your ship can be rejected, so set it up before you write any code. **Hours in Google Colab, Kaggle or any other browser notebook don't count**, so work in VS Code. Each step links to the official guide.
 
 1. **Install VS Code and Python.** [Getting started with Python in VS Code](https://code.visualstudio.com/docs/python/python-tutorial).
 2. **Turn on Hackatime.** Follow [Hackatime's VS Code guide](https://hackatime.hackclub.com/docs/editors/vs-code). Its setup command does the work.
