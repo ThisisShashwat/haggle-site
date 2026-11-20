@@ -14,9 +14,9 @@
   </div>
   {% if competition.status != "upcoming" %}
   <div class="stat">
-    <div class="stat-title">Players</div>
+    <div class="stat-title">Joined</div>
     <div class="stat-value text-2xl">{{ competition.participants|intcomma }}</div>
-    <div class="stat-desc">{{ competition.submissions|intcomma }} submissions</div>
+    <div class="stat-desc">{{ competition.submissions|intcomma }} ships</div>
   </div>
   {% endif %}
   <div class="stat">

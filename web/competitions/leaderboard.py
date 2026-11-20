@@ -34,7 +34,7 @@ def community_hours(competition):
 
 
 def standings(competition, board):
-    """Made-up players in local previews; empty on the live site, where competition.participants is 0."""
+    """Made-up players in local previews only; empty on the live site until the backend scores real ships."""
     rng = random.Random(competition.slug)
     players = _players(competition, rng)
     _rank(players, competition, random.Random(f"{competition.slug}:public"))
@@ -52,7 +52,7 @@ def _players(competition, rng):
     window = (min(timezone.now(), competition.closes_at) - competition.opens_at).total_seconds()
     return [
         Entry(h, rng.betavariate(2.2, 3.4), rng.randint(1, 20), competition.opens_at + timedelta(seconds=window * rng.random()))
-        for h in handles[:competition.participants]
+        for h in handles[:competition.participants if settings.DEBUG else 0]
     ]
 
 

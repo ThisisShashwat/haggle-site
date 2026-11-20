@@ -8,12 +8,15 @@
     <p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
       <span class="font-bold text-base-content/50">{{ competition.round_label }}</span>
       <c-status :competition="competition" />
-      {% if competition.beginner %}<span class="badge badge-sm border-0 bg-hc-green text-hc-black">Beginner friendly</span>{% endif %}
+      {% if competition.beginner %}<span class="rounded-full bg-hc-green px-2.5 leading-6 text-hc-black">Beginner friendly</span>{% endif %}
     </p>
     <h1 class="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">{{ competition.title }}</h1>
     <p class="mt-2 text-lg text-base-content/70">{{ competition.subtitle }}</p>
     {% if competition.status == "active" %}
-    <a href="{% url 'submit' competition.slug %}" class="btn btn-primary mt-5">{% icon "cloud-upload" "size-5" %} Ship</a>
+    <div class="mt-5 flex flex-wrap gap-2">
+      {% if not me %}<a href="{% url 'home' %}#rsvp" class="btn btn-primary" data-track="rsvp-competition">Join</a>{% endif %}
+      <a href="{% url 'submit' competition.slug %}" class="btn {% if me %}btn-primary{% endif %}">{% icon "cloud-upload" "size-5" %} Ship</a>
+    </div>
     {% endif %}
   </div>
   <img src="{% static competition.cover %}" alt="" class="hidden aspect-video w-60 shrink-0 rounded-box object-cover md:block">

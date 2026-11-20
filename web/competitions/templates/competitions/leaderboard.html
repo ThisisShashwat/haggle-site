@@ -16,7 +16,7 @@
   <p class="mt-3 font-bold">{{ competition.deadline_label }}</p>
   <p class="mt-1 text-sm text-base-content/60">Think you can be on top?</p>
 </div>
-{% elif not competition.participants %}
+{% elif not entries and not player %}
 <div class="rounded-box border border-dashed border-base-300 p-12 text-center">
   {% icon "leader" "mx-auto size-8 text-base-content/40" %}
   <p class="mt-3 font-bold">No ships yet</p>

@@ -2,12 +2,12 @@
 <a href="{% url 'overview' competition.slug %}" data-track="week-{{ competition.slug }}" class="card overflow-hidden border border-base-300 bg-base-100 transition hover:border-base-content/25 hover:shadow-md">
   <figure class="aspect-video"><img src="{% static competition.cover %}" alt="" class="size-full object-cover"></figure>
   <div class="card-body gap-1 p-4">
-    <p class="flex items-center gap-2 text-xs font-bold text-base-content/50">{{ competition.round_label }}{% if competition.beginner %} <span class="badge badge-xs border-0 bg-hc-green text-hc-black">Beginner friendly</span>{% endif %}</p>
+    <p class="flex items-center gap-2 text-xs leading-5"><span class="font-bold text-base-content/50">{{ competition.round_label }}</span>{% if competition.beginner %}<span class="rounded-full bg-hc-green px-2 text-hc-black">Beginner friendly</span>{% endif %}</p>
     <h3 class="text-lg font-bold leading-snug">{{ competition.title }}</h3>
     <p class="line-clamp-1 text-sm text-base-content/70">{{ competition.subtitle }}</p>
   </div>
   <div class="flex items-center justify-between gap-3 border-t border-base-300 px-4 py-3 text-sm">
-    {% if competition.status == "upcoming" %}<span class="font-bold">{{ competition.kind }}</span>{% else %}<span class="flex items-center gap-1.5 text-base-content/60">{% icon "people-2" "size-4" %}{{ competition.participants|intcomma }}</span>{% endif %}
+    {% if competition.status == "upcoming" %}<span class="font-bold">{{ competition.kind }}</span>{% else %}<span class="flex items-center gap-1.5 text-base-content/60">{% icon "people-2" "size-4" %}{{ competition.participants|intcomma }} joined</span>{% endif %}
     <c-status :competition="competition" />
   </div>
 </a>

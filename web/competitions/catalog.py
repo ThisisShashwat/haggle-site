@@ -10,6 +10,7 @@ from django.utils import timezone
 from django.utils.timesince import timesince, timeuntil
 
 from config import haggle
+from rsvp.models import signed_up_count
 
 CONTENT_DIR = Path(__file__).parent / "content"
 
@@ -54,7 +55,7 @@ class Competition:
     opens_at: datetime
     closes_at: datetime
     files: tuple[DataFile, ...] = ()
-    participants: int = 0
+    participants: int = 0  # people who joined haggle (signed-in sign-ups)
     submissions: int = 0
     beginner: bool = False  # shows a "Beginner friendly" tag
 
@@ -115,7 +116,7 @@ def all_competitions():
             metric=Metric("RMSLE", False, 0.97, 0.60),  # median guess 0.967, plain boosting 0.669 (2026-11-20)
             id_column="project_id", target_column="hours_spent", test_rows=500,
             files=(DataFile("hour-detective", "train.csv", "4,500 real projects and their hours"),),
-            participants=_made_up(137), submissions=_made_up(642), beginner=True, **_dates(haggle.WEEK_1),
+            participants=137 if settings.DEBUG else signed_up_count(), submissions=_made_up(642), beginner=True, **_dates(haggle.WEEK_1),
         ),
     )
 
