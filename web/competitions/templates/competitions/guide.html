@@ -4,7 +4,7 @@
 
 {% block content %}
 <a href="{% url 'guides' %}" class="btn btn-ghost btn-sm mt-6 -ml-3">{% icon "right-caret" "size-4 rotate-180" %} Guides</a>
-<article class="prose mt-4 max-w-3xl prose-headings:text-base-content prose-pre:bg-neutral prose-code:text-base-content">
+<article class="prose mt-4 max-w-3xl prose-headings:text-base-content prose-pre:bg-neutral prose-code:text-base-content [&_pre_code]:text-neutral-content">
   <h1>{{ title }}</h1>
   {{ body|markdown }}
 </article>

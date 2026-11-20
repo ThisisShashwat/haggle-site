@@ -11,8 +11,8 @@
 </div>
 {% endif %}
 <div class="grid gap-10 lg:grid-cols-[1fr_340px]">
-  <form class="min-w-0 space-y-6" onsubmit="return false">
-    <fieldset disabled class="contents">
+  <form class="min-w-0" onsubmit="return false">
+    <fieldset disabled class="space-y-6">
       <label class="block">
         <span class="font-bold">GitHub repo</span>
         <span class="input mt-2 w-full">{% icon "github" "size-5 opacity-50" %}<input type="url" name="repo" placeholder="https://github.com/you/hour-detective"></span>
@@ -37,7 +37,7 @@
         <span class="mt-1 block text-sm text-base-content/60">The project name in Hackatime, so we can count your hours.</span>
       </label>
     </fieldset>
-    <div>
+    <div class="mt-8">
       <div class="tooltip" data-tip="{% if shipping_opens %}Opens {{ shipping_opens }}{% elif competition.status == 'upcoming' %}Opens at launch{% else %}Coming soon{% endif %}">
         <button type="submit" class="btn btn-primary btn-lg" disabled>{% icon "cloud-upload" "size-5" %} Ship</button>
       </div>
