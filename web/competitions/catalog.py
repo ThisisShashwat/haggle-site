@@ -1,7 +1,8 @@
 """Mock competitions, shaped like the future models. The backend replaces this module."""
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime
+from datetime import timezone as dt_timezone
 from pathlib import Path
 
 from django.conf import settings
@@ -93,11 +94,15 @@ def _read(slug, name):
     return path.read_text(encoding="utf-8") if path.exists() else ""
 
 
-def _week(offset):
-    """Opening and closing time of the round `offset` weeks from this one (Monday to Sunday, UTC)."""
-    today = timezone.now().replace(hour=0, minute=0, second=0, microsecond=0)
-    opens = today - timedelta(days=today.weekday()) + timedelta(weeks=offset)
-    return {"opens_at": opens, "closes_at": opens + timedelta(days=7, minutes=-1)}
+def _dates(span):
+    """("2026-11-20 00:00", "2026-11-29 23:59") in UTC, as the round's opening and closing times."""
+    opens, closes = (datetime.fromisoformat(t).replace(tzinfo=dt_timezone.utc) for t in span)
+    return {"opens_at": opens, "closes_at": closes}
+
+
+def _made_up(number):
+    """Local previews show made-up players and entries; the live site shows the real count (0 until the backend counts)."""
+    return number if settings.DEBUG else 0
 
 
 def all_competitions():
@@ -112,7 +117,7 @@ def all_competitions():
                 DataFile("hour-detective", "train.csv", "4,500 real projects and their hours"),
                 DataFile("hour-detective", "starter.ipynb", "Starter notebook"),
             ),
-            participants=137, submissions=642, **_week(0),
+            participants=_made_up(137), submissions=_made_up(642), **_dates(haggle.WEEK_1),
         ),
     )
 

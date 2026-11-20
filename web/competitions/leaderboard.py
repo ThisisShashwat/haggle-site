@@ -4,6 +4,7 @@ import random
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
+from django.conf import settings
 from django.utils import timezone
 
 ADJECTIVES = "brave sleepy quiet feral tiny loud lucky salty cosmic polite rusty sneaky spicy turbo humble".split()
@@ -26,11 +27,14 @@ def boards(competition):
 
 
 def community_hours(competition):
-    """Everyone's tracked hours this week; 0 until the week runs."""
-    return 0 if competition.status == "upcoming" else random.Random(f"{competition.slug}:hours").randint(450, 650)
+    """Everyone's tracked hours this week. Made up in local previews; 0 on the live site until the backend sums real hours."""
+    if competition.status == "upcoming" or not settings.DEBUG:
+        return 0
+    return random.Random(f"{competition.slug}:hours").randint(450, 650)
 
 
 def standings(competition, board):
+    """Made-up players in local previews; empty on the live site, where competition.participants is 0."""
     rng = random.Random(competition.slug)
     players = _players(competition, rng)
     _rank(players, competition, random.Random(f"{competition.slug}:public"))

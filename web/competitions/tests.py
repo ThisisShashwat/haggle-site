@@ -67,6 +67,14 @@ class Week1Pages(TestCase):
         for text in ("Everyone's hours this week", "Nothing unlocks until everyone reaches 200 hrs.", "Ties go to the earlier ship"):
             self.assertContains(response, text)
 
+    def test_live_site_shows_no_made_up_players(self):
+        """Tests run with DEBUG off, like the live site: no mock players, entries or hours."""
+        board = self.client.get("/competitions/hour-detective/leaderboard/")
+        self.assertContains(board, "No ships yet")
+        self.assertNotContains(board, "<table")
+        self.assertContains(board, '<p class="text-2xl font-bold tabular-nums">0 <span')
+        self.assertContains(self.client.get("/competitions/hour-detective/"), '<div class="stat-value text-2xl">0</div>')
+
     def test_rules_and_ship_say_code(self):
         self.assertContains(self.client.get("/competitions/hour-detective/rules/"), "Data about Hack Club projects")
         ship = self.client.get("/competitions/hour-detective/submit/")

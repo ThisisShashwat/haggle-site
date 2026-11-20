@@ -6,8 +6,9 @@ Page wording lives in the templates; each week's text lives in competitions/cont
 
 # Launch -----------------------------------------------------------------------------------------
 
-LAUNCHED = False  # False: the site only collects RSVPs and every week says "Starts at launch"
-RSVP_GOAL = 200  # the home page bar fills up to this; also the FAQ and the Prizes page's "We launch" goal
+LAUNCHED = True  # launched 2026-11-20 (Shashwat). False: the site only collects RSVPs and every week says "Starts at launch"
+RSVP_GOAL = 200  # before launch: the home page bar fills up to this, and the FAQ names it
+WEEK_1 = ("2026-11-20 00:00", "2026-11-29 23:59")  # UTC: Week 1 opens at launch, closes Sunday night (Shashwat, 2026-11-20)
 SUBMISSIONS_PER_DAY = 5  # shown in the rules
 
 # Links ------------------------------------------------------------------------------------------
@@ -77,7 +78,7 @@ FAQ = (
                        f"which pays for the podium: once everyone's hours that week reach {PODIUM_UNLOCK_HOURS}, #1 wins a black market ticket, "
                        f"and more unlocks later. Every hour after the fee is 1 coin for the shop."),
     ("Teams?", "Solo only."),
-    ("When does it start?", f"When {RSVP_GOAL} people RSVP. You'll get a Slack ping."),
+    ("When does it start?", "Now. Week 1 is live." if LAUNCHED else f"When {RSVP_GOAL} people RSVP. You'll get a Slack ping."),
 )
 
 # Guides page ------------------------------------------------------------------------------------

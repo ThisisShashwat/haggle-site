@@ -14,7 +14,7 @@
 
 <section data-section="shop" class="mt-16">
   <h2 class="text-3xl font-bold">The shop</h2>
-  {% if not launched %}<p class="mt-1 text-base-content/60">Opens at launch.</p>{% endif %}
+  <p class="mt-1 text-base-content/60">{% if launched %}Opens soon.{% else %}Opens at launch.{% endif %}</p>
   <div class="mt-6"><c-shop-items :items="shop" /></div>
 </section>
 

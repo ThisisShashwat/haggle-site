@@ -16,6 +16,12 @@
   <p class="mt-3 font-bold">{{ competition.deadline_label }}</p>
   <p class="mt-1 text-sm text-base-content/60">Think you can be on top?</p>
 </div>
+{% elif not competition.participants %}
+<div class="rounded-box border border-dashed border-base-300 p-12 text-center">
+  {% icon "leader" "mx-auto size-8 text-base-content/40" %}
+  <p class="mt-3 font-bold">No ships yet</p>
+  <p class="mt-1 text-sm text-base-content/60">Think you can be on top? <a href="{% url 'data' competition.slug %}" class="link">Get the data</a>.</p>
+</div>
 {% else %}
 <div class="flex flex-col gap-3 sm:flex-row">
   <nav class="flex h-11 flex-1 overflow-hidden rounded-field border border-base-300 text-sm font-bold" aria-label="Leaderboard">
