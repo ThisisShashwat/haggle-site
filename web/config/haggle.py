@@ -30,18 +30,9 @@ STEPS = (
 
 # Prizes -----------------------------------------------------------------------------------------
 
-# Three kinds of prizes (D33): the leaderboard (top 3 each week), the roadmap (your total hours), the shop (coins).
-FREE_HOURS_PER_WEEK = 2  # the first hours of each week earn no coins; every hour after is 1 coin
-
-# Roadmap: total hours unlock a prize. Add or remove rows freely, the road redraws itself.
-# (hours, prize, picture, card colour). Picture: a photo in assets/prizes/, "ticket", "?" for a mystery, or "$10" (a coin with that text).
-ROADMAP = (
-    (5, "Stickers", "stickers.webp", "bg-hc-yellow text-hc-black"),
-    (15, "$10 credit", "$10", "bg-hc-orange text-white"),
-    (40, "Mystery prize", "?", "bg-hc-blue text-white"),
-    (150, "Ticket", "ticket", "bg-hc-red text-white"),  # the ticket itself says "Black market"
-)
-STICKER_HOURS = ROADMAP[0][0]  # the FAQ names the first stop
+# Free stickers, a weekly fee that pays for the podium, the podium, the shop (D33; the roadmap was dropped 2026-11-20).
+STICKER_HOURS = 5  # ship this many hours in total, get free stickers
+WEEKLY_FEE_HOURS = 2  # each week your first hours are the fee: no coins, they pay for the podium; every hour after is 1 coin
 
 # Leaderboard: #1 always wins a ticket; #2 and #3 grow with everyone's hours that week.
 # (everyone's hours that week, what #2 and #3 each win, photo, extra line or "")
@@ -80,8 +71,8 @@ BLACK_MARKET = (  # same shape; dollars None is a mystery card
 FAQ = (
     ("Who can join?", "Anyone 13 to 18. It's free."),
     ("Do I need to know ML?", "No. Every week has a starter notebook and guides."),
-    ("What do I win?", f"Three ways: top 3 on the weekly leaderboard, roadmap prizes as your hours add up (stickers at {STICKER_HOURS}), "
-                       f"and coins for the shop: every hour after your first {FREE_HOURS_PER_WEEK} each week is 1 coin."),
+    ("What do I win?", f"Free stickers once you ship {STICKER_HOURS} hours. Each week your first {WEEKLY_FEE_HOURS} hours are the fee, "
+                       f"which pays for the top 3 prizes. Every hour after that is 1 coin for the shop."),
     ("Teams?", "Solo only."),
     ("When does it start?", f"When {RSVP_GOAL} people RSVP. You'll get a Slack ping."),
 )

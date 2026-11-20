@@ -4,14 +4,12 @@
 
 {% block content %}
 <section data-section="title" class="pt-10">
-  <h1 class="text-5xl font-bold tracking-tight">Code more.<br><span class="text-primary">Win three ways.</span></h1>
+  <h1 class="text-5xl font-bold tracking-tight">Code more.<br><span class="text-primary">Win prizes.</span></h1>
 </section>
 
-<section id="shop" data-section="shop" class="mt-12 scroll-mt-20">
-  <c-prize-kind name="Shop" note="1 hour = 1 coin, after your first {{ free_hours }} each week" />
-  <div class="mt-4"><c-black-market :items="black_market" :discount="discount" :ticket_hours="ticket_hours" /></div>
-  <div class="mt-8"><c-shop-items :items="shop" /></div>
-  <a href="{% url 'shop' %}" class="btn btn-ghost mt-4" data-track="prizes-open-shop">Open the shop {% icon "right-caret" "size-4" %}</a>
+<section data-section="basics" class="mt-10 grid gap-4 sm:grid-cols-2">
+  <c-stickers :hours="sticker_hours" />
+  <c-fee :hours="fee_hours" />
 </section>
 
 <section id="leaderboard" data-section="leaderboard" class="mt-16 scroll-mt-20">
@@ -37,9 +35,11 @@
   </div>
 </section>
 
-<section id="roadmap" data-section="roadmap" class="mt-16 scroll-mt-20">
-  <c-prize-kind name="Roadmap" note="your hours add up" />
-  <div class="mt-8"><c-prize-map :road="roadmap" :map="road_map" /></div>
+<section id="shop" data-section="shop" class="mt-16 scroll-mt-20">
+  <c-prize-kind name="Shop" note="every hour after the fee is 1 coin" />
+  <div class="mt-4"><c-black-market :items="black_market" :discount="discount" /></div>
+  <div class="mt-8"><c-shop-items :items="shop" /></div>
+  <a href="{% url 'shop' %}" class="btn btn-ghost mt-4" data-track="prizes-open-shop">Open the shop {% icon "right-caret" "size-4" %}</a>
 </section>
 
 {% if not me %}<a href="{% url 'home' %}#rsvp" class="btn btn-primary btn-lg mt-16" data-track="rsvp-prizes">RSVP</a>{% endif %}

@@ -9,18 +9,6 @@ from rsvp.models import signed_up_count
 from . import catalog, leaderboard
 
 
-def _road_path(stops):
-    """SVG path for the prize map: an S-curve swinging between 25% and 75% of the width, 100 units per checkpoint."""
-    d = "M50,0"
-    for i in range(stops):
-        x, y = (25, 75)[i % 2], 100 * i + 50
-        d += f" C50,{y - 25} {x},{y - 25} {x},{y} C{x},{y + 25} 50,{y + 25} 50,{y + 50}"
-    return d
-
-
-ROAD_MAP = {"path": _road_path(len(haggle.ROADMAP)), "height": 100 * len(haggle.ROADMAP)}
-
-
 def _rsvp():
     return {"count": signed_up_count(), "goal": haggle.RSVP_GOAL, "launched": haggle.LAUNCHED}
 
@@ -39,18 +27,16 @@ def _shops():
             for name, usd, photo in haggle.BLACK_MARKET
         ],
         "discount": int(haggle.BLACK_MARKET_COIN_VALUE / haggle.COIN_VALUE),
-        "ticket_hours": next(hours for hours, _, picture, _ in haggle.ROADMAP if picture == "ticket"),
     }
 
 
 def _prize_kinds():
-    """What Home and Prizes both show: the leaderboard, the roadmap and the shop."""
+    """What Home and Prizes both show: stickers, the weekly fee, the podium and the shop."""
     return {
+        "sticker_hours": haggle.STICKER_HOURS,
+        "fee_hours": haggle.WEEKLY_FEE_HOURS,
         "podium": haggle.PODIUM,
         "podium_ladder": haggle.PODIUM_LADDER,
-        "roadmap": haggle.ROADMAP,
-        "road_map": ROAD_MAP,
-        "free_hours": haggle.FREE_HOURS_PER_WEEK,
         **_shops(),
     }
 
@@ -107,7 +93,7 @@ def detail(request, slug, tab="overview"):
         raise Http404("No such competition")
     nav = "leaderboard" if tab == "leaderboard" else "competitions"
     context = {"nav": nav, "competition": competition, "tab": tab,
-               "daily_limit": haggle.SUBMISSIONS_PER_DAY, "free_hours": haggle.FREE_HOURS_PER_WEEK}
+               "daily_limit": haggle.SUBMISSIONS_PER_DAY, "fee_hours": haggle.WEEKLY_FEE_HOURS}
     if tab == "leaderboard":
         context |= _leaderboard_context(request, competition)
         context["target"] = _hours_target(leaderboard.community_hours(competition))

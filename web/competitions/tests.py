@@ -18,15 +18,16 @@ class Shop(TestCase):
 
 
 class Prizes(TestCase):
-    def test_home_shows_the_three_kinds(self):
+    def test_home_shows_stickers_fee_podium_and_shop(self):
         response = self.client.get("/")
-        for text in ("Three ways to win", "Shop", "Leaderboard", "Roadmap", "The black market", "Black market ticket"):
+        for text in ("Code more. Win prizes.", "Ship 5+ hrs, get free stickers.", "are the fee", "The black market", "Black market ticket"):
             self.assertContains(response, text)
 
-    def test_prizes_page_shows_ladder_roadmap_and_shop(self):
+    def test_prizes_page_shows_fee_ladder_and_shop_without_roadmap(self):
         response = self.client.get("/prizes/")
-        for text in ('id="leaderboard"', 'id="roadmap"', 'id="shop"', "#1 gets 2 tickets", "150 hrs", "after your first 2 each week"):
+        for text in ('id="leaderboard"', 'id="shop"', "#1 gets 2 tickets", "Your first 2 hrs each week are the fee", "every hour after the fee is 1 coin"):
             self.assertContains(response, text)
+        self.assertNotContains(response, "Roadmap")
 
 
 class Downloads(TestCase):

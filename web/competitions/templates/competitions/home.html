@@ -41,24 +41,16 @@
 
 <section data-section="prizes" class="mt-16">
   <div class="flex items-end justify-between gap-4">
-    <h2 class="text-3xl font-bold">Three ways to win</h2>
+    <h2 class="text-3xl font-bold">Code more. Win prizes.</h2>
     <a href="{% url 'prizes' %}" class="btn btn-ghost btn-sm">Prizes {% icon "right-caret" "size-4" %}</a>
   </div>
-
-  <div class="mt-6 grid gap-8 lg:grid-cols-3 lg:gap-6">
-    <div class="flex flex-col gap-3">
-      <h3 class="text-lg font-bold">Shop</h3>
-      <div class="flex-1"><c-mini-black-market :discount="discount" /></div>
-    </div>
-    <div class="flex flex-col gap-3">
-      <h3 class="text-lg font-bold">Roadmap</h3>
-      <div class="flex-1"><c-mini-road :road="roadmap" /></div>
-    </div>
-    <div class="flex flex-col gap-3">
-      <h3 class="text-lg font-bold">Leaderboard</h3>
-      <div class="flex-1"><c-mini-podium :podium="podium" /></div>
-    </div>
+  <div class="mt-6 grid gap-4 sm:grid-cols-2">
+    <c-stickers :hours="sticker_hours" />
+    <c-fee :hours="fee_hours" />
   </div>
+  <div class="mt-6"><c-podium :podium="podium" /></div>
+  <div class="mt-6"><c-black-market :items="black_market" :discount="discount" /></div>
+  <div class="mt-3"><c-photo-credits /></div>
 </section>
 
 <section data-section="weeks" class="mt-16">

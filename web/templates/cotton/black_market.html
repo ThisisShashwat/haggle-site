@@ -1,4 +1,4 @@
-<c-vars items discount ticket_hours />
+<c-vars items discount />
 {# The black market (Shop, Home, Prizes). Hover or tap (focus) rolls the shutter up to the top of the photos, showing the tape behind it. No JS. #}
 <div data-track="black-market" tabindex="0" class="group relative overflow-hidden rounded-box bg-[#10151c] text-neutral-content outline-none">
   <ul class="flex gap-3 overflow-x-auto px-6 pb-6 pt-44 opacity-70 sm:grid sm:grid-cols-4 sm:gap-4 sm:overflow-visible sm:px-10 sm:pb-10" aria-label="Black market items">
@@ -30,5 +30,5 @@
 </div>
 <div class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
   <c-ticket size="text-[9px]" />
-  <p class="text-base-content/70">Get a ticket: win <b class="text-base-content">#1</b> on the leaderboard, or reach <b class="text-base-content">{{ ticket_hours }} hours</b> on the roadmap.</p>
+  <p class="text-base-content/70">Win <b class="text-base-content">#1</b> on the leaderboard to get a ticket.</p>
 </div>
