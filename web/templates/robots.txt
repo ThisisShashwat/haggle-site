@@ -2,6 +2,7 @@ User-agent: *
 Disallow: /admin/
 Disallow: /auth/
 Disallow: /rsvp/
+Disallow: /join/
 Disallow: /t/
 
 Sitemap: {{ site_url }}/sitemap.xml

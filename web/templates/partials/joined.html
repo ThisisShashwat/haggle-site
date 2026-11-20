@@ -1,0 +1,13 @@
+{# Shown once, on the page someone comes back to after joining (rsvp.views._rsvp_signed_in). #}
+<div role="status" class="mt-4 flex flex-col items-start gap-3 rounded-box bg-primary p-4 text-primary-content sm:flex-row sm:items-center">
+  <p class="flex-1 text-lg font-bold">You're in{% if me.name %}, {{ me.name }}{% endif %}! <span class="font-normal opacity-80">You're #{{ me.number }}.</span></p>
+  {% if "slack" in message.tags %}
+  <form method="post" action="{% url 'rsvp_slack' %}">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+    <button class="btn border-0 bg-white text-primary hover:bg-white/90" data-track="join-slack-banner">{% icon "slack" "size-5" %} Add me to the Slack channels</button>
+  </form>
+  {% else %}
+  <a href="{{ slack_channel_url }}" target="_blank" rel="noopener" class="btn border-0 bg-white text-primary hover:bg-white/90" data-track="open-haggle-channel-banner">{% icon "slack" "size-5" %} Open #haggle</a>
+  {% endif %}
+</div>

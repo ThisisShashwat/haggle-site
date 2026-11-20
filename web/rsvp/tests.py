@@ -83,9 +83,34 @@ class SignUp(TestCase):
             response = self.client.get("/auth/callback/?code=x&state=y")
         return response, log
 
+    def join_from(self, next_url, person=PERSON):
+        with mock.patch("rsvp.hackclub.redirect_to_signin", return_value=TO_HACK_CLUB):
+            response = self.client.get("/join/", {"next": next_url})
+        self.assertEqual(response.url, TO_HACK_CLUB.url)  # straight to Hack Club, no email step
+        with mock.patch("rsvp.hackclub.finish_signin", return_value=person), mock.patch("rsvp.slack.log_signup"):
+            return self.client.get("/auth/callback/?code=x&state=y")
+
+    def test_join_goes_to_hack_club_and_back_to_the_same_page(self):
+        self.assertRedirects(self.join_from("/prizes/"), "/prizes/", fetch_redirect_response=False)
+        self.assertEqual(RSVP.objects.get().email, "ada@example.com")  # from the Hack Club account
+        self.assertContains(self.client.get("/prizes/"), "You're in, Ada!")
+        self.assertNotContains(self.client.get("/prizes/"), "You're in, Ada!")  # once only
+
+    def test_join_never_sends_people_to_other_sites(self):
+        self.assertRedirects(self.join_from("https://evil.example/"), "/")
+        self.client.logout()
+        self.assertRedirects(self.join_from("//evil.example/"), "/", fetch_redirect_response=False)
+
+    def test_home_join_box_works_without_an_email(self):
+        with mock.patch("rsvp.hackclub.redirect_to_signin", return_value=TO_HACK_CLUB):
+            response = self.client.post("/rsvp/", {"email": ""})
+        self.assertEqual(response.url, TO_HACK_CLUB.url)
+        self.assertFalse(RSVP.objects.exists())
+
     def test_full_rsvp(self):
         response, log = self.rsvp_and_sign_in()
-        self.assertRedirects(response, "/rsvp/done/")
+        self.assertRedirects(response, "/")  # back to the page the Join box is on
+        self.assertContains(self.client.get("/"), "You're in, Ada!")
         rsvp = RSVP.objects.get()
         self.assertEqual((rsvp.email, rsvp.name, rsvp.slack_id, rsvp.hca_id), ("ada@example.com", "Ada Lovelace", "U0ADA", "ident!abc123"))
         self.assertEqual(rsvp.visitor.hca_id, "ident!abc123")
@@ -151,6 +176,7 @@ class SignUp(TestCase):
     @override_settings(SLACK_BOT_TOKEN="xoxb-test", SLACK_CHANNELS=["C1"])
     def test_failed_slack_join_swaps_the_button_for_links(self):
         self.rsvp_and_sign_in()
+        self.client.get("/")  # shows (and uses up) the one-time joined banner
         with mock.patch("rsvp.slack.invite", return_value=["cant_invite"]):
             page = self.client.post("/rsvp/slack/", follow=True).content.decode()
         self.assertNotIn("Add me to the Slack channels", page)
@@ -163,7 +189,7 @@ class SignUp(TestCase):
             with mock.patch("rsvp.hackclub.redirect_to_signin", return_value=TO_HACK_CLUB):
                 self.client.post("/rsvp/", {"email": "ada@example.com"})
             with mock.patch("rsvp.hackclub.finish_signin", return_value=PERSON):
-                self.assertRedirects(self.client.get("/auth/callback/?code=x&state=y"), "/rsvp/done/")
+                self.assertRedirects(self.client.get("/auth/callback/?code=x&state=y"), "/")
             page = self.client.post("/rsvp/slack/", follow=True).content.decode()
         self.assertIn("Open #haggle", page)
         self.assertEqual(Event.objects.get(name="slack_fail").data["errors"], "slack_unreachable")

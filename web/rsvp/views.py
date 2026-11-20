@@ -13,6 +13,7 @@ from django.core.validators import validate_email
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 from django_ratelimit.decorators import ratelimit
@@ -47,11 +48,28 @@ def beacon(request):
     return HttpResponse(status=204)
 
 
+def _back_to(request, url):
+    """A path on this site to return to after sign-in, or None for anything else (other hosts, odd schemes)."""
+    if url and url.startswith("/") and url_has_allowed_host_and_scheme(url, allowed_hosts={request.get_host()}):
+        return url
+    return None
+
+
+@ratelimit(key="ip", rate=haggle.RATE_LIMITS["sign_in"], block=True)
+def join(request):
+    """Every Join button: straight to Hack Club sign-in, then back to the page it was pressed on."""
+    request.session["after_signin"] = _back_to(request, request.GET.get("next")) or "/"
+    return _signin(request, "rsvp")
+
+
 @require_POST
 @ratelimit(key="ip", rate=haggle.RATE_LIMITS["rsvp"], block=True)
 def submit(request):
-    """Save the typed email, then send the person to Hack Club sign-in."""
+    """Home's Join box: save the email if one was typed (it's optional), then Hack Club sign-in, then back home."""
     email = request.POST.get("email", "").strip().lower()
+    request.session["after_signin"] = "/"
+    if not email:
+        return _signin(request, "rsvp")
     try:
         validate_email(email)
     except ValidationError:
@@ -85,8 +103,8 @@ def callback(request):
     except hackclub.SignInFailed as error:
         if purpose == "rsvp":
             tracking.track(request, "auth_fail", error=str(error))
-        messages.error(request, "Sign-in didn't finish. Your email is saved, try again any time.")
-        return redirect("home")
+        messages.error(request, "Sign-in didn't finish. Try again any time.")
+        return redirect(request.session.pop("after_signin", None) or "home")
     return _admin_signed_in(request, person) if purpose == "admin" else _rsvp_signed_in(request, person)
 
 
@@ -140,7 +158,12 @@ def _rsvp_signed_in(request, person):
     # The browser stays signed in: pages show "You're in" and a Log out button instead of the RSVP form.
     request.session["rsvp"] = rsvp.pk
     request.session["me"] = {"name": rsvp.name.split(" ")[0], "number": _number(rsvp)}
-    return redirect("rsvp_done")
+    back = request.session.pop("after_signin", None)
+    if not back:
+        return redirect("rsvp_done")
+    if new:  # a one-time banner on the page they came back to, with the Slack button the thanks page used to have
+        messages.success(request, "joined", extra_tags="joined slack" if rsvp.slack_id and slack.ready() else "joined")
+    return redirect(back)
 
 
 def _number(rsvp):
@@ -164,20 +187,23 @@ def done(request):
 @ratelimit(key="ip", rate=haggle.RATE_LIMITS["slack_button"], block=True)
 def join_slack(request):
     rsvp = _signed_in_rsvp(request)
+    back = _back_to(request, request.POST.get("next"))
     if not (rsvp and rsvp.slack_id):
-        return redirect("rsvp_done")
+        return redirect(back or "rsvp_done")
     tracking.track(request, "slack_click")
     errors = slack.invite(rsvp.slack_id)
     if errors:
         tracking.track(request, "slack_fail", errors=",".join(errors))
         request.session["slack_failed"] = True  # the thanks page swaps the button for links
-        messages.error(request, "Couldn't add you automatically. Join with the links below.")
+        messages.error(request, "Couldn't add you automatically. " + ("Open #haggle from the sidebar." if back else "Join with the links below."))
     else:
         request.session.pop("slack_failed", None)
         rsvp.slack_joined_at = rsvp.slack_joined_at or timezone.now()
         rsvp.save()
         tracking.track(request, "slack_joined")
-    return redirect("rsvp_done")
+    if back and not errors:
+        messages.success(request, "You're in the Slack channels.")
+    return redirect(back or "rsvp_done")
 
 
 @admin_only

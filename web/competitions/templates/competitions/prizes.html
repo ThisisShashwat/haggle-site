@@ -56,7 +56,7 @@
   </div>
 </section>
 
-{% if not me %}<a href="{% url 'home' %}#rsvp" class="btn btn-primary btn-lg mt-16" data-track="rsvp-prizes">Join</a>{% endif %}
+{% if not me %}<a href="{% url 'join' %}?next={{ request.get_full_path|urlencode }}" class="btn btn-primary btn-lg mt-16" data-track="rsvp-prizes">Join</a>{% endif %}
 
 <p class="mt-10 text-sm text-base-content/40">Prizes are a draft and may change.</p>
 {% endblock %}

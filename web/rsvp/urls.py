@@ -5,6 +5,7 @@ from . import views
 
 urlpatterns = [
     path("t/", views.beacon, name="beacon"),
+    path("join/", views.join, name="join"),
     path("rsvp/", views.submit, name="rsvp"),
     path("rsvp/done/", views.done, name="rsvp_done"),
     path("rsvp/slack/", views.join_slack, name="rsvp_slack"),

@@ -32,7 +32,10 @@
     <div class="drawer-content flex min-h-dvh flex-col">
       {% include "partials/topbar.html" %}
       <main class="mx-auto w-full max-w-6xl flex-1 px-4 pb-20 sm:px-8">
-        {% for message in messages %}<div role="alert" class="alert alert-error mt-4">{{ message }}</div>{% endfor %}
+        {% for message in messages %}
+        {% if "joined" in message.tags %}{% include "partials/joined.html" %}
+        {% else %}<div role="alert" class="alert {% if message.level_tag == 'success' %}alert-success{% else %}alert-error{% endif %} mt-4">{{ message }}</div>{% endif %}
+        {% endfor %}
         {% block content %}{% endblock %}
       </main>
       {% include "partials/footer.html" %}
