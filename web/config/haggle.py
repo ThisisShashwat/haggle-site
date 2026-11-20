@@ -58,10 +58,8 @@ PODIUM = (  # in podium order 2, 1, 3: (place, colour, height)
 COIN_VALUE = 4  # dollars one coin buys in the shop (Shashwat, 2026-11-20)
 BLACK_MARKET_COIN_VALUE = 16  # dollars one coin buys in the black market; one ticket buys one item, items up to $400 (Shashwat, 2026-11-20)
 
-SHOP = (  # (name, dollars, photo in assets/prizes/), shown in this order
-    ("AI Camera", 70, "ai-camera.jpg"),
-    ("Hack Club hoodie", 80, "hoodie.jpg"),
-    ("Raspberry Pi 5", 110, "raspberry-pi-5.jpg"),
+SHOP = (  # (name, dollars, photo in assets/prizes/), shown in this order. Empty for now (Shashwat, 2026-11-21): the page shows "More soon".
+    # Earlier draft: ("AI Camera", 70, "ai-camera.jpg"), ("Hack Club hoodie", 80, "hoodie.jpg"), ("Raspberry Pi 5", 110, "raspberry-pi-5.jpg")
 )
 
 BLACK_MARKET = (  # same shape; dollars None is a mystery card
