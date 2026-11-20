@@ -54,7 +54,9 @@ class Week1Pages(TestCase):
 
     def test_rules_and_ship_say_code(self):
         rules = self.client.get("/competitions/hour-detective/rules/")
-        self.assertContains(rules, "Data about Hack Club projects")
+        self.assertContains(rules, "Data we didn't give you")
+        self.assertContains(rules, "Fraud")
+        self.assertNotContains(rules, "ships list")
         self.assertContains(rules, "More than 60 minutes of coding without a commit")
         self.assertContains(rules, "Hackatime is required")
         self.assertContains(rules, "https://lapse.hackclub.com")
