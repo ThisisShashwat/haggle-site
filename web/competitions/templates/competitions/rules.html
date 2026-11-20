@@ -1,7 +1,15 @@
 {% extends "competitions/competition_base.html" %}
 
 {% block tab %}
-<div class="grid gap-8 md:grid-cols-2">
+<div class="grid gap-8 md:grid-cols-3">
+  <div>
+    <h2 class="flex items-center gap-2 text-xl font-bold">{% icon "flag" "size-6 text-warning" %} Must</h2>
+    <ul class="mt-4 space-y-3 text-lg">
+      <li>Track every hour with Hackatime<span class="block text-sm text-base-content/60">Hours it didn't track don't count.</span></li>
+      <li>Commit at least every 60 minutes<span class="block text-sm text-base-content/60">Every 30 is safer.</span></li>
+      <li>Ship a public GitHub repo</li>
+    </ul>
+  </div>
   <div>
     <h2 class="flex items-center gap-2 text-xl font-bold">{% icon "check-circle-fill" "size-6 text-success" %} Yes</h2>
     <ul class="mt-4 space-y-3 text-lg">

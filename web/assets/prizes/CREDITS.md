@@ -50,4 +50,22 @@ Retrieved 2026-10-29.
 - Author: SparkFun Electronics
 - License: CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Attribution required. License is the Commons file page tag.
 
+## galaxy-a27.png, jetson-orin-nano-super.jpg, bambu-a1-mini.jpg (added 2026-11-21)
+
+- Manufacturer product images, used to show the actual prize. No free license: Wikimedia Commons had nothing usable for these products (checked 2026-11-21).
+- galaxy-a27.png: Samsung US product gallery for the Galaxy A27 5G 128GB unlocked (images.samsung.com, p6pim/us/sm-a276uzkaxaa, image 554050970, requested as PNG), trimmed to the phone, 800px tall, transparent.
+- jetson-orin-nano-super.jpg: NVIDIA, developer.nvidia.com/embedded/jetson-developer-kits (jetson_orin_nano-devkit-front_top-right-trimmed.jpg), 600x600 on white. The Orin Nano and Orin Nano Super kits look the same.
+- bambu-a1-mini.jpg: Bambu Lab US store image for the A1 mini (store.bblcdn.com, 38689644c24745be9daccb0a7e3c283a/A1_mini.jpg), cropped to remove a "Free shipping $20 off" badge, near-white backdrop made white, 800x800.
+- Made with a Pillow script kept outside the repo (trim, crop, flood-fill the backdrop from the corners, resize).
+
+## macbook-neo.png, mx-keys-s-combo.png, sony-zv-1f.jpg, lego-shield-helicarrier.png, tee.jpg (added 2026-11-21)
+
+- Manufacturer product images, trimmed and resized to 800px, transparent or white background. No free license (none on Commons).
+- macbook-neo.png: Apple, apple.com/shop/buy-mac/macbook-neo (store.storeimages.cdn-apple.com, macbook-neo-silver-cto-hero-202603).
+- mx-keys-s-combo.png: Logitech, logitech.com/en-us/shop/p/mx-keys-s-combo (resource.logitech.com, graphite top view).
+- sony-zv-1f.jpg: Sony press image as hosted on Best Buy's product page (pisces.bbystatic.com, 6522416_sd.jpg).
+- lego-shield-helicarrier.png: The LEGO Group, lego.com/en-us/product/shield-helicarrier-76354 (lego.com CDN, 76354_Prod_en-gb.png).
+- anker-maggo-power-bank.png, anker-prime-67w-charger.png: Anker, anker.com product pages (cdn.shopify.com, A1664 and A2669 images).
+- tee.jpg: https://shop.hackclub.com/gifts/tee.jpg, Hack Club's own asset (like hoodie.jpg).
+
 The three SparkFun entries: license checked by the lead on each Commons file page on 2026-10-29 (CC BY 2.0 tag, category "Files from SparkFun Electronics web site", no deletion or copyvio notices). SparkFun's own license statement was not read directly. Credited on the page under the prize road.

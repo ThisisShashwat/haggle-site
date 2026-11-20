@@ -75,6 +75,11 @@
 
 @custom-variant dark (&:where([data-theme=haggle-dark], [data-theme=haggle-dark] *));
 
+@keyframes nudge {
+  0%, 100% { transform: translateX(0); }
+  45% { transform: translateX(-64px); }
+}
+
 @theme {
   --font-sans: "Phantom Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --color-hc-black: #1f2d3d;

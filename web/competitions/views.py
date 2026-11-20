@@ -21,7 +21,7 @@ def _coins(dollars, coin_value):
 def _shops():
     """Both shops in coins: (name, coins, photo) and the black market's (name, shop coins, black market coins, photo)."""
     return {
-        "shop": [(name, _coins(usd, haggle.COIN_VALUE), photo) for name, usd, photo in haggle.SHOP],
+        "shop": [(name, usd and _coins(usd, haggle.COIN_VALUE), photo) for name, usd, photo in haggle.SHOP],
         "black_market": [
             (name, usd and _coins(usd, haggle.COIN_VALUE), usd and _coins(usd, haggle.BLACK_MARKET_COIN_VALUE), photo)
             for name, usd, photo in haggle.BLACK_MARKET

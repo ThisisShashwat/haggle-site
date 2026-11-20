@@ -1,11 +1,16 @@
 <c-vars items />
-<ul class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+<ul class="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5">
   {% for name, price, photo in items %}
   <li class="rounded-box border border-base-300 p-3" data-track="shop-{{ name|slugify }}">
+    {% if photo %}
     <div class="aspect-square overflow-hidden rounded-lg bg-white"><img src="{% static 'prizes/'|add:photo %}" alt="{{ name }}" class="size-full object-contain p-3" loading="lazy"></div>
+    {% else %}
+    <div class="grid aspect-square place-items-center rounded-lg border-2 border-dashed border-base-300 text-5xl font-bold text-base-content/30">?</div>
+    {% endif %}
     <p class="mt-3 font-bold leading-tight">{{ name }}</p>
-    <p class="mt-1 flex items-center gap-1.5 font-bold"><c-coin /> {{ price }}</p>
+    <p class="mt-1 flex items-center gap-1.5 font-bold"><c-coin /> {{ price|default:"?" }}</p>
   </li>
+  {% empty %}
+  <li class="col-span-full grid min-h-40 place-items-center rounded-box border-2 border-dashed border-base-300 p-6 text-center font-bold text-base-content/40">More soon</li>
   {% endfor %}
-  <li class="grid min-h-40 place-items-center rounded-box border-2 border-dashed border-base-300 p-6 text-center font-bold text-base-content/40">More soon</li>
 </ul>

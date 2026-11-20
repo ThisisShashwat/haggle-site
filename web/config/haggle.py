@@ -58,15 +58,25 @@ PODIUM = (  # in podium order 2, 1, 3: (place, colour, height)
 COIN_VALUE = 4  # dollars one coin buys in the shop (Shashwat, 2026-11-20)
 BLACK_MARKET_COIN_VALUE = 16  # dollars one coin buys in the black market; one ticket buys one item, items up to $400 (Shashwat, 2026-11-20)
 
-SHOP = (  # (name, dollars, photo in assets/prizes/), shown in this order. Empty for now (Shashwat, 2026-11-21): the page shows "More soon".
-    # Earlier draft: ("AI Camera", 70, "ai-camera.jpg"), ("Hack Club hoodie", 80, "hoodie.jpg"), ("Raspberry Pi 5", 110, "raspberry-pi-5.jpg")
+SHOP = (  # (name, dollars, photo in assets/prizes/), shown in this order; dollars None is a mystery card. Prices checked 2026-11-21.
+    ("Hack Club tee", 30, "tee.jpg"),  # estimate: Hack Club's shop is donation-based and shows no cost
+    ("Anker Prime 67W charger", 49.99, "anker-prime-67w-charger.png"),  # anker.com regular ($32.99 on sale today)
+    ("Raspberry Pi AI Camera", 70, "ai-camera.jpg"),
+    ("Anker MagGo Power Bank 10K", 79.86, "anker-maggo-power-bank.png"),  # anker.com regular ($62.99 on sale today)
+    ("Logitech MX Keys S Combo", 199.99, "mx-keys-s-combo.png"),  # logitech.com regular price ($179.99 on sale today)
+    ("Sony ZV-1F camera", 549.99, "sony-zv-1f.jpg"),  # Best Buy (first-party); Sony's store blocked the check
+    ("MacBook Neo", 699, "macbook-neo.png"),  # apple.com, 13-inch A18 Pro 8GB/256GB (a laptop, not a "grant": a grant shows a coin's dollar value)
+    ("???", None, None),
 )
 
-BLACK_MARKET = (  # same shape; dollars None is a mystery card
-    ("Jetson Orin Nano", 399, "jetson-orin-nano.jpg"),  # photo is a stand-in, see assets/prizes/CREDITS.md
-    ("Raspberry Pi 500", 180, "pi-500.jpg"),
-    ("AI HAT+ 26 TOPS", 119.95, "ai-hat.jpg"),
+BLACK_MARKET = (  # same shape; dollars None is a mystery card. Official US prices checked 2026-11-21, all at or under $400.
+    ("Samsung Galaxy A27", 379.99, "galaxy-a27.png"),  # samsung.com, 128GB unlocked
+    ("Jetson Orin Nano Super", 399, "jetson-orin-nano-super.jpg"),  # NVIDIA FAQ (was $249); often backordered
+    ("Bambu Lab A1 mini", 219, "bambu-a1-mini.jpg"),  # regular price; $199 in Bambu's Black Friday sale until 2026-12-01
+    ("LEGO S.H.I.E.L.D. Helicarrier", 399.99, "lego-shield-helicarrier.png"),  # lego.com, set 76354, 3,057 pieces
     ("???", None, None),
+    # Left out: iPad (A16) is $449 on apple.com since 2026-06-25, over the $400 cap. Nothing Phone (4a) is not sold in the US
+    # (us.nothing.tech sends it to the (4a) Pro, $399 only on sale, regular $499).
 )
 
 # FAQ on the home page ---------------------------------------------------------------------------
