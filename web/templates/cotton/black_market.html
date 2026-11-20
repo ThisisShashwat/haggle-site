@@ -1,10 +1,11 @@
 <c-vars items discount />
 {# The black market (Shop, Home, Prizes). Hover or tap (focus) rolls the shutter up to the top of the photos, showing the tape behind it. No JS. #}
 <div data-track="black-market" tabindex="0" class="group relative overflow-hidden rounded-box bg-[#10151c] text-neutral-content outline-none">
-  {# One row that scrolls sideways; the next tile peeks in and the right edge fades so it's clear there's more. #}
-  <ul class="flex snap-x scroll-px-6 gap-3 overflow-x-auto px-6 pb-6 pt-44 opacity-70 [mask-image:linear-gradient(to_right,black_88%,transparent)] [scrollbar-color:rgb(255_255_255/0.25)_transparent] [scrollbar-width:thin] sm:gap-4 sm:scroll-px-10 sm:px-10 sm:pb-8 group-hover:[animation:nudge_1.1s_ease-in-out_0.4s_1] group-focus:[animation:nudge_1.1s_ease-in-out_0.4s_1] motion-reduce:!animate-none" aria-label="Black market items (scroll for more)">
+  {# One row that scrolls sideways; the next tile peeks in and the right edge fades so it's clear there's more.
+     On hover the tiles (not the row) nudge left and back, so the row stays put and the hidden tile slides into view. #}
+  <ul class="flex snap-x scroll-px-6 gap-3 overflow-x-auto px-6 pb-6 pt-44 opacity-70 [mask-image:linear-gradient(to_right,black_88%,transparent)] [scrollbar-color:rgb(255_255_255/0.25)_transparent] [scrollbar-width:thin] sm:gap-4 sm:scroll-px-10 sm:px-10 sm:pb-8" aria-label="Black market items (scroll for more)">
     {% for name, normal, price, photo in items %}
-    <li class="w-36 shrink-0 snap-start sm:w-48">
+    <li class="w-36 shrink-0 snap-start sm:w-48 group-hover:[animation:nudge_1.3s_ease-in-out_0.4s_1] group-focus:[animation:nudge_1.3s_ease-in-out_0.4s_1] motion-reduce:!animate-none">
       {% if photo %}
       <div class="aspect-square rounded-lg bg-white"><img src="{% static 'prizes/'|add:photo %}" alt="{{ name }}" class="size-full object-contain p-3" loading="lazy"></div>
       {% else %}
