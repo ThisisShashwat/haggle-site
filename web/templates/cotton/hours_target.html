@@ -1,0 +1,24 @@
+<c-vars target />
+{# Everyone's hours this week on one bar, with the #2 and #3 prizes each mark unlocks. #}
+<div class="rounded-box border border-base-300 p-6">
+  <div class="flex flex-wrap items-baseline justify-between gap-x-4">
+    <p class="text-xl font-bold">Everyone's hours this week</p>
+    <p class="text-2xl font-bold tabular-nums">{{ target.hours|intcomma }} <span class="text-base font-normal text-base-content/50">hrs</span></p>
+  </div>
+  <div class="relative mb-20 mt-5 sm:mb-24">
+    <progress class="progress progress-primary block h-3 w-full" value="{{ target.pct }}" max="100"></progress>
+    {% for r in target.rungs %}
+    <div class="absolute top-0 flex flex-col {% if forloop.last %}-translate-x-full items-end text-right{% else %}-translate-x-1/2 items-center text-center{% endif %}" style="left: {{ r.pct }}%" title="#2 and #3 win {{ r.prize }}">
+      <span class="h-3 w-1 bg-base-100"></span>
+      <img src="{% static 'prizes/'|add:r.photo %}" alt="{{ r.prize }}" class="mt-2 size-10 rounded-lg border border-base-300 bg-white object-contain p-1 {% if not r.unlocked %}opacity-50 grayscale{% endif %}" loading="lazy">
+      <p class="mt-1 whitespace-nowrap text-sm font-bold">{{ r.hours|intcomma }}</p>
+      <p class="hidden whitespace-nowrap text-xs text-base-content/60 sm:block">{{ r.prize }}</p>
+    </div>
+    {% endfor %}
+  </div>
+  <p class="text-base-content/70">
+    {% if not target.now %}Only #1 wins until everyone reaches {{ target.next.hours|intcomma }} hrs.
+    {% elif target.next %}#2 and #3 win {{ target.now.prize }}. <b class="text-base-content">{{ target.to_go|intcomma }} more hrs</b> for {{ target.next.prize }}.
+    {% else %}#2 and #3 win {{ target.now.prize }}. {{ target.now.extra }}.{% endif %}
+  </p>
+</div>

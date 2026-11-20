@@ -25,6 +25,11 @@ def boards(competition):
     return {"active": ["public"], "finished": ["private", "public"]}.get(competition.status, [])
 
 
+def community_hours(competition):
+    """Everyone's tracked hours this week; 0 until the week runs."""
+    return 0 if competition.status == "upcoming" else random.Random(f"{competition.slug}:hours").randint(450, 650)
+
+
 def standings(competition, board):
     rng = random.Random(competition.slug)
     players = _players(competition, rng)

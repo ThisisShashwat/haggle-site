@@ -11,17 +11,11 @@
       <h3 class="font-bold">Files</h3>
       <ul class="space-y-4 text-sm">
         {% for f in competition.files %}
-        <li class="flex items-center gap-3">
-          {% icon "docs" "size-5 shrink-0 text-base-content/50" %}
-          <div class="min-w-0 flex-1">
-            <p class="font-bold">{{ f.name }} {% if f.size %}<span class="font-normal text-base-content/50">{{ f.size|filesizeformat }}</span>{% endif %}</p>
-            <p class="text-base-content/60">{{ f.about }}</p>
-          </div>
-          {% if f.size %}
-          <a href="{% url 'download' competition.slug f.name %}" class="btn btn-primary btn-sm btn-square" aria-label="Download {{ f.name }}" data-track="download-{{ f.name }}">{% icon "download" "size-4" %}</a>
-          {% else %}
-          <span class="badge badge-ghost badge-sm">Soon</span>
-          {% endif %}
+        <li>
+          <p class="flex items-center gap-2 font-bold">{% icon "docs" "size-5 text-base-content/50" %} {{ f.name }}
+            {% if f.size %}<span class="font-normal text-base-content/50">{{ f.size|filesizeformat }}</span>{% else %}<span class="badge badge-ghost badge-sm">Soon</span>{% endif %}</p>
+          <p class="ml-7 text-base-content/60">{{ f.about }}</p>
+          {% if f.size %}<a href="{% url 'download' competition.slug f.name %}" class="btn btn-primary btn-block mt-3" data-track="download-{{ f.name }}">{% icon "download" "size-5" %} Download</a>{% endif %}
         </li>
         {% endfor %}
       </ul>

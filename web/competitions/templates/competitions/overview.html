@@ -4,13 +4,8 @@
 <div class="stats stats-vertical w-full border border-base-300 sm:stats-horizontal">
   <div class="stat">
     <div class="stat-title">Scored by</div>
-    {% if competition.status == "upcoming" %}{# the metric is not final until launch #}
-    <div class="stat-value text-2xl">At launch</div>
-    <div class="stat-desc">Details drop then</div>
-    {% else %}
     <div class="stat-value text-2xl">{{ competition.metric.name }}</div>
     <div class="stat-desc">{% if competition.metric.higher_is_better %}Higher{% else %}Lower{% endif %} wins</div>
-    {% endif %}
   </div>
   <div class="stat">
     <div class="stat-title">{% if competition.status == "upcoming" %}Opens{% else %}Closes{% endif %}</div>

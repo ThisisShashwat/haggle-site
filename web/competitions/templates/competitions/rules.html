@@ -6,22 +6,29 @@
     <h2 class="flex items-center gap-2 text-xl font-bold">{% icon "check-circle-fill" "size-6 text-success" %} Yes</h2>
     <ul class="mt-4 space-y-3 text-lg">
       <li>Ages 13 to 18</li>
-      <li>{{ daily_limit }} submissions a day</li>
-      <li>Any public data or pretrained model</li>
+      <li>Public data and pretrained models</li>
+      <li>AI to help you build</li>
       <li>Sharing code in public</li>
-      <li>Ship a public GitHub repo</li>
     </ul>
   </div>
   <div>
     <h2 class="flex items-center gap-2 text-xl font-bold">{% icon "important-fill" "size-6 text-error" %} No</h2>
     <ul class="mt-4 space-y-3 text-lg">
       <li>Teams or second accounts</li>
-      <li>Hand-labelling the test set</li>
+      <li>Data about Hack Club projects<span class="block text-sm text-base-content/60">The ships list, their repos and sites</span></li>
       <li>Sharing code in private</li>
     </ul>
   </div>
 </div>
 
-<p class="mt-10 flex items-center gap-2 text-base-content/70">{% icon "trophy" "size-5 text-warning" %} Top 3 get their model rerun before they win.</p>
+<h2 class="mt-12 text-xl font-bold">Each week</h2>
+<ul class="mt-4 max-w-3xl space-y-4 text-lg">
+  <li class="flex gap-3">{% icon "cloud-upload" "mt-1 size-5 text-primary" %}<span><b>Ship</b> a public GitHub repo with a <code>predict.py</code>. We run it on {{ competition.test_rows|intcomma }} projects you never see. {{ daily_limit }} ships a day, reset at midnight UTC.</span></li>
+  <li class="flex gap-3">{% icon "leader" "mt-1 size-5 text-primary" %}<span><b>Board.</b> Each ship is scored in minutes on 30% of those projects. The other 70% decide the final board when the week closes, using your best live ship.</span></li>
+  <li class="flex gap-3">{% icon "trophy" "mt-1 size-5 text-primary" %}<span><b>Prizes.</b> Top 3 on the final board. #1 gets a black market ticket, #2 and #3 win what <a href="{% url 'leaderboard' competition.slug %}" class="link">everyone's hours</a> unlock. Ties go to the earlier ship.</span></li>
+  <li class="flex gap-3">{% icon "clock" "mt-1 size-5 text-primary" %}<span><b>Hours.</b> Track them with Hackatime. Your first {{ free_hours }} each week earn nothing, every hour after is a coin.</span></li>
+</ul>
+
+<p class="mt-10 flex items-center gap-2 text-base-content/70">{% icon "search" "size-5 text-warning" %} Before prizes go out, we read and rerun the top 3. Code that looks up real projects is out.</p>
 {% if competition.status == "upcoming" %}<p class="mt-6 text-xs text-base-content/40">Everything here may change before launch.</p>{% endif %}
 {% endblock %}

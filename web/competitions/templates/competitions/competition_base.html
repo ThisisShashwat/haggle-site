@@ -12,7 +12,7 @@
     <h1 class="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">{{ competition.title }}</h1>
     <p class="mt-2 text-lg text-base-content/70">{{ competition.subtitle }}</p>
     {% if competition.status == "active" %}
-    <a href="{% url 'submit' competition.slug %}" class="btn btn-primary mt-5">{% icon "cloud-upload" "size-5" %} Submit</a>
+    <a href="{% url 'submit' competition.slug %}" class="btn btn-primary mt-5">{% icon "cloud-upload" "size-5" %} Ship</a>
     {% endif %}
   </div>
   <img src="{% static competition.cover %}" alt="" class="hidden aspect-video w-60 shrink-0 rounded-box object-cover md:block">
@@ -23,7 +23,7 @@
   <c-tab name="data" label="Data" />
   <c-tab name="leaderboard" label="Leaderboard" />
   <c-tab name="rules" label="Rules" />
-  <c-tab name="submit" label="Submit" />
+  <c-tab name="submit" label="Ship" />
 </nav>
 
 <div class="py-8">{% block tab %}{% endblock %}</div>

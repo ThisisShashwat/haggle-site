@@ -58,6 +58,19 @@ class Downloads(TestCase):
         self.assertContains(response, "Soon")
 
 
+class Week1Pages(TestCase):
+    def test_leaderboard_shows_the_hours_target_and_rules(self):
+        response = self.client.get("/competitions/hour-detective/leaderboard/")
+        for text in ("Everyone's hours this week", "Only #1 wins until everyone reaches 400 hrs.", "Ties go to the earlier ship"):
+            self.assertContains(response, text)
+
+    def test_rules_and_ship_say_code(self):
+        self.assertContains(self.client.get("/competitions/hour-detective/rules/"), "Data about Hack Club projects")
+        ship = self.client.get("/competitions/hour-detective/submit/")
+        self.assertContains(ship, "What we run")
+        self.assertContains(ship, "project_id,hours_spent")
+
+
 class Seo(TestCase):
     def test_home_has_share_preview_tags(self):
         html = self.client.get("/prizes/").content.decode()

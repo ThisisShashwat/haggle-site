@@ -106,10 +106,23 @@ def detail(request, slug, tab="overview"):
     if competition is None:
         raise Http404("No such competition")
     nav = "leaderboard" if tab == "leaderboard" else "competitions"
-    context = {"nav": nav, "competition": competition, "tab": tab, "daily_limit": haggle.SUBMISSIONS_PER_DAY}
+    context = {"nav": nav, "competition": competition, "tab": tab,
+               "daily_limit": haggle.SUBMISSIONS_PER_DAY, "free_hours": haggle.FREE_HOURS_PER_WEEK}
     if tab == "leaderboard":
         context |= _leaderboard_context(request, competition)
+        context["target"] = _hours_target(leaderboard.community_hours(competition))
     return render(request, f"competitions/{tab}.html", context)
+
+
+def _hours_target(hours):
+    """Everyone's hours this week against the podium ladder: what #2 and #3 win now, and what is next."""
+    top = haggle.PODIUM_LADDER[-1][0]
+    rungs = [{"hours": h, "prize": prize, "photo": photo, "extra": extra, "pct": round(100 * h / top), "unlocked": hours >= h}
+             for h, prize, photo, extra in haggle.PODIUM_LADDER]
+    upcoming = next((r for r in rungs if not r["unlocked"]), None)
+    now = next((r for r in reversed(rungs) if r["unlocked"]), None)
+    return {"hours": hours, "pct": min(100, round(100 * hours / top)), "rungs": rungs,
+            "now": now, "next": upcoming, "to_go": upcoming and upcoming["hours"] - hours}
 
 
 def download(request, slug, name):
