@@ -36,6 +36,11 @@
         <span class="input mt-2 w-full">{% icon "clock" "size-5 opacity-50" %}<input type="text" name="hackatime_project" placeholder="hour-detective"></span>
         <span class="mt-1 block text-sm text-base-content/60">Required. The project name in Hackatime: hours it didn't track don't count.</span>
       </label>
+      <label class="block">
+        <span class="font-bold">Lapse timelapses</span>
+        <textarea name="lapse" rows="2" class="textarea mt-2 w-full" placeholder="https://lapse.hackclub.com/..."></textarea>
+        <span class="mt-1 block text-sm text-base-content/60">Your backup if Hackatime missed notebook time. One link per line.</span>
+      </label>
     </fieldset>
     <div class="mt-8">
       <div class="tooltip" data-tip="{% if shipping_opens %}Opens {{ shipping_opens }}{% elif competition.status == 'upcoming' %}Opens at launch{% else %}Coming soon{% endif %}">

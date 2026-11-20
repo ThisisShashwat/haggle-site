@@ -2,7 +2,7 @@
 
 My model for [haggle](https://haggle.hackclub.com) Week 1: it guesses how many hours a software project took.
 
-> **Hackatime is required.** Code in VS Code with Hackatime on: hours it didn't track don't count.
+> **Hackatime is required.** Code in VS Code with Hackatime on: hours it didn't track don't count. Record with [Lapse](https://lapse.hackclub.com) too, as a backup.
 >
 > **Keep committing.** Commit every 30 minutes while you work. More than 60 minutes of coding without a commit gets your ship disqualified.
 

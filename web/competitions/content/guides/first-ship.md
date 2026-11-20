@@ -4,7 +4,7 @@ A **ship** is your project, sent to us to score. It counts when it has all five,
 2. A **playable URL**: a web page anyone can use without setup, where they try your model. Host it on Nest, Railway or Vercel. Streamlit, Render, Colab and notebooks don't count.
 3. A **description**: what you built, what you tried, what worked.
 4. A **screenshot** of your project running. No GIFs or videos.
-5. Your **Hackatime project**, with the hours tracked in VS Code ([how](/guides/setup/)). Hackatime is required: hours it didn't track don't count.
+5. Your **Hackatime project**, with the hours tracked in VS Code ([how](/guides/setup/)). Hackatime is required: hours it didn't track don't count. Add your [Lapse](https://lapse.hackclub.com) timelapses too, as a backup.
 
 ### The example repo
 

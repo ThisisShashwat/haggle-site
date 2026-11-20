@@ -1,6 +1,6 @@
 {# Hours only count when Hackatime sees them: shown on the Week 1 Overview and Data tabs. #}
 <div role="note" class="flex flex-col items-start gap-3 rounded-box border border-warning/40 bg-warning/10 p-4 sm:flex-row sm:items-center">
   {% icon "clock" "size-6 text-warning" %}
-  <p class="flex-1"><b>Hackatime is required.</b> Code in VS Code with it on and commit every 30 minutes. Hours it didn't track don't count, and neither do hours in Colab, Kaggle or other browser notebooks.</p>
+  <p class="flex-1"><b>Hackatime is required.</b> Code in VS Code with it on, record with <a href="https://lapse.hackclub.com" target="_blank" rel="noopener" class="link">Lapse</a> as a backup, and commit every 30 minutes. Hours Hackatime didn't track don't count, and neither do hours in Colab, Kaggle or other browser notebooks.</p>
   <a href="{% url 'guide' 'setup' %}" class="btn btn-sm" data-track="tracking-note-setup">Set it up {% icon "right-caret" "size-4" %}</a>
 </div>
