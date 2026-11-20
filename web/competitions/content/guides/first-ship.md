@@ -1,9 +1,9 @@
-A **ship** is your project, sent to us to score. It counts when it has all five:
+A **ship** is your project, sent to us to score. It counts when it has all five, following Hack Club's [shipping rules](https://hackclub.gitbook.io/ysws-project-submission-guidelines/BLBRN8LIfoCZhFV6oMNR):
 
-1. A **public GitHub repo** laid out like the starter kit, with a `predict.py` we can run.
-2. A **playable URL**: a link anyone can open. Your notebook on GitHub works (GitHub shows notebooks), so does a Hugging Face Space or a Streamlit app.
+1. A **public GitHub repo** laid out like the starter kit, with a `predict.py` we can run, a README that says how to set it up and run it, and more than one commit.
+2. A **playable URL**: a web page anyone can use without setup, where they try your model. Host it on Nest, Railway or Vercel. Streamlit, Render, Colab and notebooks don't count.
 3. A **description**: what you built, what you tried, what worked.
-4. A **screenshot**: your notebook, a chart, your app.
+4. A **screenshot** of your project running. No GIFs or videos.
 5. Your **Hackatime project**, with the hours tracked in VS Code ([how](/guides/setup/)).
 
 ### The example repo
