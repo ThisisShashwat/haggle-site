@@ -1,0 +1,25 @@
+<!doctype html>
+<!-- Contact sheet: each haggle overlay on a placeholder avatar, big and at Slack's small sizes, cropped like Slack does. -->
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: "Phantom Sans"; src: url("https://assets.hackclub.com/fonts/Phantom_Sans_0.7/Bold.woff2") format("woff2"); font-weight: 700; }
+  body { margin: 0; padding: 48px; width: 1404px; background: #f9fafc; font: 700 28px "Phantom Sans", sans-serif; color: #1f2d3d; }
+  .sheet { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px; }
+  .pic { position: relative; border-radius: 22%; overflow: hidden;
+         background: radial-gradient(circle at 50% 38%, #c9a27e 0 17%, transparent 17.5%),
+                     radial-gradient(ellipse 34% 30% at 50% 92%, #4a6fa5 0 98%, transparent 100%),
+                     linear-gradient(160deg, #8fd3c7, #6aa9d8); }
+  .pic img { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .big { width: 420px; height: 420px; }
+  .row { display: flex; align-items: center; gap: 16px; margin-top: 14px; }
+  .s72 { width: 72px; height: 72px; } .s36 { width: 36px; height: 36px; }
+</style>
+<body>
+  <div class="sheet" id="sheet"></div>
+  <script>
+    const designs = ["ribbon", "card", "tiles", "lens", "tape", "stamp"];
+    const pic = (v, cls) => `<div class="pic ${cls}"><img src="haggle-${v}.png" alt=""></div>`;
+    document.getElementById("sheet").innerHTML = designs.map((v, i) =>
+      `<div>${pic(v, "big")}<div class="row">${pic(v, "s72")}${pic(v, "s36")}<span>${i + 1}. ${v}</span></div></div>`).join("");
+  </script>
+</body>
