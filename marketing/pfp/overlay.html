@@ -84,10 +84,10 @@
   function drawTiles() {
     const rand = rng(7), g = document.getElementById("tile-grid"), pitch = 64, size = 52;
     for (let col = 0; col < 16; col++) {
-      const rows = 2 + Math.floor(rand() * 3), padded = rand() < .4;
+      const rows = 3 + Math.floor(rand() * 4), padded = rand() < .4;
       for (let row = 0; row < rows; row++) {
-        const fade = row < 2 ? 1 : 1 - (row - 1) / 4;
-        const red = padded && row >= 1;
+        const fade = row < 2 ? 1 : 1 - (row - 1) / 5;
+        const red = padded && row < rows - 1;
         const tile = document.createElementNS("http://www.w3.org/2000/svg", "rect");
         Object.entries({ x: col * pitch + 6, y: 1024 - (row + 1) * pitch + 6, width: size, height: size, rx: 12,
                          fill: red ? "#ec3750" : "#1f2d3d", opacity: fade * (red ? .95 : .85) })
