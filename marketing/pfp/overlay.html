@@ -2,6 +2,7 @@
 <!-- haggle overlays for pfp.hackclub.com: a 1024px transparent square, rendered at 2x to 2048px PNGs. ?v= picks the design. See docs/worklog.md (2026-11-21). -->
 <meta charset="utf-8">
 <style>
+  @import url("https://fonts.googleapis.com/css2?family=Caveat:wght@700&display=block");
   @font-face { font-family: "Phantom Sans"; src: url("https://assets.hackclub.com/fonts/Phantom_Sans_0.7/Bold.woff2") format("woff2"); font-weight: 700; }
   html, body { margin: 0; width: 1024px; height: 1024px; overflow: hidden; background: transparent; }
   svg { display: none; width: 1024px; height: 1024px; font-family: "Phantom Sans", sans-serif; font-weight: 700; }
@@ -170,6 +171,117 @@
   </g>
 </svg>
 
+<!-- Third batch (2026-11-21): more in the flagged and case direction. -->
+
+<!-- 15. suspect: flagged, in red, as the prime suspect -->
+<svg id="suspect" viewBox="0 0 1024 1024">
+  <g filter="url(#shadow)">
+    <rect x="196" y="150" width="632" height="620" rx="64" fill="none" stroke="#ec3750" stroke-width="18" stroke-dasharray="54 34"/>
+    <rect x="196" y="74" width="590" height="92" rx="20" fill="#ec3750"/>
+    <text x="226" y="139" fill="#fff" font-size="58">prime suspect 0.88</text>
+    <rect x="362" y="868" width="300" height="100" rx="50" fill="#1f2d3d"/>
+    <text x="512" y="942" text-anchor="middle" fill="#fff" font-size="80" letter-spacing="-2">haggle</text>
+  </g>
+</svg>
+
+<!-- 16. evidence: the photo sealed in an evidence bag -->
+<svg id="evidence" viewBox="0 0 1024 1024">
+  <defs><linearGradient id="sheen" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".4"/><stop offset=".3" stop-color="#fff" stop-opacity="0"/><stop offset=".75" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity=".3"/></linearGradient></defs>
+  <rect width="1024" height="1024" fill="url(#sheen)"/>
+  <rect x="26" y="26" width="972" height="972" rx="200" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="10"/>
+  <g filter="url(#shadow)">
+    <rect x="0" y="62" width="1024" height="64" fill="#ec3750"/>
+    <text x="512" y="107" text-anchor="middle" fill="#fff" font-size="40" letter-spacing="10">EVIDENCE · DO NOT OPEN</text>
+  </g>
+  <g transform="rotate(-3 360 860)" filter="url(#shadow)">
+    <rect x="110" y="730" width="520" height="240" rx="14" fill="#fff"/>
+    <path d="M 124 730 H 616 A 14 14 0 0 1 630 744 V 792 H 110 V 744 A 14 14 0 0 1 124 730 Z" fill="#1f2d3d"/>
+    <text x="140" y="774" fill="#fff" font-size="38" letter-spacing="4">HAGGLE · EVIDENCE</text>
+    <g font-family="Courier New, monospace" font-size="36" fill="#1f2d3d">
+      <text x="140" y="842">ITEM</text><text x="304" y="842">1 coder</text>
+      <text x="140" y="892">CASE</text><text x="304" y="892">Hour Detective</text>
+      <text x="140" y="942">STATUS</text><text x="304" y="942">not fraud</text>
+    </g>
+  </g>
+</svg>
+
+<!-- 17. mugshot: height marks on the edges and a placard -->
+<svg id="mugshot" viewBox="0 0 1024 1024">
+  <g id="height-marks" filter="url(#shadow)"></g>
+  <g filter="url(#shadow)">
+    <rect x="232" y="770" width="560" height="214" rx="12" fill="#1f2d3d" stroke="#fff" stroke-width="6"/>
+    <text x="512" y="828" text-anchor="middle" fill="#ec3750" font-size="36" letter-spacing="6">HAGGLE · CASE 01</text>
+    <text x="512" y="900" text-anchor="middle" fill="#fff" font-size="60" letter-spacing="-1">HOUR DETECTIVE</text>
+    <text x="512" y="954" text-anchor="middle" fill="#8492a6" font-size="32" letter-spacing="6">WEEK 1 · NOV 2026</text>
+  </g>
+</svg>
+
+<!-- 18. redacted: a case file strip with the name blacked out -->
+<svg id="redacted" viewBox="0 0 1024 1024">
+  <g transform="rotate(-2 512 850)" filter="url(#shadow)">
+    <rect x="100" y="720" width="824" height="260" rx="10" fill="#fff"/>
+    <g font-family="Courier New, monospace" font-size="42" fill="#1f2d3d">
+      <text x="140" y="800">SUBJECT</text><rect x="370" y="768" width="360" height="44" fill="#1f2d3d"/>
+      <text x="140" y="868">CASE</text><text x="370" y="868">haggle-01</text>
+      <text x="140" y="936">VERDICT</text><text x="370" y="936">not fraud</text>
+    </g>
+    <g transform="rotate(-12 760 880)">
+      <rect x="610" y="840" width="300" height="80" rx="10" fill="none" stroke="#ec3750" stroke-width="7"/>
+      <text x="760" y="896" text-anchor="middle" fill="#ec3750" font-size="44" letter-spacing="4">CLASSIFIED</text>
+    </g>
+  </g>
+</svg>
+
+<!-- 19. fingerprint: a red print in the corner -->
+<svg id="fingerprint" viewBox="0 0 1024 1024">
+  <g id="print-art" transform="rotate(18 790 760)" filter="url(#shadow)" fill="none" stroke="#ec3750" stroke-width="10" stroke-linecap="round"></g>
+  <g filter="url(#shadow)">
+    <rect x="230" y="880" width="300" height="100" rx="50" fill="#1f2d3d"/>
+    <text x="380" y="954" text-anchor="middle" fill="#fff" font-size="80" letter-spacing="-2">haggle</text>
+  </g>
+</svg>
+
+<!-- 20. board: pinned to the detective's evidence board with red string -->
+<svg id="board" viewBox="0 0 1024 1024">
+  <g filter="url(#shadow)" fill="none" stroke="#c42a3f" stroke-width="7">
+    <path d="M 120 120 Q 512 230 904 120"/>
+    <path d="M 904 120 Q 960 420 770 690"/>
+  </g>
+  <g transform="rotate(5 770 820)" filter="url(#shadow)">
+    <rect x="630" y="680" width="280" height="280" fill="#f1c40f"/>
+    <g font-family="Caveat, cursive" fill="#1f2d3d">
+      <text x="660" y="790" font-size="80">not</text>
+      <text x="660" y="868" font-size="80">fraud!</text>
+      <text x="676" y="936" font-size="52" fill="#c42a3f">~ haggle</text>
+    </g>
+  </g>
+  <g filter="url(#shadow)">
+    <circle cx="120" cy="120" r="26" fill="#ec3750"/><circle cx="904" cy="120" r="26" fill="#ec3750"/><circle cx="770" cy="690" r="26" fill="#ec3750"/>
+  </g>
+  <g fill="#fff" opacity=".6"><circle cx="112" cy="111" r="8"/><circle cx="896" cy="111" r="8"/><circle cx="762" cy="681" r="8"/></g>
+</svg>
+
+<!-- 21. folder: the photo inside a manila case folder -->
+<svg id="folder" viewBox="0 0 1024 1024">
+  <g filter="url(#shadow)">
+    <path fill="#e9c98b" fill-rule="evenodd" d="M 0 0 H 1024 V 1024 H 0 Z M 86 150 H 938 A 30 30 0 0 1 968 180 V 938 A 30 30 0 0 1 938 968 H 86 A 30 30 0 0 1 56 938 V 180 A 30 30 0 0 1 86 150 Z"/>
+    <rect x="110" y="40" width="600" height="80" rx="10" fill="#fff"/>
+  </g>
+  <text x="136" y="95" fill="#1f2d3d" font-size="44" letter-spacing="-1">CASE 01 · Hour Detective</text>
+  <text x="940" y="102" text-anchor="end" fill="#ec3750" font-size="64" letter-spacing="-2">haggle</text>
+</svg>
+
+<!-- 22. wanted: a wanted poster, for catching fraud -->
+<svg id="wanted" viewBox="0 0 1024 1024">
+  <g filter="url(#shadow)">
+    <path fill="#f1e0b5" fill-rule="evenodd" d="M 0 0 H 1024 V 1024 H 0 Z M 74 190 H 950 V 850 H 74 Z"/>
+  </g>
+  <rect x="74" y="190" width="876" height="660" fill="none" stroke="#5c4326" stroke-width="8"/>
+  <text x="512" y="162" text-anchor="middle" fill="#5c4326" font-size="140" letter-spacing="10">WANTED</text>
+  <text x="512" y="928" text-anchor="middle" fill="#5c4326" font-size="58" letter-spacing="4">FOR CATCHING FRAUD</text>
+  <text x="512" y="988" text-anchor="middle" fill="#ec3750" font-size="46">haggle</text>
+</svg>
+
 <script>
   // Seeded random so the tile pattern is the same on every render.
   function rng(seed) { return () => (seed = (seed * 16807) % 2147483647) / 2147483647; }
@@ -214,8 +326,32 @@
     add(g, "text", { x: 790, y: 846, "text-anchor": "middle", fill: "#d97706", "font-size": 130 }, "h");
   }
 
+  // Mugshot height chart: ticks down both edges, a long one and a number every fourth.
+  function drawHeightMarks() {
+    const g = document.getElementById("height-marks");
+    for (let i = 0; i <= 15; i++) {
+      const y = 140 + i * 40, long = i % 4 === 0, len = long ? 70 : 34;
+      add(g, "line", { x1: 0, y1: y, x2: len, y2: y, stroke: "#fff", "stroke-width": long ? 8 : 5 });
+      add(g, "line", { x1: 1024 - len, y1: y, x2: 1024, y2: y, stroke: "#fff", "stroke-width": long ? 8 : 5 });
+      if (long) add(g, "text", { x: 84, y: y + 14, fill: "#fff", "font-size": 40 }, `${6 - i / 4}'`);
+    }
+  }
+
+  // Fingerprint: nested loops (an arch over a shallow bowl), each ridge broken by random gaps.
+  function drawPrint() {
+    const g = document.getElementById("print-art"), rand = rng(3), cx = 790, cy = 760;
+    for (let i = 0; i < 10; i++) {
+      const r = 20 + i * 16;
+      add(g, "path", {
+        d: `M ${cx - r} ${cy + r * .9} C ${cx - r} ${cy - r * 1.5} ${cx + r} ${cy - r * 1.5} ${cx + r} ${cy + r * .9} Q ${cx} ${cy + r * 1.6} ${cx - r} ${cy + r * .9}`,
+        "stroke-dasharray": `${80 + rand() * 160} ${14 + rand() * 18}`, "stroke-dashoffset": rand() * 200 });
+    }
+  }
+
   drawTiles();
   drawCoins();
+  drawHeightMarks();
+  drawPrint();
   document.getElementById(new URLSearchParams(location.search).get("v") || "ribbon").classList.add("on");
 </script>
 </body>
