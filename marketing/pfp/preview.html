@@ -17,9 +17,10 @@
 <body>
   <div class="sheet" id="sheet"></div>
   <script>
-    const designs = ["ribbon", "card", "tiles", "lens", "tape", "stamp"];
+    // ?d=a,b,c picks which overlays to show; the first batch by default.
+    const designs = (new URLSearchParams(location.search).get("d") || "ribbon,card,tiles,lens,tape,stamp").split(",");
     const pic = (v, cls) => `<div class="pic ${cls}"><img src="haggle-${v}.png" alt=""></div>`;
     document.getElementById("sheet").innerHTML = designs.map((v, i) =>
-      `<div>${pic(v, "big")}<div class="row">${pic(v, "s72")}${pic(v, "s36")}<span>${i + 1}. ${v}</span></div></div>`).join("");
+      `<div>${pic(v, "big")}<div class="row">${pic(v, "s72")}${pic(v, "s36")}<span>${v}</span></div></div>`).join("");
   </script>
 </body>

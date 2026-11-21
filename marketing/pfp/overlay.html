@@ -77,6 +77,99 @@
   </g>
 </svg>
 
+<!-- Second batch (2026-11-21). -->
+
+<!-- 7. flagged: the yellow dashed box from the Week 1 art, drawn around the face -->
+<svg id="flagged" viewBox="0 0 1024 1024">
+  <g filter="url(#shadow)">
+    <rect x="196" y="150" width="632" height="620" rx="64" fill="none" stroke="#f1c40f" stroke-width="18" stroke-dasharray="54 34"/>
+    <rect x="196" y="74" width="490" height="92" rx="20" fill="#f1c40f"/>
+    <text x="226" y="139" fill="#1f2d3d" font-size="58">not fraud 0.97</text>
+    <rect x="362" y="868" width="300" height="100" rx="50" fill="#1f2d3d"/>
+    <text x="512" y="942" text-anchor="middle" fill="#fff" font-size="80" letter-spacing="-2">haggle</text>
+  </g>
+</svg>
+
+<!-- 8. heartbeat: a Hackatime heartbeat line across the bottom -->
+<svg id="heartbeat" viewBox="0 0 1024 1024">
+  <defs><path id="beat" d="M -20 840 H 250 L 290 800 L 330 870 L 370 840 H 420 L 470 600 L 540 990 L 590 760 L 630 840 H 700 L 735 805 L 770 860 L 795 840 H 1044"/></defs>
+  <g filter="url(#shadow)" fill="none" stroke-linejoin="round" stroke-linecap="round">
+    <use href="#beat" stroke="#1f2d3d" stroke-width="44"/>
+    <use href="#beat" stroke="#ec3750" stroke-width="22"/>
+    <rect x="96" y="890" width="300" height="100" rx="50" fill="#ec3750" stroke="none"/>
+    <text x="246" y="964" text-anchor="middle" fill="#fff" stroke="none" font-size="80" letter-spacing="-2">haggle</text>
+  </g>
+</svg>
+
+<!-- 9. terminal: running the Week 1 predict.py, RMSLE and rank -->
+<svg id="terminal" viewBox="0 0 1024 1024">
+  <g filter="url(#shadow)">
+    <rect x="122" y="740" width="780" height="236" rx="30" fill="#1f2d3d"/>
+    <circle cx="174" cy="788" r="14" fill="#ec3750"/>
+    <circle cx="218" cy="788" r="14" fill="#f1c40f"/>
+    <circle cx="262" cy="788" r="14" fill="#33d6a6"/>
+    <text x="862" y="801" text-anchor="end" fill="#8492a6" font-size="38">haggle</text>
+    <text x="164" y="868" fill="#fff" font-size="50" font-family="Consolas, monospace">$ python predict.py</text>
+    <text x="164" y="936" fill="#33d6a6" font-size="50" font-family="Consolas, monospace">RMSLE 0.31 · rank #1</text>
+  </g>
+</svg>
+
+<!-- 10. rank: a #1 rosette from the leaderboard -->
+<svg id="rank" viewBox="0 0 1024 1024">
+  <g filter="url(#shadow)">
+    <path d="M 730 880 L 680 1040 L 735 1010 L 770 1060 L 815 900 Z" fill="#1f2d3d"/>
+    <path d="M 850 880 L 900 1040 L 845 1010 L 810 1060 L 765 900 Z" fill="#c42a3f"/>
+    <circle cx="790" cy="790" r="158" fill="#ec3750" stroke="#ec3750" stroke-width="40" stroke-dasharray="0 42" stroke-linecap="round"/>
+    <circle cx="790" cy="790" r="126" fill="none" stroke="#fff" stroke-width="8" opacity=".9"/>
+    <text x="790" y="826" text-anchor="middle" fill="#fff" font-size="140" letter-spacing="-4">#1</text>
+    <text x="790" y="880" text-anchor="middle" fill="#fff" font-size="40" letter-spacing="1">haggle</text>
+  </g>
+</svg>
+
+<!-- 11. coins: stacks of haggle coins (one paid hour is one coin) -->
+<svg id="coins" viewBox="0 0 1024 1024">
+  <g id="coin-art" filter="url(#shadow)"></g>
+</svg>
+
+<!-- 12. scan: a red scanner sweeping down -->
+<svg id="scan" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="trail" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ec3750" stop-opacity="0"/><stop offset="1" stop-color="#ec3750" stop-opacity=".35"/></linearGradient>
+    <filter id="glow" x="-10%" y="-400%" width="120%" height="900%"><feGaussianBlur stdDeviation="14"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+  <rect x="0" y="430" width="1024" height="250" fill="url(#trail)"/>
+  <rect x="0" y="672" width="1024" height="16" fill="#ec3750" filter="url(#glow)"/>
+  <g filter="url(#shadow)">
+    <rect x="202" y="870" width="620" height="104" rx="52" fill="#1f2d3d"/>
+    <circle cx="258" cy="922" r="18" fill="#ec3750"/>
+    <text x="292" y="942" fill="#fff" font-size="58" letter-spacing="-1">haggle · scanning</text>
+  </g>
+</svg>
+
+<!-- 13. loss: a training loss curve going down -->
+<svg id="loss" viewBox="0 0 1024 1024">
+  <g filter="url(#shadow)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 100 520 V 930 H 930" stroke="#fff" stroke-width="12"/>
+    <path d="M 120 560 C 230 850, 380 880, 920 895" stroke="#ec3750" stroke-width="20"/>
+    <text x="80" y="490" fill="#fff" stroke="none" font-size="56">loss</text>
+    <rect x="640" y="770" width="290" height="96" rx="48" fill="#ec3750" stroke="none"/>
+    <text x="785" y="841" text-anchor="middle" fill="#fff" stroke="none" font-size="76" letter-spacing="-2">haggle</text>
+  </g>
+</svg>
+
+<!-- 14. case: the photo clipped into the Week 1 case file -->
+<svg id="case" viewBox="0 0 1024 1024">
+  <g filter="url(#shadow)" fill="none" stroke-linecap="round">
+    <path id="clip" transform="translate(700 -10) rotate(14)" d="M 30 70 V 250 A 34 34 0 0 0 98 250 V 40 A 54 54 0 0 0 -10 40 V 280 A 74 74 0 0 0 138 280 V 90" stroke="#3c4858" stroke-width="20"/>
+    <use href="#clip" stroke="#c0ccda" stroke-width="6"/>
+  </g>
+  <g transform="rotate(-4 330 900)" filter="url(#shadow)">
+    <rect x="90" y="812" width="520" height="166" rx="18" fill="#fff"/>
+    <text x="126" y="866" fill="#ec3750" font-size="38" letter-spacing="6">HAGGLE · CASE 01</text>
+    <text x="124" y="944" fill="#1f2d3d" font-size="76" letter-spacing="-2">Hour Detective</text>
+  </g>
+</svg>
+
 <script>
   // Seeded random so the tile pattern is the same on every render.
   function rng(seed) { return () => (seed = (seed * 16807) % 2147483647) / 2147483647; }
@@ -97,7 +190,32 @@
     }
   }
 
+  function add(parent, tag, attrs, text) {
+    const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    Object.entries(attrs).forEach(([k, v]) => node.setAttribute(k, v));
+    if (text) node.textContent = text;
+    return parent.appendChild(node);
+  }
+
+  // One coin seen from the side: amber edge, yellow face, like the site's coin.
+  function stackCoin(g, cx, top, rx = 120, ry = 40, t = 26) {
+    add(g, "path", { d: `M ${cx - rx} ${top} A ${rx} ${ry} 0 0 0 ${cx + rx} ${top} V ${top + t} A ${rx} ${ry} 0 0 1 ${cx - rx} ${top + t} Z`, fill: "#d97706", stroke: "#a85a05", "stroke-width": 4 });
+    add(g, "ellipse", { cx, cy: top, rx, ry, fill: "#f1c40f", stroke: "#d97706", "stroke-width": 6 });
+    add(g, "ellipse", { cx, cy: top, rx: rx * .7, ry: ry * .7, fill: "none", stroke: "#d97706", "stroke-width": 5, opacity: .6 });
+  }
+
+  function drawCoins() {
+    const g = document.getElementById("coin-art");
+    [[330, 1000, 7], [560, 1020, 4]].forEach(([cx, base, n]) => {
+      for (let i = 0; i < n; i++) stackCoin(g, cx, base - (i + 1) * 26);
+    });
+    add(g, "circle", { cx: 790, cy: 800, r: 118, fill: "#f1c40f", stroke: "#d97706", "stroke-width": 14 });
+    add(g, "circle", { cx: 790, cy: 800, r: 88, fill: "none", stroke: "#d97706", "stroke-width": 6, opacity: .6 });
+    add(g, "text", { x: 790, y: 846, "text-anchor": "middle", fill: "#d97706", "font-size": 130 }, "h");
+  }
+
   drawTiles();
+  drawCoins();
   document.getElementById(new URLSearchParams(location.search).get("v") || "ribbon").classList.add("on");
 </script>
 </body>
