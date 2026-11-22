@@ -48,6 +48,18 @@ def build_key(hidden_text, demo_text, competition, public_share, rng=None):
     }
 
 
+def pick_demo(train_text, competition, count=20, skip=()):
+    """`count` public projects from train.csv for the playable pages, as CSV text: evenly spread from the fewest
+    hours to the most, only projects with some code, none of the ids in `skip`."""
+    header, rows = _table(train_text, "train.csv", (competition.id_column, competition.target_column))
+    rows = sorted((r for r in rows if r[competition.id_column] not in skip and _hours(r[competition.target_column]) is not None
+                   and (_hours(r.get("lines_of_code", "1")) or 0) > 0), key=lambda r: float(r[competition.target_column]))
+    if len(rows) < count:
+        raise Invalid(f"train.csv has fewer than {count} usable projects for the demo.")
+    picked = [rows[round(i * (len(rows) - 1) / (count - 1))] for i in range(count)]
+    return _csv([header] + [[row[c] for c in header] for row in picked])
+
+
 def read_answers(text):
     """{id: (target, is_public)} from the stored answers."""
     return {row["id"]: (float(row["target"]), row["public"] == "1") for row in csv.DictReader(io.StringIO(text))}
@@ -66,8 +78,8 @@ def read_predictions(data, expected_ids, id_column, target_column):
     except UnicodeDecodeError:
         raise Invalid("predictions.csv is not UTF-8 text.") from None
     header, rows = _table(text, "predictions.csv", (id_column, target_column))
-    if sorted(header) != sorted([id_column, target_column]):
-        raise Invalid(f"predictions.csv must have exactly two columns, {id_column} and {target_column}. It has {len(header)}: {', '.join(header)[:120]}.")
+    if sorted(header) != sorted([id_column, target_column]):  # never echo the header: predict.py wrote it, and it could carry hidden rows
+        raise Invalid(f"predictions.csv must have exactly two columns, {id_column} and {target_column}. It has {len(header)}.")
     if len(rows) != len(expected_ids):
         raise Invalid(f"predictions.csv has {len(rows)} rows but needs {len(expected_ids)}, one for every project in test.csv.")
     guesses = {row[id_column]: _hours(row[target_column]) for row in rows}

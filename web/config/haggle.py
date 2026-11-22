@@ -24,7 +24,8 @@ STUCK_MINUTES = 30  # a ship running longer than this goes back in the queue (th
 SCREENSHOT_MAX_MB = 3
 # What the runner image has installed, shown on the Ship tab. Must match runner/image/requirements.txt.
 RUNNER_PYTHON = "3.13"
-RUNNER_PACKAGES = (("pandas", "?"), ("scikit-learn", "?"), ("XGBoost", "?"), ("LightGBM", "?"), ("CatBoost", "?"))
+RUNNER_PACKAGES = (("pandas", "3.1.1"), ("scikit-learn", "1.9.1"), ("XGBoost", "3.4.1"), ("LightGBM", "4.7.0"),
+                   ("CatBoost", "1.2.10"), ("NumPy", "2.5.5"))
 
 # Links ------------------------------------------------------------------------------------------
 

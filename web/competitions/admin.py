@@ -1,23 +1,17 @@
-import gzip
-
 from django import forms
 from django.contrib import admin, messages
-from django.utils import timezone
 
-from config import haggle
-
-from . import catalog, scoring, ships
+from . import catalog, keys, scoring, ships
 from .models import AnswerKey, Ship
 
 
 class AnswerKeyForm(forms.ModelForm):
-    """Upload the hidden rows (with their answers) and the demo rows (public projects from train.csv, answers
-    included). Both files are checked; the public share of the hidden rows is drawn here at random."""
+    """Upload the hidden rows (answers included) and train.csv, which the playable pages' demo projects come from.
+    Both are checked; the public share of the hidden rows is drawn here at random."""
 
     competition = forms.ChoiceField(choices=lambda: [(c.slug, c.title) for c in catalog.all_competitions()])
     hidden_file = forms.FileField(help_text="The hidden rows as a CSV: every train.csv column, answers included.")
-    demo_file = forms.FileField(help_text="10 to 30 public projects from train.csv for the playable pages "
-                                          "(tools/runner/make_demo_rows.py picks them).")
+    train_file = forms.FileField(help_text="The public train.csv. 20 of its projects become the demo on every ship's page.")
 
     class Meta:
         model = AnswerKey
@@ -26,10 +20,10 @@ class AnswerKeyForm(forms.ModelForm):
     def clean(self):
         data = super().clean()
         competition = catalog.get(data.get("competition"))
-        if competition and data.get("hidden_file") and data.get("demo_file"):
+        if competition and data.get("hidden_file") and data.get("train_file"):
             try:
-                self.built = scoring.build_key(data["hidden_file"].read().decode("utf-8-sig"),
-                                               data["demo_file"].read().decode("utf-8-sig"), competition, haggle.PUBLIC_SHARE)
+                self.built = keys.build(competition, data["hidden_file"].read().decode("utf-8-sig"),
+                                        data["train_file"].read().decode("utf-8-sig"))
             except (scoring.Invalid, UnicodeDecodeError) as problem:
                 raise forms.ValidationError(str(problem)) from None
         return data
@@ -37,21 +31,17 @@ class AnswerKeyForm(forms.ModelForm):
 
 @admin.register(AnswerKey)
 class AnswerKeyAdmin(admin.ModelAdmin):
-    """Never shows the answers or test.csv, only their size. Uploading again replaces both and rescoring is a separate action."""
+    """Never shows the answers or test.csv, only their size. Uploading again replaces both; rescoring is a Ship action."""
 
     form = AnswerKeyForm
     list_display = ("competition", "hidden_rows", "demo_rows", "uploaded")
     readonly_fields = ("hidden_rows", "demo_rows", "uploaded")
 
     def get_fields(self, request, obj=None):
-        return ["competition", "hidden_file", "demo_file", "hidden_rows", "demo_rows", "uploaded"]
+        return ["competition", "hidden_file", "train_file", "hidden_rows", "demo_rows", "uploaded"]
 
     def save_model(self, request, obj, form, change):
-        built = form.built
-        obj.features, obj.answers, obj.demo = (gzip.compress(built[k].encode()) for k in ("features", "answers", "demo"))
-        obj.hidden_rows, obj.demo_rows = built["hidden_rows"], built["demo_rows"]
-        if change:
-            obj.uploaded = timezone.now()
+        keys.fill(obj, form.built)
         super().save_model(request, obj, form, change)
 
 

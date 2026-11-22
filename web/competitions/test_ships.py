@@ -319,3 +319,28 @@ def ships_board(board):
     from .leaderboard import standings
 
     return standings(competition(), board)
+
+
+class Keys(TestCase):
+    def test_demo_rows_spread_over_hours_and_skip_hidden_ones(self):
+        train = table([project(i, 1 + i) for i in range(200)])
+        demo = scoring.read_demo(scoring.pick_demo(train, competition(), count=5, skip={"p000"}))
+        self.assertEqual([r["project_id"] for r in demo], ["p001", "p051", "p100", "p149", "p199"])
+
+    def test_practice_key_from_train_csv(self):
+        import tempfile
+        from pathlib import Path
+
+        from django.core.management import call_command
+
+        train = table([project(i, 1 + i % 50) for i in range(300)])
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "train.csv"
+            path.write_text(train, encoding="utf-8")
+            with self.assertRaisesMessage(Exception, "--practice puts public answers"):
+                call_command("answer_key", "hour-detective", "--train", str(path), "--practice", "100")  # tests run with debug off
+            call_command("answer_key", "hour-detective", "--train", str(path), "--practice", "100", "--not-live", stdout=io.StringIO())
+        key = AnswerKey.objects.get()
+        self.assertEqual((key.hidden_rows, key.demo_rows), (100, 20))
+        hidden = set(scoring.read_answers(key.answers_csv()))
+        self.assertFalse(hidden & {r["project_id"] for r in scoring.read_demo(key.demo_csv())})
