@@ -16,11 +16,15 @@ class Invalid(ValueError):
     """Something wrong with an upload or a predictions file, worded for whoever has to fix it."""
 
 
-def build_key(hidden_text, demo_text, competition, public_share, rng=None):
-    """Check the two staff uploads and return what AnswerKey stores, as text:
-    features (test.csv for the runner: hidden and demo rows shuffled, label columns gone), answers (id, target,
-    public) and demo (the demo rows as given). The public part is drawn with system randomness and never kept
-    anywhere else, so nobody can replay it."""
+def build_key(hidden_text, demo_text, competition, public_share, rng=None, previous=None):
+    """Check the two staff uploads and return what AnswerKey stores, as text: features (the hidden test.csv, rows
+    shuffled, label columns gone), demo_features (the demo test.csv, same columns), answers (id, target, public)
+    and demo (the demo rows as given). The two test.csv files go to separate runs of predict.py, so the demo guesses
+    anyone can see on a ship's page are made before any hidden row is in reach.
+
+    The public part is drawn with system randomness and never kept anywhere else. `previous` ({id: is_public} of
+    the key being replaced) keeps every surviving row in its old part, so a corrected upload plus a rescore can't
+    reveal which rows are final."""
     rng = rng or random.SystemRandom()
     id_col, target = competition.id_column, competition.target_column
     hidden_header, hidden = _table(hidden_text, "The hidden file", (id_col, target))
@@ -36,16 +40,27 @@ def build_key(hidden_text, demo_text, competition, public_share, rng=None):
         if _hours(row[target]) is None:
             raise Invalid(f"Every {target} must be a number of 0 or more.")
 
-    public = set(rng.sample(sorted(r[id_col] for r in hidden), round(len(hidden) * public_share / 100)))
-    features = [[row[c] for c in feature_header] for row in hidden + demo]
+    public = _public_part([r[id_col] for r in hidden], public_share, rng, previous or {})
+    if not 0 < len(public) < len(hidden):
+        raise Invalid("The hidden rows must split into a public and a final part with at least one row each.")
+    features = [[row[c] for c in feature_header] for row in hidden]
     rng.shuffle(features)
     return {
         "features": _csv([feature_header] + features),
+        "demo_features": _csv([feature_header] + [[row[c] for c in feature_header] for row in demo]),
         "answers": _csv([["id", "target", "public"]] + [[r[id_col], r[target], int(r[id_col] in public)] for r in hidden]),
         "demo": _csv([demo_header] + [[row[c] for c in demo_header] for row in demo]),
         "hidden_rows": len(hidden),
         "demo_rows": len(demo),
     }
+
+
+def _public_part(ids, share, rng, previous):
+    """The ids behind the live board: rows of the replaced key keep their part, new rows fill up to `share` percent."""
+    kept = {i for i in ids if previous.get(i)}
+    new = sorted(i for i in ids if i not in previous)
+    room = max(0, min(len(new), round(len(ids) * share / 100) - len(kept)))
+    return kept | set(rng.sample(new, room))
 
 
 def pick_demo(train_text, competition, count=20, skip=()):

@@ -10,6 +10,7 @@ urlpatterns = [
     path("runner/claim/", runner_api.claim, name="runner_claim"),
     path("runner/result/", runner_api.result, name="runner_result"),
     path("runner/data/<slug:slug>/test.csv", runner_api.test_data, name="runner_test_data"),
+    path("runner/data/<slug:slug>/demo.csv", runner_api.demo_data, name="runner_demo_data"),
     path("", views.home, name="home"),
     path("prizes/", views.prizes, name="prizes"),
     path("shop/", views.shop, name="shop"),

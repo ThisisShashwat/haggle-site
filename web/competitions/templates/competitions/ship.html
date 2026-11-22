@@ -90,7 +90,8 @@
     <p class="mt-3 whitespace-pre-line text-base-content/80">{{ ship.description }}</p>
     <ul class="mt-5 space-y-2 text-sm">
       <li class="flex items-center gap-2">{% icon "github" "size-4" %} <a href="{{ ship.repo_url }}" class="link break-all" rel="noopener nofollow ugc" target="_blank">{{ ship.repo_url|cut:"https://" }}</a>{% if ship.commit %} <a href="{{ ship.repo_url }}/tree/{{ ship.commit }}" class="font-mono text-xs text-base-content/50 hover:underline" rel="noopener nofollow ugc" target="_blank">{{ ship.short_commit }}</a>{% endif %}</li>
-      {% if ship.seconds %}<li class="flex items-center gap-2">{% icon "clock" "size-4" %} predict.py ran for {{ ship.seconds|floatformat:0 }} seconds</li>{% endif %}
+      {# Coarse on purpose, and only once scored: exact run times are a side channel out of the run. #}
+      {% if ship.seconds and ship.status == "scored" %}<li class="flex items-center gap-2">{% icon "clock" "size-4" %} predict.py ran in {% if ship.seconds < 60 %}under a minute{% else %}about {% widthratio ship.seconds 60 1 %} minutes{% endif %}</li>{% endif %}
     </ul>
   </div>
   <a href="{% url 'ship_screenshot' ship.pk %}" target="_blank" rel="noopener" class="block overflow-hidden rounded-box border border-base-300">

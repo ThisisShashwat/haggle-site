@@ -25,8 +25,9 @@ def submit(request, slug):
     blocked = ships.why_not(me, competition)
     form = ShipForm(request.POST or None, request.FILES or None, initial={"display_name": me.board_name if me else ""})
     if request.method == "POST" and not blocked and form.is_valid():
-        ship = ships.submit(me, competition, form.cleaned_data)
-        return redirect("ship", pk=ship.pk)
+        ship, blocked = ships.submit(me, competition, form.cleaned_data)
+        if ship:
+            return redirect("ship", pk=ship.pk)
     mine = list(Ship.objects.filter(rsvp=me, competition=slug).defer("screenshot", "predictions", "log")[:20]) if me else []
     return render(request, "competitions/submit.html", tab_context(competition, "submit") | {
         "form": form, "blocked": blocked, "mine": mine,

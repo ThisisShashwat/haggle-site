@@ -57,7 +57,7 @@ def make_key():
     built = scoring.build_key(HIDDEN, DEMO, competition(), 30, rng=random.Random(1))
     return AnswerKey.objects.create(
         competition="hour-detective", hidden_rows=built["hidden_rows"], demo_rows=built["demo_rows"],
-        **{k: gzip.compress(built[k].encode()) for k in ("features", "answers", "demo")})
+        **{k: gzip.compress(built[k].encode()) for k in ("features", "demo_features", "answers", "demo")})
 
 
 def make_ship(rsvp, **fields):
@@ -65,8 +65,9 @@ def make_ship(rsvp, **fields):
                                description="x" * 30, screenshot=PNG, screenshot_type="image/png", hackatime_project="hd", **fields)
 
 
-def predictions(guess=lambda project_id: 5.0, drop=0, extra_column=False):
-    ids = [r[0] for r in csv.reader(io.StringIO(HIDDEN))][1:] + [r[0] for r in csv.reader(io.StringIO(DEMO))][1:]
+def predictions(guess=lambda project_id: 5.0, drop=0, extra_column=False, rows=HIDDEN):
+    """A predictions.csv for the hidden rows (or, with rows=DEMO, the demo run)."""
+    ids = [r[0] for r in csv.reader(io.StringIO(rows))][1:]
     header = "project_id,hours_spent" + (",x" if extra_column else "")
     rows = [f"{i},{guess(i)}" + (",1" if extra_column else "") for i in ids[drop:]]
     return "\n".join([header] + rows) + "\n"
@@ -80,8 +81,20 @@ class Scoring(TestCase):
         self.assertEqual(sum(public for _, public in answers.values()), 30)
         header = built["features"].splitlines()[0].split(",")
         self.assertEqual(header, ["project_id", "num_commits", "lines_of_code", "project_category"])
-        self.assertEqual(len(built["features"].splitlines()), 111)  # header, 100 hidden, 10 demo
-        self.assertNotIn("hours", built["features"])
+        self.assertEqual(len(built["features"].splitlines()), 101)  # header and the 100 hidden rows, no demo rows
+        self.assertEqual(built["demo_features"].splitlines()[0].split(","), header)
+        self.assertEqual(len(built["demo_features"].splitlines()), 11)
+        self.assertNotIn("hours", built["features"] + built["demo_features"])
+
+    def test_a_new_upload_keeps_each_surviving_row_in_its_part(self):
+        first = scoring.read_answers(scoring.build_key(HIDDEN, DEMO, competition(), 30)["answers"])
+        previous = {project: public for project, (_, public) in first.items()}
+        again = scoring.read_answers(scoring.build_key(HIDDEN, DEMO, competition(), 30, previous=previous)["answers"])
+        self.assertEqual({p: public for p, (_, public) in again.items()}, previous)
+
+    def test_both_parts_need_a_row(self):
+        with self.assertRaisesMessage(scoring.Invalid, "at least one row each"):
+            scoring.build_key(table([project(1, 3)]), DEMO, competition(), 30)
 
     def test_key_rejects_bad_uploads(self):
         for hidden, demo, problem in (
@@ -94,11 +107,11 @@ class Scoring(TestCase):
                 scoring.build_key(hidden, demo, competition(), 30)
 
     def test_predictions_are_checked(self):
-        ids = {f"p{i:03d}" for i in range(100)} | {f"p{i:03d}" for i in range(500, 510)}
-        self.assertEqual(len(scoring.read_predictions(predictions().encode(), ids, "project_id", "hours_spent")), 110)
+        ids = {f"p{i:03d}" for i in range(100)}
+        self.assertEqual(len(scoring.read_predictions(predictions().encode(), ids, "project_id", "hours_spent")), 100)
         for text, problem in (
             (predictions(extra_column=True), "exactly two columns"),
-            (predictions(drop=3), "has 107 rows but needs 110"),
+            (predictions(drop=3), "has 97 rows but needs 100"),
             (predictions().replace("p004,", "zzz,"), "don't match test.csv"),
             (predictions(lambda i: -1), "0 or more"),
             (predictions(lambda i: "nan"), "0 or more"),
@@ -177,9 +190,10 @@ class ShipFlow(TestCase):
         for _ in range(4):
             make_ship(self.rsvp, status=Ship.FAILED)
         self.assertContains(self.client.get("/competitions/hour-detective/submit/"), "That&#x27;s your 5 ships for today.")
-        make_ship(self.rsvp, status=Ship.FAILED, error_code="runner_error")  # our fault: doesn't count
-        Ship.objects.filter(status=Ship.FAILED, error_code="").first().delete()
+        Ship.objects.filter(status=Ship.FAILED).first().delete()
         self.assertContains(self.client.get("/competitions/hour-detective/submit/"), "1 of 5 ships left today.")
+        make_ship(self.rsvp, status=Ship.FAILED, error_code="runner_error")  # even our failures count: no free reruns
+        self.assertContains(self.client.get("/competitions/hour-detective/submit/"), "That&#x27;s your 5 ships for today.")
 
     def test_closed_week_takes_no_ships(self):
         self.sign_in()
@@ -216,19 +230,25 @@ class ShipFlow(TestCase):
         make_key()
         data = self.client.get("/runner/data/hour-detective/test.csv", **AUTH).content.decode()
         self.assertEqual(data.splitlines()[0], "project_id,num_commits,lines_of_code,project_category")
-        self.assertEqual(len(data.splitlines()), 111)
+        self.assertEqual(len(data.splitlines()), 101)  # the hidden rows only
+        demo = self.client.get("/runner/data/hour-detective/demo.csv", **AUTH).content.decode()
+        self.assertEqual(demo.splitlines()[0], data.splitlines()[0])
+        self.assertEqual(sorted(line.split(",")[0] for line in demo.splitlines()[1:]), [f"p{i}" for i in range(500, 510)])
+        self.assertEqual(self.client.get("/runner/data/hour-detective/demo.csv").status_code, 404)
 
     def test_good_predictions_are_scored(self):
         make_key()
         ship = make_ship(self.rsvp, status=Ship.RUNNING, attempts=1)
-        response = self.post_result({"id": ship.pk, "commit": "a" * 40, "seconds": 3.2, "predictions": predictions(), "log": "secret row 1"})
+        response = self.post_result({"id": ship.pk, "commit": "a" * 40, "seconds": 3.2, "predictions": predictions(),
+                                     "demo_predictions": predictions(lambda i: 7.25, rows=DEMO), "log": "secret row 1"})
         self.assertEqual(response.json(), {"status": "scored"})
         ship.refresh_from_db()
         self.assertEqual(ship.status, Ship.SCORED)
         self.assertGreater(ship.public_score, 0)
         self.assertGreater(ship.private_score, 0)
         self.assertEqual(len(ship.demo), 10)
-        self.assertEqual(ship.demo["p500"], 5.0)
+        self.assertEqual(set(ship.demo.values()), {7.25})  # from the demo run, never from the hidden run
+        self.assertEqual(ship.commit, "a" * 40)
         page = self.client.get(f"/ships/{ship.pk}/")
         self.assertContains(page, "Can you beat this model?")
         self.assertContains(page, '"truth": 502.0')
@@ -239,10 +259,15 @@ class ShipFlow(TestCase):
     def test_bad_predictions_fail_with_a_reason(self):
         make_key()
         ship = make_ship(self.rsvp, status=Ship.RUNNING, attempts=1)
-        self.post_result({"id": ship.pk, "predictions": predictions(drop=1)})
+        self.post_result({"id": ship.pk, "predictions": predictions(drop=1), "demo_predictions": predictions(rows=DEMO)})
         ship.refresh_from_db()
         self.assertEqual((ship.status, ship.error_code), (Ship.FAILED, "bad_predictions"))
-        self.assertIn("109 rows but needs 110", ship.error)
+        self.assertIn("99 rows but needs 100", ship.error)
+        ship = make_ship(self.rsvp, status=Ship.RUNNING, attempts=1)
+        self.post_result({"id": ship.pk, "predictions": predictions(), "demo_predictions": predictions(rows=HIDDEN), "commit": "<b>x</b>"})
+        ship.refresh_from_db()
+        self.assertEqual((ship.status, ship.commit), (Ship.FAILED, ""))
+        self.assertIn("demo projects", ship.error)
 
     def test_crash_detail_is_kept_only_when_it_has_the_safe_shape(self):
         make_key()
@@ -360,3 +385,38 @@ class Keys(TestCase):
                                                                     "train_file": SimpleUploadedFile("t.csv", train.encode())})
         self.assertFalse(broken.is_valid())
         self.assertIn("no hours_spent column", str(broken.errors))
+
+
+@override_settings(RUNNER_TOKEN=TOKEN)
+class ReviewFixes(TestCase):
+    """Regression tests for the independent security review of 2026-11-22."""
+
+    def setUp(self):
+        self.week = mock.patch.object(haggle, "WEEK_1", week_around_now())
+        self.week.start()
+        self.addCleanup(self.week.stop)
+        self.victim = RSVP.objects.create(email="victim@example.com", name="Vic Tim", hca_id="ident!v", signed_in_at=timezone.now())
+
+    def test_typing_someones_email_does_not_make_you_them(self):
+        from django.http import HttpResponseRedirect
+
+        with mock.patch("rsvp.hackclub.redirect_to_signin", return_value=HttpResponseRedirect("/signin")):
+            self.client.post("/rsvp/", {"email": "victim@example.com"})
+        self.assertNotIn("rsvp", self.client.session)
+        self.assertContains(self.client.get("/competitions/hour-detective/submit/"), "Join haggle to ship.")
+        self.assertRedirects(self.client.get("/rsvp/done/"), "/#rsvp", fetch_redirect_response=False)
+
+    def test_a_retry_runs_the_commit_the_first_attempt_cloned(self):
+        make_key()
+        ship = make_ship(self.victim, commit="b" * 40)
+        job = self.client.post("/runner/claim/", **AUTH).json()
+        self.assertEqual((job["commit"], job["demo_path"], job["test_path"]),
+                         ("b" * 40, "/runner/data/hour-detective/demo.csv", "/runner/data/hour-detective/test.csv"))
+        self.assertEqual(ship.pk, job["id"])
+
+    def test_runner_errors_after_three_attempts_fail_the_ship(self):
+        make_key()
+        ship = make_ship(self.victim, status=Ship.RUNNING, attempts=ships.MAX_ATTEMPTS)
+        self.client.post("/runner/result/", json.dumps({"id": ship.pk, "error": "runner_error"}), content_type="application/json", **AUTH)
+        ship.refresh_from_db()
+        self.assertEqual((ship.status, ship.error_code), (Ship.FAILED, "runner_error"))

@@ -79,7 +79,9 @@ def submit(request):
     rsvp = RSVP.objects.filter(email=email).first()
     tracking.track(request, "rsvp_submit", domain=email.rsplit("@", 1)[-1], repeat=bool(rsvp))
     rsvp = rsvp or RSVP.objects.create(email=email, visitor=tracking.visitor(request))
-    request.session["rsvp"] = rsvp.pk
+    # Only a finished Hack Club sign-in may set session["rsvp"] (who this browser is). Typing someone's email must
+    # never make you them: that once let anyone ship as, or read the thanks page of, a person whose email they knew.
+    request.session["pending_rsvp"] = rsvp.pk
     return _signin(request, "rsvp")
 
 
@@ -131,7 +133,7 @@ def _make_admin(request, person, ids):
 def _rsvp_signed_in(request, person):
     """Attach the Hack Club profile to the RSVP. A returning person keeps their first RSVP."""
     known = RSVP.objects.filter(hca_id=person["sub"]).first()
-    pending = RSVP.objects.filter(pk=request.session.get("rsvp"), hca_id__isnull=True).first()
+    pending = RSVP.objects.filter(pk=request.session.pop("pending_rsvp", None), hca_id__isnull=True).first()
     if known and pending:
         pending.delete()
     browser = tracking.visitor(request)

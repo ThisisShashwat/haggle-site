@@ -9,10 +9,12 @@ import re
 from datetime import datetime, time, timedelta
 from datetime import timezone as dt_timezone
 
+from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 
 from config import haggle
+from rsvp.models import RSVP
 
 from . import scoring
 from .models import AnswerKey, Ship
@@ -30,9 +32,14 @@ MESSAGES = {
     "timeout": f"predict.py ran longer than {haggle.RUN_MINUTES} minutes.",
     "out_of_memory": f"predict.py used more than {haggle.RUN_MEMORY} of memory.",
     "no_predictions": "predict.py finished but didn't write predictions.csv next to itself.",
-    "runner_error": "Something broke on our side, not yours. Ship again, and tell us in #haggle-help if it keeps happening.",
+    "too_big": "predictions.csv is too big. It should hold only the id and the guess, one row per project.",
+    "not_text": "predictions.csv isn't plain UTF-8 text.",
+    "copy_failed": "Your repo and its installed packages are too big for us to run (over 1 GB).",
+    "runner_error": "Something broke on our side, not yours. Ask in #haggle-help and we'll run it again.",
 }
+# How a crash is described: a known exception name and a line of predict.py (the runner allows nothing else).
 DETAIL = re.compile(r"[A-Za-z]{1,40}( on line \d{1,6} of predict\.py)?")
+COMMIT = re.compile(r"[0-9a-f]{40}")
 
 
 def day_start(now=None):
@@ -41,9 +48,9 @@ def day_start(now=None):
 
 
 def ships_today(rsvp, competition):
-    """Ships that count against today's limit. Ships that broke on our side don't count."""
-    return (Ship.objects.filter(rsvp=rsvp, competition=competition.slug, created__gte=day_start())
-            .exclude(error_code="runner_error").count())
+    """Every ship today counts, even one that broke on our side: a ship that could break the runner on purpose
+    must not be a free extra look at the score. Staff can rerun a ship from the admin instead."""
+    return Ship.objects.filter(rsvp=rsvp, competition=competition.slug, created__gte=day_start()).count()
 
 
 def why_not(rsvp, competition):
@@ -62,15 +69,22 @@ def why_not(rsvp, competition):
 
 
 def submit(rsvp, competition, data):
-    """Queue a ship from a valid ShipForm's cleaned data, and keep the leaderboard name they picked."""
-    if rsvp.display_name != data["display_name"]:
-        rsvp.display_name = data["display_name"]
-        rsvp.save(update_fields=["display_name"])
-    screenshot, kind = data["screenshot"]
-    return Ship.objects.create(
-        competition=competition.slug, rsvp=rsvp, repo_url=data["repo_url"], description=data["description"],
-        screenshot=screenshot, screenshot_type=kind, hackatime_project=data["hackatime_project"], lapse=data["lapse"],
-    )
+    """Queue a ship from a valid ShipForm's cleaned data and keep the leaderboard name they picked.
+    Returns (ship, None), or (None, why not). The check and the insert hold a lock on the person's row, so
+    parallel requests can't slip past the daily limit or the one-ship-in-flight rule."""
+    with transaction.atomic():
+        rsvp = RSVP.objects.select_for_update().get(pk=rsvp.pk)
+        reason = why_not(rsvp, competition)
+        if reason:
+            return None, reason
+        if rsvp.display_name != data["display_name"]:
+            rsvp.display_name = data["display_name"]
+            rsvp.save(update_fields=["display_name"])
+        screenshot, kind = data["screenshot"]
+        return Ship.objects.create(
+            competition=competition.slug, rsvp=rsvp, repo_url=data["repo_url"], description=data["description"],
+            screenshot=screenshot, screenshot_type=kind, hackatime_project=data["hackatime_project"], lapse=data["lapse"],
+        ), None
 
 
 def requeue_stuck(now=None):
@@ -98,7 +112,8 @@ def claim(worker):
 def finish(ship, report, competition):
     """Apply a runner's report (a dict) to a running ship: score its predictions, or record why it failed."""
     code = report.get("error") or ""
-    ship.commit = str(report.get("commit", ""))[:40]
+    commit = str(report.get("commit", ""))
+    ship.commit = commit if COMMIT.fullmatch(commit) else ship.commit
     ship.seconds = _number(report.get("seconds"))
     ship.install_log = str(report.get("install_log", ""))[-LOG_CHARS:]
     ship.log = str(report.get("log", ""))[-LOG_CHARS:]
@@ -108,29 +123,40 @@ def finish(ship, report, competition):
     elif code:
         _fail(ship, code if code in MESSAGES else "runner_error", str(report.get("detail", "")))
     else:
-        ship.predictions = gzip.compress(str(report.get("predictions", "")).encode())
-        rescore(ship, competition, save=False)
+        try:
+            ship.demo = _demo_guesses(str(report.get("demo_predictions", "")), competition)
+        except scoring.Invalid as problem:
+            ship.status, ship.error_code, ship.error = Ship.FAILED, "bad_predictions", f"On the {competition.title} demo projects: {problem}"
+        else:
+            ship.predictions = gzip.compress(str(report.get("predictions", "")).encode())
+            rescore(ship, competition, save=False)
     ship.save()
 
 
 def rescore(ship, competition, save=True):
-    """Score a ship's stored predictions against the hidden rows as they are now."""
-    key = AnswerKey.objects.get(competition=ship.competition)
-    answers = scoring.read_answers(key.answers_csv())
-    demo = {row[competition.id_column] for row in scoring.read_demo(key.demo_csv())}
+    """Score a ship's stored predictions against the hidden rows as they are now. The demo guesses come from their
+    own run and stay as they are."""
+    answers = scoring.read_answers(AnswerKey.objects.get(competition=ship.competition).answers_csv())
     try:
-        guesses = scoring.read_predictions(gzip.decompress(bytes(ship.predictions)), set(answers) | demo,
+        guesses = scoring.read_predictions(gzip.decompress(bytes(ship.predictions)), set(answers),
                                            competition.id_column, competition.target_column)
     except scoring.Invalid as problem:
         ship.status, ship.error_code, ship.error = Ship.FAILED, "bad_predictions", str(problem)
         ship.public_score = ship.private_score = None
-        ship.demo = {}
     else:
         ship.public_score, ship.private_score = scoring.score(guesses, answers)
-        ship.demo = {project: round(guesses[project], 2) for project in demo}
         ship.status, ship.error_code, ship.error = Ship.SCORED, "", ""
     if save:
         ship.save()
+
+
+def _demo_guesses(text, competition):
+    """{project: hours} from the demo run's predictions.csv. That run never had a hidden row in reach, so these
+    numbers can be shown to anyone."""
+    key = AnswerKey.objects.get(competition=competition.slug)
+    demo = {row[competition.id_column] for row in scoring.read_demo(key.demo_csv())}
+    guesses = scoring.read_predictions(text.encode(), demo, competition.id_column, competition.target_column)
+    return {project: round(hours, 2) for project, hours in guesses.items()}
 
 
 def _fail(ship, code, detail):
