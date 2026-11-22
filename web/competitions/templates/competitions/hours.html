@@ -49,7 +49,7 @@
           <span class="mt-1 block text-sm text-base-content/60">The project names in Hackatime, separated by commas.</span>
         </label>
         <label class="block">
-          <span class="font-bold">Hours this week</span>
+          <span class="block font-bold">Hours this week</span>
           <span class="input mt-2 w-40 {% if form.hours.errors %}input-error{% endif %}"><input type="number" name="hours" value="{{ form.hours.value|default:'' }}" min="{{ min_hours }}" max="{{ form.max_hours }}" step="0.01" inputmode="decimal" required> hrs</span>
           {% for e in form.hours.errors %}<span class="mt-1 block text-sm text-error">{{ e }}</span>{% endfor %}
           <span class="mt-1 block text-sm text-base-content/60">Only hours Hackatime tracked count.</span>
