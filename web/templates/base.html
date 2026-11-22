@@ -25,6 +25,7 @@
   <script src="{% static 'js/theme.js' %}"></script>
   {% tailwind_css %}
   <script src="{% static 'js/track.js' %}" defer></script>
+  {% block head %}{% endblock %}
 </head>
 <body>
   <div class="drawer lg:drawer-open">

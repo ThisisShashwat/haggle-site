@@ -1,0 +1,321 @@
+"""Ships end to end, without Docker: the form, the queue, the runner API, scoring, boards and the playable page."""
+
+import csv
+import gzip
+import io
+import json
+import math
+import random
+from datetime import timedelta
+from unittest import mock
+
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase, override_settings
+from django.utils import timezone
+
+from config import haggle
+from rsvp.models import RSVP
+
+from . import catalog, scoring, ships
+from .models import AnswerKey, Ship
+
+TOKEN = "test-runner-token"
+AUTH = {"HTTP_AUTHORIZATION": f"Bearer {TOKEN}"}
+PNG = b"\x89PNG\r\n\x1a\n" + b"\0" * 64
+COLUMNS = ["project_id", "num_commits", "lines_of_code", "project_category", "hours_spent", "log_hours", "hours_bucket"]
+
+
+def table(rows):
+    out = io.StringIO()
+    csv.writer(out, lineterminator="\n").writerows([COLUMNS] + rows)
+    return out.getvalue()
+
+
+def project(i, hours):
+    return [f"p{i:03d}", str(i), str(i * 10), "game", str(hours), str(math.log(hours)), "<10"]
+
+
+HIDDEN = table([project(i, 1 + i % 40) for i in range(100)])
+DEMO = table([project(i, 2 + i) for i in range(500, 510)])
+
+
+def week_around_now():
+    now = timezone.now()
+    return ((now - timedelta(days=1)).strftime("%Y-%m-%d %H:%M"), (now + timedelta(days=1)).strftime("%Y-%m-%d %H:%M"))
+
+
+def week_over():
+    now = timezone.now()
+    return ((now - timedelta(days=8)).strftime("%Y-%m-%d %H:%M"), (now - timedelta(days=1)).strftime("%Y-%m-%d %H:%M"))
+
+
+def competition():
+    return catalog.get("hour-detective")
+
+
+def make_key():
+    built = scoring.build_key(HIDDEN, DEMO, competition(), 30, rng=random.Random(1))
+    return AnswerKey.objects.create(
+        competition="hour-detective", hidden_rows=built["hidden_rows"], demo_rows=built["demo_rows"],
+        **{k: gzip.compress(built[k].encode()) for k in ("features", "answers", "demo")})
+
+
+def make_ship(rsvp, **fields):
+    return Ship.objects.create(competition="hour-detective", rsvp=rsvp, repo_url="https://github.com/a/b",
+                               description="x" * 30, screenshot=PNG, screenshot_type="image/png", hackatime_project="hd", **fields)
+
+
+def predictions(guess=lambda project_id: 5.0, drop=0, extra_column=False):
+    ids = [r[0] for r in csv.reader(io.StringIO(HIDDEN))][1:] + [r[0] for r in csv.reader(io.StringIO(DEMO))][1:]
+    header = "project_id,hours_spent" + (",x" if extra_column else "")
+    rows = [f"{i},{guess(i)}" + (",1" if extra_column else "") for i in ids[drop:]]
+    return "\n".join([header] + rows) + "\n"
+
+
+class Scoring(TestCase):
+    def test_key_splits_public_rows_and_hides_labels(self):
+        built = scoring.build_key(HIDDEN, DEMO, competition(), 30, rng=random.Random(1))
+        answers = scoring.read_answers(built["answers"])
+        self.assertEqual(len(answers), 100)
+        self.assertEqual(sum(public for _, public in answers.values()), 30)
+        header = built["features"].splitlines()[0].split(",")
+        self.assertEqual(header, ["project_id", "num_commits", "lines_of_code", "project_category"])
+        self.assertEqual(len(built["features"].splitlines()), 111)  # header, 100 hidden, 10 demo
+        self.assertNotIn("hours", built["features"])
+
+    def test_key_rejects_bad_uploads(self):
+        for hidden, demo, problem in (
+            (HIDDEN.replace("hours_spent", "hours"), DEMO, "no hours_spent column"),
+            (HIDDEN, HIDDEN, "appear once"),
+            (HIDDEN.replace("p001,1,10,game,2", "p001,1,10,game,-2"), DEMO, "0 or more"),
+            (HIDDEN, table([]).replace("num_commits,", ""), "lacks columns"),
+        ):
+            with self.subTest(problem), self.assertRaisesMessage(scoring.Invalid, problem):
+                scoring.build_key(hidden, demo, competition(), 30)
+
+    def test_predictions_are_checked(self):
+        ids = {f"p{i:03d}" for i in range(100)} | {f"p{i:03d}" for i in range(500, 510)}
+        self.assertEqual(len(scoring.read_predictions(predictions().encode(), ids, "project_id", "hours_spent")), 110)
+        for text, problem in (
+            (predictions(extra_column=True), "exactly two columns"),
+            (predictions(drop=3), "has 107 rows but needs 110"),
+            (predictions().replace("p004,", "zzz,"), "don't match test.csv"),
+            (predictions(lambda i: -1), "0 or more"),
+            (predictions(lambda i: "nan"), "0 or more"),
+            ("", "is empty"),
+        ):
+            with self.subTest(problem), self.assertRaisesMessage(scoring.Invalid, problem):
+                scoring.read_predictions(text.encode(), ids, "project_id", "hours_spent")
+        with self.assertRaisesMessage(scoring.Invalid, "bigger than"):
+            scoring.read_predictions(b"x" * (scoring.MAX_PREDICTION_BYTES + 1), ids, "project_id", "hours_spent")
+
+    def test_rmsle(self):
+        self.assertAlmostEqual(scoring.rmsle([(9, 9)]), 0)
+        self.assertAlmostEqual(scoring.rmsle([(math.e - 1, 0)]), 1)
+
+
+@override_settings(RUNNER_TOKEN=TOKEN)
+class ShipFlow(TestCase):
+    def setUp(self):
+        self.week = mock.patch.object(haggle, "WEEK_1", week_around_now())
+        self.week.start()
+        self.addCleanup(self.week.stop)
+        self.rsvp = RSVP.objects.create(email="a@example.com", name="Ada Lovelace", hca_id="ident!a", signed_in_at=timezone.now())
+
+    def sign_in(self, rsvp=None):
+        session = self.client.session
+        session["rsvp"] = (rsvp or self.rsvp).pk
+        session["me"] = {"name": "Ada", "number": 1}
+        session.save()
+
+    def form(self, **changes):
+        data = {"repo_url": "https://github.com/ada/hour-detective", "display_name": "ada", "description": "A gradient boosted model on log hours.",
+                "screenshot": SimpleUploadedFile("shot.png", PNG, "image/png"), "hackatime_project": "hour-detective", "lapse": ""}
+        return data | changes
+
+    def post_result(self, body):
+        return self.client.post("/runner/result/", json.dumps(body), content_type="application/json", **AUTH)
+
+    # The Ship tab ------------------------------------------------------------------------------
+
+    def test_strangers_are_asked_to_join(self):
+        page = self.client.get("/competitions/hour-detective/submit/")
+        self.assertContains(page, "Join haggle to ship.")
+        self.assertContains(page, "<fieldset disabled")
+        self.client.post("/competitions/hour-detective/submit/", self.form())
+        self.assertFalse(Ship.objects.exists())
+
+    def test_ship_is_queued_and_name_kept(self):
+        self.sign_in()
+        response = self.client.post("/competitions/hour-detective/submit/", self.form(repo_url="https://github.com/ada/hour-detective.git/"))
+        ship = Ship.objects.get()
+        self.assertRedirects(response, f"/ships/{ship.pk}/")
+        self.assertEqual((ship.status, ship.repo_url, ship.screenshot_type), (Ship.QUEUED, "https://github.com/ada/hour-detective", "image/png"))
+        self.rsvp.refresh_from_db()
+        self.assertEqual(self.rsvp.display_name, "ada")
+        self.assertContains(self.client.get(f"/ships/{ship.pk}/"), "In the queue.")
+
+    def test_bad_fields_are_refused(self):
+        self.sign_in()
+        for field, value, problem in (
+            ("repo_url", "https://gitlab.com/ada/x", "public GitHub repo"),
+            ("repo_url", "https://github.com/ada/x/tree/main", "public GitHub repo"),
+            ("screenshot", SimpleUploadedFile("x.png", b"<html><script>alert(1)</script>", "image/png"), "PNG, JPEG or WebP"),
+            ("display_name", "<b>ada</b>", "2 to 30 letters"),
+            ("lapse", "javascript:alert(1)", "One https:// link per line."),
+        ):
+            with self.subTest(field):
+                response = self.client.post("/competitions/hour-detective/submit/", self.form(**{field: value}))
+                self.assertContains(response, problem)
+        self.assertFalse(Ship.objects.exists())
+
+    def test_one_ship_in_flight_and_five_a_day(self):
+        self.sign_in()
+        make_ship(self.rsvp)
+        self.assertContains(self.client.get("/competitions/hour-detective/submit/"), "still being scored")
+        Ship.objects.update(status=Ship.SCORED)
+        for _ in range(4):
+            make_ship(self.rsvp, status=Ship.FAILED)
+        self.assertContains(self.client.get("/competitions/hour-detective/submit/"), "That&#x27;s your 5 ships for today.")
+        make_ship(self.rsvp, status=Ship.FAILED, error_code="runner_error")  # our fault: doesn't count
+        Ship.objects.filter(status=Ship.FAILED, error_code="").first().delete()
+        self.assertContains(self.client.get("/competitions/hour-detective/submit/"), "1 of 5 ships left today.")
+
+    def test_closed_week_takes_no_ships(self):
+        self.sign_in()
+        with mock.patch.object(haggle, "WEEK_1", week_over()):
+            self.client.post("/competitions/hour-detective/submit/", self.form())
+            self.assertContains(self.client.get("/competitions/hour-detective/submit/"), "Closed")
+        self.assertFalse(Ship.objects.exists())
+
+    # The runner API ----------------------------------------------------------------------------
+
+    def test_runner_api_hides_without_the_token(self):
+        make_key()
+        make_ship(self.rsvp)
+        for headers in ({}, {"HTTP_AUTHORIZATION": "Bearer wrong"}, {"HTTP_AUTHORIZATION": TOKEN}):
+            self.assertEqual(self.client.post("/runner/claim/", **headers).status_code, 404)
+            self.assertEqual(self.client.get("/runner/data/hour-detective/test.csv", **headers).status_code, 404)
+        with override_settings(RUNNER_TOKEN=""):
+            self.assertEqual(self.client.post("/runner/claim/", HTTP_AUTHORIZATION="Bearer ").status_code, 404)
+        self.assertEqual(Ship.objects.get().status, Ship.QUEUED)
+
+    def test_claim_waits_for_hidden_rows_then_hands_out_one_ship(self):
+        ship = make_ship(self.rsvp)
+        self.assertEqual(self.client.post("/runner/claim/", **AUTH).status_code, 204)  # no answer key yet
+        make_key()
+        job = self.client.post("/runner/claim/", json.dumps({"worker": "w1"}), content_type="application/json", **AUTH).json()
+        self.assertEqual((job["id"], job["repo_url"]), (ship.pk, ship.repo_url))
+        self.assertTrue(job["train_url"].endswith("/train.csv"))
+        self.assertEqual(job["run_seconds"], haggle.RUN_MINUTES * 60)
+        ship.refresh_from_db()
+        self.assertEqual((ship.status, ship.worker, ship.attempts), (Ship.RUNNING, "w1", 1))
+        self.assertEqual(self.client.post("/runner/claim/", **AUTH).status_code, 204)  # nothing else queued
+
+    def test_test_data_has_no_answers(self):
+        make_key()
+        data = self.client.get("/runner/data/hour-detective/test.csv", **AUTH).content.decode()
+        self.assertEqual(data.splitlines()[0], "project_id,num_commits,lines_of_code,project_category")
+        self.assertEqual(len(data.splitlines()), 111)
+
+    def test_good_predictions_are_scored(self):
+        make_key()
+        ship = make_ship(self.rsvp, status=Ship.RUNNING, attempts=1)
+        response = self.post_result({"id": ship.pk, "commit": "a" * 40, "seconds": 3.2, "predictions": predictions(), "log": "secret row 1"})
+        self.assertEqual(response.json(), {"status": "scored"})
+        ship.refresh_from_db()
+        self.assertEqual(ship.status, Ship.SCORED)
+        self.assertGreater(ship.public_score, 0)
+        self.assertGreater(ship.private_score, 0)
+        self.assertEqual(len(ship.demo), 10)
+        self.assertEqual(ship.demo["p500"], 5.0)
+        page = self.client.get(f"/ships/{ship.pk}/")
+        self.assertContains(page, "Can you beat this model?")
+        self.assertContains(page, '"truth": 502.0')
+        self.assertNotContains(page, "secret row 1")  # predict.py's output is staff only
+        self.assertContains(page, f"{ship.public_score:.4f}")
+        self.assertNotContains(page, f"{ship.private_score:.4f}")  # the final score waits for the close
+
+    def test_bad_predictions_fail_with_a_reason(self):
+        make_key()
+        ship = make_ship(self.rsvp, status=Ship.RUNNING, attempts=1)
+        self.post_result({"id": ship.pk, "predictions": predictions(drop=1)})
+        ship.refresh_from_db()
+        self.assertEqual((ship.status, ship.error_code), (Ship.FAILED, "bad_predictions"))
+        self.assertIn("109 rows but needs 110", ship.error)
+
+    def test_crash_detail_is_kept_only_when_it_has_the_safe_shape(self):
+        make_key()
+        for detail, shown in (("KeyError on line 12 of predict.py", "(KeyError on line 12 of predict.py)"),
+                              ("p001 has 37 commits and 4,000 lines", None)):
+            ship = make_ship(self.rsvp, status=Ship.RUNNING, attempts=1)
+            self.post_result({"id": ship.pk, "error": "crashed", "detail": detail})
+            ship.refresh_from_db()
+            self.assertEqual(ship.status, Ship.FAILED)
+            if shown:
+                self.assertIn(shown, ship.error)
+            else:
+                self.assertNotIn("p001", ship.error)
+
+    def test_failures_show_only_to_the_owner(self):
+        make_key()
+        ship = make_ship(self.rsvp, status=Ship.RUNNING, attempts=1)
+        self.post_result({"id": ship.pk, "error": "install_failed", "install_log": "ERROR: No matching distribution for tensorflaw"})
+        self.assertContains(self.client.get(f"/ships/{ship.pk}/"), "This ship didn't run.")
+        self.assertNotContains(self.client.get(f"/ships/{ship.pk}/"), "tensorflaw")
+        self.sign_in()
+        page = self.client.get(f"/ships/{ship.pk}/")
+        self.assertContains(page, "pip couldn&#x27;t install")
+        self.assertContains(page, "tensorflaw")
+
+    def test_unknown_codes_and_our_failures(self):
+        make_key()
+        ship = make_ship(self.rsvp, status=Ship.RUNNING, attempts=1)
+        self.post_result({"id": ship.pk, "error": "runner_error"})
+        ship.refresh_from_db()
+        self.assertEqual(ship.status, Ship.QUEUED)  # back in the queue
+        ship.status, ship.attempts = Ship.RUNNING, ships.MAX_ATTEMPTS
+        ship.save()
+        self.post_result({"id": ship.pk, "error": "<script>made up</script>"})
+        ship.refresh_from_db()
+        self.assertEqual((ship.status, ship.error_code), (Ship.FAILED, "runner_error"))
+        self.assertEqual(self.post_result({"id": ship.pk}).status_code, 404)  # not running any more
+        self.assertEqual(self.post_result({"id": "1 OR 1=1"}).status_code, 404)
+
+    def test_stuck_ships_go_back_or_give_up(self):
+        old = timezone.now() - timedelta(minutes=haggle.STUCK_MINUTES + 1)
+        retry = make_ship(self.rsvp, status=Ship.RUNNING, attempts=1, claimed_at=old)
+        give_up = make_ship(self.rsvp, status=Ship.RUNNING, attempts=ships.MAX_ATTEMPTS, claimed_at=old)
+        fresh = make_ship(self.rsvp, status=Ship.RUNNING, attempts=1, claimed_at=timezone.now())
+        ships.requeue_stuck()
+        statuses = {s.pk: s.status for s in Ship.objects.all()}
+        self.assertEqual(statuses, {retry.pk: Ship.QUEUED, give_up.pk: Ship.FAILED, fresh.pk: Ship.RUNNING})
+
+    def test_screenshot_is_served_as_an_image_only(self):
+        ship = make_ship(self.rsvp)
+        response = self.client.get(f"/ships/{ship.pk}/screenshot/")
+        self.assertEqual((response["Content-Type"], response.content), ("image/png", PNG))
+        self.assertEqual(response["Content-Security-Policy"], "default-src 'none'")
+
+    # Boards ------------------------------------------------------------------------------------
+
+    def test_board_shows_each_persons_best_ship_and_ties_go_earlier(self):
+        bob = RSVP.objects.create(email="b@example.com", name="Bob Builder", hca_id="ident!b", signed_in_at=timezone.now())
+        make_ship(self.rsvp, status=Ship.SCORED, public_score=0.70, private_score=0.60)
+        best = make_ship(self.rsvp, status=Ship.SCORED, public_score=0.65, private_score=0.75)
+        make_ship(bob, status=Ship.SCORED, public_score=0.65, private_score=0.62)
+        make_ship(bob, status=Ship.FAILED)
+        entries = ships_board("public")
+        self.assertEqual([(e.handle, e.score, e.entries) for e in entries], [("Ada", 0.65, 2), ("Bob", 0.65, 1)])
+        self.assertEqual(entries[0].ship_id, best.pk)
+        final = ships_board("private")  # the same best-live ships, ranked by their final scores
+        self.assertEqual([(e.handle, e.score, e.delta) for e in final], [("Bob", 0.62, 1), ("Ada", 0.75, -1)])
+        board = self.client.get("/competitions/hour-detective/leaderboard/")
+        self.assertContains(board, f'href="/ships/{best.pk}/"')
+        self.assertNotContains(board, "0.7500")
+
+
+def ships_board(board):
+    from .leaderboard import standings
+
+    return standings(competition(), board)

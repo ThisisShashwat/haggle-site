@@ -1,0 +1,124 @@
+"""The answer key, predictions and RMSLE, as plain Python on CSV text. No pandas, so the web server stays small.
+
+Every error is an Invalid with a sentence for the person who has to fix it. None quotes a value from the hidden
+rows or says which rows are public.
+"""
+
+import csv
+import io
+import math
+import random
+
+MAX_PREDICTION_BYTES = 2 * 2**20
+
+
+class Invalid(ValueError):
+    """Something wrong with an upload or a predictions file, worded for whoever has to fix it."""
+
+
+def build_key(hidden_text, demo_text, competition, public_share, rng=None):
+    """Check the two staff uploads and return what AnswerKey stores, as text:
+    features (test.csv for the runner: hidden and demo rows shuffled, label columns gone), answers (id, target,
+    public) and demo (the demo rows as given). The public part is drawn with system randomness and never kept
+    anywhere else, so nobody can replay it."""
+    rng = rng or random.SystemRandom()
+    id_col, target = competition.id_column, competition.target_column
+    hidden_header, hidden = _table(hidden_text, "The hidden file", (id_col, target))
+    demo_header, demo = _table(demo_text, "The demo file", (id_col, target))
+    feature_header = [c for c in hidden_header if c not in competition.label_columns]
+    missing = [c for c in feature_header if c not in demo_header]
+    if missing:
+        raise Invalid(f"The demo file lacks columns the hidden file has: {', '.join(missing[:5])}.")
+    ids = [row[id_col] for row in hidden + demo]
+    if len(set(ids)) != len(ids) or "" in ids:
+        raise Invalid(f"Every {id_col} must be filled in and appear once across both files.")
+    for row in hidden + demo:
+        if _hours(row[target]) is None:
+            raise Invalid(f"Every {target} must be a number of 0 or more.")
+
+    public = set(rng.sample(sorted(r[id_col] for r in hidden), round(len(hidden) * public_share / 100)))
+    features = [[row[c] for c in feature_header] for row in hidden + demo]
+    rng.shuffle(features)
+    return {
+        "features": _csv([feature_header] + features),
+        "answers": _csv([["id", "target", "public"]] + [[r[id_col], r[target], int(r[id_col] in public)] for r in hidden]),
+        "demo": _csv([demo_header] + [[row[c] for c in demo_header] for row in demo]),
+        "hidden_rows": len(hidden),
+        "demo_rows": len(demo),
+    }
+
+
+def read_answers(text):
+    """{id: (target, is_public)} from the stored answers."""
+    return {row["id"]: (float(row["target"]), row["public"] == "1") for row in csv.DictReader(io.StringIO(text))}
+
+
+def read_demo(text):
+    return list(csv.DictReader(io.StringIO(text)))
+
+
+def read_predictions(data, expected_ids, id_column, target_column):
+    """{id: hours} from a ship's predictions.csv (bytes), checked against the ids in test.csv."""
+    if len(data) > MAX_PREDICTION_BYTES:
+        raise Invalid(f"predictions.csv is bigger than {MAX_PREDICTION_BYTES // 2**20} MB. It should hold only {id_column} and {target_column}.")
+    try:
+        text = data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        raise Invalid("predictions.csv is not UTF-8 text.") from None
+    header, rows = _table(text, "predictions.csv", (id_column, target_column))
+    if sorted(header) != sorted([id_column, target_column]):
+        raise Invalid(f"predictions.csv must have exactly two columns, {id_column} and {target_column}. It has {len(header)}: {', '.join(header)[:120]}.")
+    if len(rows) != len(expected_ids):
+        raise Invalid(f"predictions.csv has {len(rows)} rows but needs {len(expected_ids)}, one for every project in test.csv.")
+    guesses = {row[id_column]: _hours(row[target_column]) for row in rows}
+    if set(guesses) != set(expected_ids):
+        raise Invalid(f"The {id_column} values in predictions.csv don't match test.csv. Copy them from test.csv, one row each.")
+    if any(g is None for g in guesses.values()):
+        raise Invalid(f"Every {target_column} must be a number of 0 or more. Some are empty, text, negative, NaN or infinite.")
+    return guesses
+
+
+def rmsle(pairs):
+    """Root mean squared log error of (guess, truth) pairs: how many times off a guess is, on average."""
+    return math.sqrt(sum((math.log1p(g) - math.log1p(t)) ** 2 for g, t in pairs) / len(pairs))
+
+
+def score(guesses, answers):
+    """(public score, final score) of a ship's guesses."""
+    parts = {True: [], False: []}
+    for project, (truth, public) in answers.items():
+        parts[public].append((guesses[project], truth))
+    return rmsle(parts[True]), rmsle(parts[False])
+
+
+def _table(text, what, required):
+    """(header, rows as dicts) of a CSV that must contain the `required` columns, every row the header's length."""
+    try:
+        rows = [row for row in csv.reader(io.StringIO(text)) if row]
+    except csv.Error:
+        raise Invalid(f"{what} could not be read as a CSV.") from None
+    if not rows:
+        raise Invalid(f"{what} is empty. It needs a header row and one row per project.")
+    header = [name.strip() for name in rows[0]]
+    for column in required:
+        if column not in header:
+            raise Invalid(f"{what} has no {column} column.")
+    if len(set(header)) != len(header):
+        raise Invalid(f"{what} has the same column name twice.")
+    if any(len(row) != len(header) for row in rows[1:]):
+        raise Invalid(f"Some rows in {what} have a different number of values than the header row.")
+    return header, [{name: value.strip() for name, value in zip(header, row)} for row in rows[1:]]
+
+
+def _hours(value):
+    try:
+        number = float(value)
+    except ValueError:
+        return None
+    return number if math.isfinite(number) and number >= 0 else None
+
+
+def _csv(rows):
+    out = io.StringIO()
+    csv.writer(out, lineterminator="\n").writerows(rows)
+    return out.getvalue()

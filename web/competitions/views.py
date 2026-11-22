@@ -96,15 +96,24 @@ def current_leaderboard(request):
     return redirect("leaderboard", slug=catalog.current().slug)
 
 
-def detail(request, slug, tab="overview"):
+def competition_or_404(slug):
     competition = catalog.get(slug)
     if competition is None:
         raise Http404("No such competition")
-    nav = "leaderboard" if tab == "leaderboard" else "competitions"
-    context = {"nav": nav, "competition": competition, "tab": tab,
-               "daily_limit": haggle.SUBMISSIONS_PER_DAY, "fee_hours": haggle.WEEKLY_FEE_HOURS,
-               "podium_unlock": haggle.PODIUM_UNLOCK_HOURS, "shipping_opens": haggle.SHIPPING_OPENS,
-               "data_repo": haggle.DATA_REPO}
+    return competition
+
+
+def tab_context(competition, tab):
+    """What every competition tab's template needs."""
+    return {"nav": "leaderboard" if tab == "leaderboard" else "competitions", "competition": competition, "tab": tab,
+            "daily_limit": haggle.SUBMISSIONS_PER_DAY, "fee_hours": haggle.WEEKLY_FEE_HOURS,
+            "podium_unlock": haggle.PODIUM_UNLOCK_HOURS, "shipping_opens": haggle.SHIPPING_OPENS,
+            "data_repo": haggle.DATA_REPO}
+
+
+def detail(request, slug, tab="overview"):
+    competition = competition_or_404(slug)
+    context = tab_context(competition, tab)
     if tab == "leaderboard":
         context |= _leaderboard_context(request, competition)
         context["target"] = _hours_target(leaderboard.community_hours(competition))
@@ -153,5 +162,5 @@ def _leaderboard_context(request, competition):
         "boards": boards,
         "board": board,
         "player": player,
-        "entries": [e for e in entries if player in e.handle],
+        "entries": [e for e in entries if player in e.handle.lower()],
     }

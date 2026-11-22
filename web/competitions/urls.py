@@ -1,9 +1,15 @@
 from django.urls import path
 from django.views.generic import TemplateView
 
-from . import views
+from . import runner_api, ship_views, views
 
 urlpatterns = [
+    path("ships/<int:pk>/", ship_views.ship, name="ship"),
+    path("ships/<int:pk>/screenshot/", ship_views.screenshot, name="ship_screenshot"),
+    path("competitions/<slug:slug>/submit/", ship_views.submit, name="submit"),
+    path("runner/claim/", runner_api.claim, name="runner_claim"),
+    path("runner/result/", runner_api.result, name="runner_result"),
+    path("runner/data/<slug:slug>/test.csv", runner_api.test_data, name="runner_test_data"),
     path("", views.home, name="home"),
     path("prizes/", views.prizes, name="prizes"),
     path("shop/", views.shop, name="shop"),
@@ -16,5 +22,5 @@ urlpatterns = [
     path("competitions/<slug:slug>/", views.detail, name="overview"),
 ]
 
-for tab in ("data", "leaderboard", "rules", "submit"):
+for tab in ("data", "leaderboard", "rules"):
     urlpatterns.append(path(f"competitions/<slug:slug>/{tab}/", views.detail, {"tab": tab}, name=tab))

@@ -1,0 +1,145 @@
+"""Moving a ship along: submit (queued), claim (a runner takes it), finish (scored or failed), and the boards.
+
+A runner reports an outcome code, never free text, so nothing it relays from a participant's code can reach a page.
+The one exception is a crash's detail, which the runner builds from a fixed list of exception names and a line number.
+"""
+
+import gzip
+import re
+from datetime import datetime, time, timedelta
+from datetime import timezone as dt_timezone
+
+from django.db.models import F
+from django.utils import timezone
+
+from config import haggle
+
+from . import scoring
+from .models import AnswerKey, Ship
+
+MAX_ATTEMPTS = 3  # a ship the runner loses this many times fails instead of going back in the queue
+LOG_CHARS = 20_000
+
+MESSAGES = {
+    "clone_failed": "We couldn't clone your repo. Check that it's public and that the link is right.",
+    "no_predict": "Your repo has no predict.py at the top level.",
+    "install_failed": "pip couldn't install your requirements.txt. The end of its output is below.",
+    "install_timeout": f"Cloning your repo and installing requirements.txt took longer than {haggle.INSTALL_MINUTES} minutes.",
+    "crashed": "predict.py stopped with an error{detail}. Run it on your computer first: save a few rows of train.csv "
+               "without the hours columns as test.csv, then run python predict.py.",
+    "timeout": f"predict.py ran longer than {haggle.RUN_MINUTES} minutes.",
+    "out_of_memory": f"predict.py used more than {haggle.RUN_MEMORY} of memory.",
+    "no_predictions": "predict.py finished but didn't write predictions.csv next to itself.",
+    "runner_error": "Something broke on our side, not yours. Ship again, and tell us in #haggle-help if it keeps happening.",
+}
+DETAIL = re.compile(r"[A-Za-z]{1,40}( on line \d{1,6} of predict\.py)?")
+
+
+def day_start(now=None):
+    now = now or timezone.now()
+    return datetime.combine(now.astimezone(dt_timezone.utc).date(), time.min, tzinfo=dt_timezone.utc)
+
+
+def ships_today(rsvp, competition):
+    """Ships that count against today's limit. Ships that broke on our side don't count."""
+    return (Ship.objects.filter(rsvp=rsvp, competition=competition.slug, created__gte=day_start())
+            .exclude(error_code="runner_error").count())
+
+
+def why_not(rsvp, competition):
+    """Why this person can't ship right now, or None if they can."""
+    if haggle.SHIPPING_OPENS:
+        return f"Shipping opens {haggle.SHIPPING_OPENS}."
+    if competition.status != "active":
+        return "Shipping is closed for this week." if competition.status == "finished" else "This week hasn't started."
+    if rsvp is None:
+        return "Join haggle to ship."
+    if Ship.objects.filter(rsvp=rsvp, competition=competition.slug, status__in=[Ship.QUEUED, Ship.RUNNING]).exists():
+        return "Your last ship is still being scored. Ship again once it's done."
+    if ships_today(rsvp, competition) >= haggle.SUBMISSIONS_PER_DAY:
+        return f"That's your {haggle.SUBMISSIONS_PER_DAY} ships for today. More at midnight UTC."
+    return None
+
+
+def submit(rsvp, competition, data):
+    """Queue a ship from a valid ShipForm's cleaned data, and keep the leaderboard name they picked."""
+    if rsvp.display_name != data["display_name"]:
+        rsvp.display_name = data["display_name"]
+        rsvp.save(update_fields=["display_name"])
+    screenshot, kind = data["screenshot"]
+    return Ship.objects.create(
+        competition=competition.slug, rsvp=rsvp, repo_url=data["repo_url"], description=data["description"],
+        screenshot=screenshot, screenshot_type=kind, hackatime_project=data["hackatime_project"], lapse=data["lapse"],
+    )
+
+
+def requeue_stuck(now=None):
+    """Ships a runner took and never reported on: back in the queue, or failed after MAX_ATTEMPTS."""
+    now = now or timezone.now()
+    stuck = Ship.objects.filter(status=Ship.RUNNING, claimed_at__lt=now - timedelta(minutes=haggle.STUCK_MINUTES))
+    stuck.filter(attempts__gte=MAX_ATTEMPTS).update(
+        status=Ship.FAILED, error_code="runner_error", error=MESSAGES["runner_error"], finished_at=now)
+    stuck.update(status=Ship.QUEUED)
+
+
+def claim(worker):
+    """The oldest queued ship whose week has hidden rows, now marked running for this worker; None if none.
+    The update only succeeds if the ship is still queued, so two runners never take the same ship."""
+    requeue_stuck()
+    ready = AnswerKey.objects.values_list("competition", flat=True)
+    for pk in Ship.objects.filter(status=Ship.QUEUED, competition__in=ready).order_by("created").values_list("pk", flat=True)[:10]:
+        taken = Ship.objects.filter(pk=pk, status=Ship.QUEUED).update(
+            status=Ship.RUNNING, worker=worker[:60], claimed_at=timezone.now(), attempts=F("attempts") + 1)
+        if taken:
+            return Ship.objects.get(pk=pk)
+    return None
+
+
+def finish(ship, report, competition):
+    """Apply a runner's report (a dict) to a running ship: score its predictions, or record why it failed."""
+    code = report.get("error") or ""
+    ship.commit = str(report.get("commit", ""))[:40]
+    ship.seconds = _number(report.get("seconds"))
+    ship.install_log = str(report.get("install_log", ""))[-LOG_CHARS:]
+    ship.log = str(report.get("log", ""))[-LOG_CHARS:]
+    ship.finished_at = timezone.now()
+    if code == "runner_error" and ship.attempts < MAX_ATTEMPTS:
+        ship.status, ship.finished_at = Ship.QUEUED, None
+    elif code:
+        _fail(ship, code if code in MESSAGES else "runner_error", str(report.get("detail", "")))
+    else:
+        ship.predictions = gzip.compress(str(report.get("predictions", "")).encode())
+        rescore(ship, competition, save=False)
+    ship.save()
+
+
+def rescore(ship, competition, save=True):
+    """Score a ship's stored predictions against the hidden rows as they are now."""
+    key = AnswerKey.objects.get(competition=ship.competition)
+    answers = scoring.read_answers(key.answers_csv())
+    demo = {row[competition.id_column] for row in scoring.read_demo(key.demo_csv())}
+    try:
+        guesses = scoring.read_predictions(gzip.decompress(bytes(ship.predictions)), set(answers) | demo,
+                                           competition.id_column, competition.target_column)
+    except scoring.Invalid as problem:
+        ship.status, ship.error_code, ship.error = Ship.FAILED, "bad_predictions", str(problem)
+        ship.public_score = ship.private_score = None
+        ship.demo = {}
+    else:
+        ship.public_score, ship.private_score = scoring.score(guesses, answers)
+        ship.demo = {project: round(guesses[project], 2) for project in demo}
+        ship.status, ship.error_code, ship.error = Ship.SCORED, "", ""
+    if save:
+        ship.save()
+
+
+def _fail(ship, code, detail):
+    detail = f" ({detail})" if code == "crashed" and DETAIL.fullmatch(detail) else ""
+    ship.status, ship.error_code, ship.error = Ship.FAILED, code, MESSAGES[code].format(detail=detail)
+
+
+def _number(value):
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None

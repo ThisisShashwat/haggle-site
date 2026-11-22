@@ -68,12 +68,18 @@ class RSVP(models.Model):
     ysws_eligible = models.BooleanField(null=True)
     signed_in_at = models.DateTimeField(null=True, blank=True)
     slack_joined_at = models.DateTimeField(null=True, blank=True)
+    display_name = models.CharField(max_length=30, blank=True, help_text="Their name on the leaderboard, picked when they ship.")
 
     class Meta:
         verbose_name = "RSVP"
 
     def __str__(self):
         return self.name or self.email
+
+    @property
+    def board_name(self):
+        """What the leaderboard shows: the name they picked, else their first name. Never the email."""
+        return self.display_name or (self.name.split(" ")[0] if self.name else "Anonymous")
 
 
 def signed_up_count():

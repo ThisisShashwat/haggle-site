@@ -61,7 +61,7 @@ class Week1Pages(TestCase):
         self.assertContains(rules, "Hackatime is required")
         self.assertContains(rules, "https://lapse.hackclub.com")
         ship = self.client.get("/competitions/hour-detective/submit/")
-        for text in ("What we run", "project_id,hours_spent", "Shipping opens Monday 23 Nov.", "Playable URL", "Screenshot", "Hackatime project", "Lapse timelapses"):
+        for text in ("What we run", "project_id,hours_spent", "Join haggle to ship.", "No playable URL to make", "Screenshot", "Hackatime project", "Lapse timelapses"):
             self.assertContains(ship, text)
 
     def test_hidden_podium_marks_leak_nothing(self):

@@ -1,0 +1,5 @@
+<c-vars ship />
+{% if ship.status == "scored" %}<span class="badge badge-soft badge-success">Scored</span>
+{% elif ship.status == "failed" %}<span class="badge badge-soft badge-error">Failed</span>
+{% elif ship.status == "running" %}<span class="badge badge-soft badge-info"><span class="loading loading-spinner loading-xs"></span> Running</span>
+{% else %}<span class="badge badge-soft">Queued</span>{% endif %}

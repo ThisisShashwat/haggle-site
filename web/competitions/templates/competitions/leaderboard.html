@@ -65,7 +65,7 @@
           {% if e.delta %}{{ e.delta|stringformat:"+d" }}{% else %}={% endif %}
         </td>
         {% endif %}
-        <td><span class="flex items-center gap-3"><c-avatar :handle="e.handle" />{{ e.handle }}</span></td>
+        <td><a href="{% url 'ship' e.ship_id %}" class="flex items-center gap-3 hover:underline"><c-avatar :handle="e.handle" />{{ e.handle }}</a></td>
         <td class="text-right font-bold tabular-nums">{{ e.score|floatformat:4 }}</td>
         <td class="text-right tabular-nums">{{ e.entries }}</td>
         <td class="text-right whitespace-nowrap text-base-content/60">{{ e.last_at|date:"M j" }}</td>

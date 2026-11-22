@@ -4,49 +4,60 @@
 {% if competition.status == "finished" %}
 <div role="alert" class="alert alert-soft">{% icon "clock" "size-5" %} Closed</div>
 {% else %}
-{% if shipping_opens %}
-<div role="note" class="mb-8 flex items-center gap-3 rounded-box border border-base-300 bg-base-200 p-4">
+{% if blocked %}
+<div role="note" class="mb-8 flex flex-wrap items-center gap-3 rounded-box border border-base-300 bg-base-200 p-4">
   {% icon "private" "size-6 text-base-content/50" %}
-  <p><b>Shipping opens {{ shipping_opens }}.</b> Build your model now, ship it then.</p>
+  <p class="flex-1"><b>{{ blocked }}</b>{% if shipping_opens %} Build your model now, ship it then.{% endif %}</p>
+  {% if not me %}<a href="{% url 'join' %}?next={{ request.get_full_path|urlencode }}" class="btn btn-primary btn-sm">Join</a>{% endif %}
 </div>
 {% endif %}
 <div class="grid gap-10 lg:grid-cols-[1fr_340px]">
-  <form class="min-w-0" onsubmit="return false">
-    <fieldset disabled class="space-y-6">
+  <form class="min-w-0" method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div role="alert" class="alert alert-error mb-6">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+    <fieldset {% if blocked %}disabled{% endif %} class="space-y-6">
       <label class="block">
         <span class="font-bold">GitHub repo</span>
-        <span class="input mt-2 w-full">{% icon "github" "size-5 opacity-50" %}<input type="url" name="repo" placeholder="https://github.com/you/hour-detective"></span>
+        <span class="input mt-2 w-full {% if form.repo_url.errors %}input-error{% endif %}">{% icon "github" "size-5 opacity-50" %}<input type="url" name="repo_url" value="{{ form.repo_url.value|default:'' }}" placeholder="https://github.com/you/hour-detective" required></span>
+        {% for e in form.repo_url.errors %}<span class="mt-1 block text-sm text-error">{{ e }}</span>{% endfor %}
         <span class="mt-1 block text-sm text-base-content/60">Public, with a <code>predict.py</code> at the top, and a commit at least every 60 minutes of coding.</span>
       </label>
       <label class="block">
-        <span class="font-bold">Playable URL</span>
-        <span class="input mt-2 w-full">{% icon "external" "size-5 opacity-50" %}<input type="url" name="demo" placeholder="https://hour-detective.vercel.app"></span>
-        <span class="mt-1 block text-sm text-base-content/60">A web page anyone can try your model on, hosted on Nest, Railway or Vercel. Streamlit, Render and notebooks don't count (<a href="https://hackclub.gitbook.io/ysws-project-submission-guidelines/BLBRN8LIfoCZhFV6oMNR" target="_blank" rel="noopener" class="link">rules</a>). <a href="{% url 'guide' 'host' %}" class="link">How to host it</a>.</span>
+        <span class="font-bold">Your name on the leaderboard</span>
+        <input type="text" name="display_name" value="{{ form.display_name.value|default:'' }}" maxlength="30" class="input mt-2 w-full {% if form.display_name.errors %}input-error{% endif %}" required>
+        {% for e in form.display_name.errors %}<span class="mt-1 block text-sm text-error">{{ e }}</span>{% endfor %}
       </label>
       <label class="block">
         <span class="font-bold">Description</span>
-        <textarea name="description" rows="4" class="textarea mt-2 w-full" placeholder="What did you build? What did you try, and what worked?"></textarea>
+        <textarea name="description" rows="4" class="textarea mt-2 w-full {% if form.description.errors %}textarea-error{% endif %}" placeholder="What did you build? What did you try, and what worked?" required>{{ form.description.value|default:'' }}</textarea>
+        {% for e in form.description.errors %}<span class="mt-1 block text-sm text-error">{{ e }}</span>{% endfor %}
       </label>
       <label class="block">
         <span class="font-bold">Screenshot</span>
-        <input type="file" name="screenshot" accept="image/*" class="file-input mt-2 w-full">
+        <input type="file" name="screenshot" accept="image/png,image/jpeg,image/webp" class="file-input mt-2 w-full {% if form.screenshot.errors %}file-input-error{% endif %}" required>
+        {% for e in form.screenshot.errors %}<span class="mt-1 block text-sm text-error">{{ e }}</span>{% endfor %}
+        <span class="mt-1 block text-sm text-base-content/60">Your code or notebook running. PNG, JPEG or WebP.</span>
       </label>
       <label class="block">
         <span class="font-bold">Hackatime project</span>
-        <span class="input mt-2 w-full">{% icon "clock" "size-5 opacity-50" %}<input type="text" name="hackatime_project" placeholder="hour-detective"></span>
+        <span class="input mt-2 w-full {% if form.hackatime_project.errors %}input-error{% endif %}">{% icon "clock" "size-5 opacity-50" %}<input type="text" name="hackatime_project" value="{{ form.hackatime_project.value|default:'' }}" placeholder="hour-detective" required></span>
+        {% for e in form.hackatime_project.errors %}<span class="mt-1 block text-sm text-error">{{ e }}</span>{% endfor %}
         <span class="mt-1 block text-sm text-base-content/60">Required. The project name in Hackatime: hours it didn't track don't count.</span>
       </label>
       <label class="block">
         <span class="font-bold">Lapse timelapses</span>
-        <textarea name="lapse" rows="2" class="textarea mt-2 w-full" placeholder="https://lapse.hackclub.com/..."></textarea>
+        <textarea name="lapse" rows="2" class="textarea mt-2 w-full {% if form.lapse.errors %}textarea-error{% endif %}" placeholder="https://lapse.hackclub.com/...">{{ form.lapse.value|default:'' }}</textarea>
+        {% for e in form.lapse.errors %}<span class="mt-1 block text-sm text-error">{{ e }}</span>{% endfor %}
         <span class="mt-1 block text-sm text-base-content/60">Your backup if Hackatime missed notebook time. One link per line.</span>
       </label>
-    </fieldset>
-    <div class="mt-8">
-      <div class="tooltip" data-tip="{% if shipping_opens %}Opens {{ shipping_opens }}{% elif competition.status == 'upcoming' %}Opens at launch{% else %}Coming soon{% endif %}">
-        <button type="submit" class="btn btn-primary btn-lg" disabled>{% icon "cloud-upload" "size-5" %} Ship</button>
+      <div class="flex gap-3 rounded-box bg-base-200 p-4 text-sm">
+        {% icon "external" "mt-0.5 size-5 shrink-0 text-primary" %}
+        <p><b>No playable URL to make.</b> Once your ship is scored, it gets its own page where anyone can play detective against your model. That page is your playable link.</p>
       </div>
-      <p class="mt-2 text-sm text-base-content/60">{{ daily_limit }} ships a day. Scored in minutes.</p>
+    </fieldset>
+    <div class="mt-8 flex flex-wrap items-center gap-4">
+      <button type="submit" class="btn btn-primary btn-lg" {% if blocked %}disabled{% endif %}>{% icon "cloud-upload" "size-5" %} Ship</button>
+      <p class="text-sm text-base-content/60">{% if me and left_today is not None %}{{ left_today }} of {{ daily_limit }} ships left today. {% else %}{{ daily_limit }} ships a day. {% endif %}Scored in a few minutes.</p>
     </div>
   </form>
 
@@ -56,9 +67,30 @@
       <p>A <code>predict.py</code> at the top of your repo. It finds <code>train.csv</code> and <code>test.csv</code> next to it and writes <code>predictions.csv</code>:</p>
       <pre class="rounded-lg bg-neutral px-4 py-3 text-neutral-content"><code>{{ competition.id_column }},{{ competition.target_column }}
 3f9a1c0b2e,12.5</code></pre>
-      <p class="text-base-content/70">One row for each of the {{ competition.test_rows|intcomma }} projects. No internet, 10 minutes max. pandas, scikit-learn, XGBoost, LightGBM and CatBoost are there; anything else goes in <code>requirements.txt</code>.</p>
+      <p class="text-base-content/70">One row for each project in <code>test.csv</code>. No internet while it runs, {{ runner.minutes }} minutes and {{ runner.memory }} max, CPU only.</p>
+      <p class="text-base-content/70">Python {{ runner.python }} with {% for name, version in runner.packages %}{{ name }} {{ version }}{% if not forloop.last %}, {% endif %}{% endfor %} installed. Anything else goes in <code>requirements.txt</code> (installed with internet first, {{ runner.install_minutes }} minutes max). Save your model with the same scikit-learn version, or pin yours in <code>requirements.txt</code>.</p>
+      <a href="{% url 'guide' 'first-ship' %}" class="link font-bold">Your first ship</a>
     </div>
   </aside>
 </div>
+
+{% if mine %}
+<h2 class="mt-14 text-xl font-bold">Your ships</h2>
+<div class="mt-4 overflow-x-auto rounded-box border border-base-300">
+  <table class="table">
+    <thead><tr><th>Ship</th><th>Status</th><th class="text-right">Live {{ competition.metric.name }}</th><th>Shipped</th></tr></thead>
+    <tbody>
+      {% for s in mine %}
+      <tr class="hover:bg-base-200">
+        <td><a href="{% url 'ship' s.pk %}" class="link font-bold">#{{ s.pk }}</a>{% if s.commit %} <span class="font-mono text-xs text-base-content/50">{{ s.short_commit }}</span>{% endif %}</td>
+        <td><c-ship-status :ship="s" />{% if s.error %}<span class="mt-1 block max-w-md text-xs text-base-content/60">{{ s.error|truncatechars:140 }}</span>{% endif %}</td>
+        <td class="text-right font-bold tabular-nums">{% if s.public_score is not None %}{{ s.public_score|floatformat:4 }}{% else %}-{% endif %}</td>
+        <td class="whitespace-nowrap text-base-content/60">{{ s.created|date:"M j, H:i" }} UTC</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
 {% endif %}
 {% endblock %}

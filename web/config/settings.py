@@ -137,3 +137,6 @@ DASHBOARD_ADMINS = {a.strip().lower() if "@" in a else a.strip() for a in os.env
 SLACK_BOT_TOKEN = os.environ.get("SLACK_BOT_TOKEN", "")
 SLACK_CHANNELS = [c for c in os.environ.get("SLACK_CHANNELS", "").split(",") if c]
 SLACK_LOG_CHANNEL = os.environ.get("SLACK_LOG_CHANNEL", "")
+
+# The ship runner (docs/17-runner.md) authenticates with this shared secret. Unset: the runner API answers 404.
+RUNNER_TOKEN = os.environ.get("RUNNER_TOKEN", "")

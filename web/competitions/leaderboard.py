@@ -1,20 +1,18 @@
-"""Mock standings, seeded by slug so they never change. The backend replaces this with real scores."""
+"""Standings from scored ships: each person's best live ship. Everyone's hours are still made up locally."""
 
 import random
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime
 
 from django.conf import settings
-from django.utils import timezone
 
-ADJECTIVES = "brave sleepy quiet feral tiny loud lucky salty cosmic polite rusty sneaky spicy turbo humble".split()
-NOUNS = "tensor kernel gradient neuron pancake goblin otter compiler falcon raccoon lemur epoch walrus bagel logit".split()
+from .models import Ship
 
 
 @dataclass
 class Entry:
     handle: str
-    skill: float
+    ship_id: int
     entries: int
     last_at: datetime
     score: float = 0
@@ -34,32 +32,35 @@ def community_hours(competition):
 
 
 def standings(competition, board):
-    """Made-up players in local previews only; empty on the live site until the backend scores real ships."""
-    rng = random.Random(competition.slug)
-    players = _players(competition, rng)
-    _rank(players, competition, random.Random(f"{competition.slug}:public"))
+    """One row per person: their best ship on the live (public) score, ties to the earlier ship. The final board
+    ranks that same ship by its final score, as the rules say."""
+    best, counts, last = {}, {}, {}
+    for ship in Ship.objects.filter(competition=competition.slug, status=Ship.SCORED).select_related("rsvp").order_by("created"):
+        person = ship.rsvp_id
+        counts[person] = counts.get(person, 0) + 1
+        last[person] = ship.created
+        if person not in best or _better(ship.public_score, best[person].public_score, competition):
+            best[person] = ship
+    entries = [Entry(s.rsvp.board_name, s.pk, counts[p], last[p], s.public_score) for p, s in best.items()]
+    shipped_at = {s.pk: s.created for s in best.values()}
+    _rank(entries, competition, shipped_at)
     if board == "private":
-        public_rank = {p.handle: p.rank for p in players}
-        _rank(players, competition, random.Random(f"{competition.slug}:private"))
-        for p in players:
-            p.delta = public_rank[p.handle] - p.rank
-    return sorted(players, key=lambda p: p.rank)
+        public_rank = {e.ship_id: e.rank for e in entries}
+        finals = {s.pk: s.private_score for s in best.values()}
+        for e in entries:
+            e.score = finals[e.ship_id]
+        _rank(entries, competition, shipped_at)
+        for e in entries:
+            e.delta = public_rank[e.ship_id] - e.rank
+    return entries
 
 
-def _players(competition, rng):
-    handles = [f"{a}-{n}" for a in ADJECTIVES for n in NOUNS]
-    rng.shuffle(handles)
-    window = (min(timezone.now(), competition.closes_at) - competition.opens_at).total_seconds()
-    return [
-        Entry(h, rng.betavariate(2.2, 3.4), rng.randint(1, 20), competition.opens_at + timedelta(seconds=window * rng.random()))
-        for h in handles[:competition.participants if settings.DEBUG else 0]
-    ]
+def _better(a, b, competition):
+    return a > b if competition.metric.higher_is_better else a < b
 
 
-def _rank(players, competition, rng):
-    m = competition.metric
-    for p in players:
-        p.score = m.baseline + (m.ceiling - m.baseline) * min(1, max(0, p.skill + rng.uniform(-0.03, 0.03)))
-    players.sort(key=lambda p: p.score, reverse=m.higher_is_better)
-    for i, p in enumerate(players, start=1):
-        p.rank = i
+def _rank(entries, competition, shipped_at):
+    sign = -1 if competition.metric.higher_is_better else 1
+    entries.sort(key=lambda e: (sign * e.score, shipped_at[e.ship_id]))
+    for i, e in enumerate(entries, start=1):
+        e.rank = i

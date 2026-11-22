@@ -49,6 +49,8 @@ class Competition:
     participants: int = 0  # people who joined haggle (signed-in sign-ups)
     submissions: int = 0
     beginner: bool = False  # shows a "Beginner friendly" tag
+    label_columns: tuple[str, ...] = ()  # columns train.csv has and test.csv lacks: the target and its variants
+    demo_columns: tuple[tuple[str, str], ...] = ()  # (column, label) the playable page shows for each demo project
 
     @property
     def status(self):
@@ -111,6 +113,11 @@ def all_competitions():
             kind="Tabular regression", tags=("Tabular", "Regression"),
             metric=Metric("RMSLE", False, 0.97, 0.60),  # median guess 0.967, plain boosting 0.669 (2026-11-20)
             id_column="project_id", target_column="hours_spent", test_rows=500,
+            label_columns=("hours_spent", "log_hours", "hours_bucket"),
+            demo_columns=(("project_category", "Kind"), ("primary_language", "Language"), ("num_commits", "Commits"),
+                          ("active_commit_days", "Days with commits"), ("lines_of_code", "Lines of code"),
+                          ("num_source_files", "Source files"), ("readme_word_count", "README words"),
+                          ("url_is_live", "Demo link works")),
             files=(DataFile("train.csv", "4,500 real projects and their hours", _release("hour-detective", "train.csv")),),
             participants=137 if settings.DEBUG else signed_up_count(), submissions=_made_up(642), beginner=True, **_dates(haggle.WEEK_1),
         ),

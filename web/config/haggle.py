@@ -10,8 +10,21 @@ LAUNCHED = True  # launched 2026-11-20 (Shashwat). False: the site only collects
 RSVP_GOAL = 200  # before launch: the home page bar fills up to this, and the FAQ names it
 DATA_REPO = "https://github.com/ThisisShashwat/haggle-data"  # public: each week's data as release assets (2026-11-21)
 WEEK_1 = ("2026-11-20 00:00", "2026-11-29 23:59")  # UTC: Week 1 opens at launch, closes Sunday night (Shashwat, 2026-11-20)
-SUBMISSIONS_PER_DAY = 5  # shown in the rules
-SHIPPING_OPENS = "Monday 23 Nov"  # the Ship tab stays locked and says when it opens; set None once ships work (Shashwat, 2026-11-20)
+SUBMISSIONS_PER_DAY = 5  # ships a day per person, reset at midnight UTC; shown in the rules
+SHIPPING_OPENS = None  # a date like "Monday 23 Nov" locks the Ship tab and says when it opens; None once ships work (runner branch, 2026-11-22)
+
+# Ships and the runner (docs/17-runner.md) ------------------------------------------------------
+
+PUBLIC_SHARE = 30  # percent of the hidden rows behind the live board; the rest decide the final board
+SHIP_REPO_PATTERN = r"https://github\.com/[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}"  # the only repos we clone
+RUN_MINUTES = 10  # predict.py must finish within this (the runner enforces it; pages show it)
+INSTALL_MINUTES = 5  # cloning plus pip install of requirements.txt
+RUN_MEMORY = "2 GB"  # shown on the Ship tab; the runner's RUN_MEMORY env sets the real limit
+STUCK_MINUTES = 30  # a ship running longer than this goes back in the queue (the runner died)
+SCREENSHOT_MAX_MB = 3
+# What the runner image has installed, shown on the Ship tab. Must match runner/image/requirements.txt.
+RUNNER_PYTHON = "3.13"
+RUNNER_PACKAGES = (("pandas", "?"), ("scikit-learn", "?"), ("XGBoost", "?"), ("LightGBM", "?"), ("CatBoost", "?"))
 
 # Links ------------------------------------------------------------------------------------------
 
