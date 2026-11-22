@@ -33,6 +33,7 @@ MESSAGES = {
     "out_of_memory": f"predict.py used more than {haggle.RUN_MEMORY} of memory.",
     "no_predictions": "predict.py finished but didn't write predictions.csv next to itself.",
     "too_big": "predictions.csv is too big. It should hold only the id and the guess, one row per project.",
+    "bad_predictions": "predictions.csv isn't right.",
     "not_text": "predictions.csv isn't plain UTF-8 text.",
     "copy_failed": "Your repo and its installed packages are too big for us to run (over 1 GB).",
     "runner_error": "Something broke on our side, not yours. Ask in #haggle-help and we'll run it again.",
@@ -115,18 +116,19 @@ def finish(ship, report, competition):
     commit = str(report.get("commit", ""))
     ship.commit = commit if COMMIT.fullmatch(commit) else ship.commit
     ship.seconds = _number(report.get("seconds"))
-    ship.install_log = str(report.get("install_log", ""))[-LOG_CHARS:]
-    ship.log = str(report.get("log", ""))[-LOG_CHARS:]
+    ship.install_log = _text(report.get("install_log"))
+    ship.log = _text(report.get("log"))
     ship.finished_at = timezone.now()
     if code == "runner_error" and ship.attempts < MAX_ATTEMPTS:
         ship.status, ship.finished_at = Ship.QUEUED, None
     elif code:
-        _fail(ship, code if code in MESSAGES else "runner_error", str(report.get("detail", "")))
+        _fail(ship, code if code in MESSAGES else "runner_error", str(report.get("detail", "")), report.get("run"))
     else:
         try:
             ship.demo = _demo_guesses(str(report.get("demo_predictions", "")), competition)
         except scoring.Invalid as problem:
-            ship.status, ship.error_code, ship.error = Ship.FAILED, "bad_predictions", f"On the {competition.title} demo projects: {problem}"
+            _fail(ship, "bad_predictions", "", "demo")
+            ship.error = f"On the 20 public projects: {problem}"
         else:
             ship.predictions = gzip.compress(str(report.get("predictions", "")).encode())
             rescore(ship, competition, save=False)
@@ -135,13 +137,14 @@ def finish(ship, report, competition):
 
 def rescore(ship, competition, save=True):
     """Score a ship's stored predictions against the hidden rows as they are now. The demo guesses come from their
-    own run and stay as they are."""
+    own run and stay as they are. Errors about the hidden predictions give no counts: those come from the run that
+    had the hidden rows."""
     answers = scoring.read_answers(AnswerKey.objects.get(competition=ship.competition).answers_csv())
     try:
         guesses = scoring.read_predictions(gzip.decompress(bytes(ship.predictions)), set(answers),
-                                           competition.id_column, competition.target_column)
+                                           competition.id_column, competition.target_column, exact=False)
     except scoring.Invalid as problem:
-        ship.status, ship.error_code, ship.error = Ship.FAILED, "bad_predictions", str(problem)
+        ship.status, ship.error_code, ship.error = Ship.FAILED, "bad_predictions", f"On the hidden projects: {problem}"
         ship.public_score = ship.private_score = None
     else:
         ship.public_score, ship.private_score = scoring.score(guesses, answers)
@@ -159,9 +162,18 @@ def _demo_guesses(text, competition):
     return {project: round(hours, 2) for project, hours in guesses.items()}
 
 
-def _fail(ship, code, detail):
+def _fail(ship, code, detail, run=None):
+    """Mark a ship failed. Anything from an earlier attempt goes, so a later Rescore can't revive it. A crash's
+    detail only ever comes from the demo run (the runner sends none from the hidden run)."""
     detail = f" ({detail})" if code == "crashed" and DETAIL.fullmatch(detail) else ""
-    ship.status, ship.error_code, ship.error = Ship.FAILED, code, MESSAGES[code].format(detail=detail)
+    where = {"demo": "On the 20 public projects: ", "hidden": "On the hidden projects: "}.get(run, "")
+    ship.status, ship.error_code, ship.error = Ship.FAILED, code, where + MESSAGES[code].format(detail=detail)
+    ship.predictions, ship.public_score, ship.private_score, ship.demo = b"", None, None, {}
+
+
+def _text(value):
+    """A log tail from a runner, without NUL bytes (Postgres refuses them in text columns)."""
+    return str(value or "").replace("\x00", "")[-LOG_CHARS:]
 
 
 def _number(value):

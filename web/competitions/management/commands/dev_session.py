@@ -9,6 +9,7 @@ from django.contrib.sessions.backends.db import SessionStore
 from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
 
+from rsvp import identity
 from rsvp.models import RSVP
 
 
@@ -25,7 +26,7 @@ class Command(BaseCommand):
         rsvp, _ = RSVP.objects.get_or_create(hca_id=f"dev!{handle}", defaults={
             "email": f"{handle}@example.com", "name": name, "signed_in_at": timezone.now()})
         session = SessionStore()
-        session["rsvp"] = rsvp.pk
+        identity.remember(session, rsvp)
         session["me"] = {"name": name.split(" ")[0], "number": rsvp.pk}
         session.create()
         self.stdout.write(f'document.cookie = "{settings.SESSION_COOKIE_NAME}={session.session_key}; path=/"; location.reload();')

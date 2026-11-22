@@ -1,5 +1,6 @@
 from config import haggle
 
+from . import identity
 from .views import is_admin
 
 
@@ -10,7 +11,7 @@ def admin(request):
 
 def signed_in(request):
     """The RSVP'd person on this browser, if any: {"name", "number"}. Read from the session, no extra query."""
-    return {"me": request.session.get("me")}
+    return {"me": request.session.get("me") if identity.known(request) else None}  # sessions from before the key change count as signed out
 
 
 def links(request):

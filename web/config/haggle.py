@@ -20,7 +20,7 @@ SHIP_REPO_PATTERN = r"https://github\.com/[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,10
 RUN_MINUTES = 10  # predict.py must finish within this (the runner enforces it; pages show it)
 INSTALL_MINUTES = 5  # cloning plus pip install of requirements.txt
 RUN_MEMORY = "2 GB"  # shown on the Ship tab; the runner's RUN_MEMORY env sets the real limit
-STUCK_MINUTES = 30  # a ship running longer than this goes back in the queue (the runner died)
+STUCK_MINUTES = 45  # a ship running longer than this goes back in the queue (the runner died); above install plus two runs
 SCREENSHOT_MAX_MB = 3
 # What the runner image has installed, shown on the Ship tab. Must match runner/image/requirements.txt.
 RUNNER_PYTHON = "3.13"

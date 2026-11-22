@@ -14,6 +14,7 @@ from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from config import haggle
+from rsvp import identity
 from rsvp.models import RSVP
 
 from . import catalog, scoring, ships
@@ -137,7 +138,7 @@ class ShipFlow(TestCase):
 
     def sign_in(self, rsvp=None):
         session = self.client.session
-        session["rsvp"] = (rsvp or self.rsvp).pk
+        session[identity.KEY] = (rsvp or self.rsvp).pk
         session["me"] = {"name": "Ada", "number": 1}
         session.save()
 
@@ -262,12 +263,12 @@ class ShipFlow(TestCase):
         self.post_result({"id": ship.pk, "predictions": predictions(drop=1), "demo_predictions": predictions(rows=DEMO)})
         ship.refresh_from_db()
         self.assertEqual((ship.status, ship.error_code), (Ship.FAILED, "bad_predictions"))
-        self.assertIn("99 rows but needs 100", ship.error)
+        self.assertIn("wrong number of rows", ship.error)  # no counts from the hidden run
         ship = make_ship(self.rsvp, status=Ship.RUNNING, attempts=1)
         self.post_result({"id": ship.pk, "predictions": predictions(), "demo_predictions": predictions(rows=HIDDEN), "commit": "<b>x</b>"})
         ship.refresh_from_db()
         self.assertEqual((ship.status, ship.commit), (Ship.FAILED, ""))
-        self.assertIn("demo projects", ship.error)
+        self.assertIn("On the 20 public projects: predictions.csv has 100 rows but needs 10", ship.error)  # counts are fine here
 
     def test_crash_detail_is_kept_only_when_it_has_the_safe_shape(self):
         make_key()
@@ -402,7 +403,7 @@ class ReviewFixes(TestCase):
 
         with mock.patch("rsvp.hackclub.redirect_to_signin", return_value=HttpResponseRedirect("/signin")):
             self.client.post("/rsvp/", {"email": "victim@example.com"})
-        self.assertNotIn("rsvp", self.client.session)
+        self.assertNotIn(identity.KEY, self.client.session)
         self.assertContains(self.client.get("/competitions/hour-detective/submit/"), "Join haggle to ship.")
         self.assertRedirects(self.client.get("/rsvp/done/"), "/#rsvp", fetch_redirect_response=False)
 
@@ -420,3 +421,42 @@ class ReviewFixes(TestCase):
         self.client.post("/runner/result/", json.dumps({"id": ship.pk, "error": "runner_error"}), content_type="application/json", **AUTH)
         ship.refresh_from_db()
         self.assertEqual((ship.status, ship.error_code), (Ship.FAILED, "runner_error"))
+
+    def test_sessions_from_before_the_key_change_are_signed_out(self):
+        session = self.client.session
+        session["rsvp"], session["me"] = self.victim.pk, {"name": "Vic", "number": 1}  # the old key, maybe planted
+        session.save()
+        page = self.client.get("/competitions/hour-detective/submit/")
+        self.assertContains(page, "Join haggle to ship.")
+        self.assertNotContains(page, "Log out")
+
+    def test_a_typed_email_joins_a_sign_in_only_if_it_is_yours(self):
+        from django.http import HttpResponseRedirect
+
+        stranger = RSVP.objects.create(email="never@example.com")  # RSVPed, never signed in
+        mallory = {"sub": "ident!m", "name": "Mal Lory", "email": "mal@example.com", "slack_id": ""}
+        with mock.patch("rsvp.hackclub.redirect_to_signin", return_value=HttpResponseRedirect("/signin")):
+            self.client.post("/rsvp/", {"email": "never@example.com"})
+        with mock.patch("rsvp.hackclub.finish_signin", return_value=mallory), mock.patch("rsvp.slack.log_signup"):
+            self.client.get("/auth/callback/?code=x&state=y")
+        stranger.refresh_from_db()
+        self.assertIsNone(stranger.hca_id)
+        self.assertEqual(RSVP.objects.get(hca_id="ident!m").email, "mal@example.com")
+
+    def test_hidden_run_errors_carry_no_counts_and_failures_clear_old_scores(self):
+        make_key()
+        ship = make_ship(self.victim, status=Ship.RUNNING, attempts=1)
+        body = {"id": ship.pk, "predictions": predictions(drop=7), "demo_predictions": predictions(rows=DEMO), "log": "a\x00b"}
+        self.client.post("/runner/result/", json.dumps(body), content_type="application/json", **AUTH)
+        ship.refresh_from_db()
+        self.assertEqual(ship.error, "On the hidden projects: predictions.csv has the wrong number of rows, one for every project in test.csv.")
+        self.assertEqual(ship.log, "ab")
+        ship.status, ship.attempts = Ship.RUNNING, 1
+        ship.predictions, ship.public_score = gzip.compress(predictions().encode()), 0.5
+        ship.save()
+        self.client.post("/runner/result/", json.dumps({"id": ship.pk, "error": "crashed", "run": "hidden"}),
+                         content_type="application/json", **AUTH)
+        ship.refresh_from_db()
+        self.assertEqual((ship.predictions, ship.public_score), (b"", None))
+        self.assertTrue(ship.error.startswith("On the hidden projects: predict.py stopped with an error."))
+        self.assertEqual(self.client.post("/runner/claim/", HTTP_AUTHORIZATION="Bearer töken").status_code, 404)

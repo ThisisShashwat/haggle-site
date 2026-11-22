@@ -1,3 +1,4 @@
+from django.core.cache import cache
 from django.test import TestCase
 
 from .views import _coins
@@ -39,6 +40,9 @@ class Downloads(TestCase):
 
 
 class Week1Pages(TestCase):
+    def setUp(self):
+        cache.clear()  # the participant count is cached for a minute; earlier tests may have filled it
+
     def test_leaderboard_shows_the_hours_target_and_rules(self):
         response = self.client.get("/competitions/hour-detective/leaderboard/")
         for text in ("Everyone's hours this week", "200 hrs together unlocks the first prize.", "Ties go to the earlier ship"):

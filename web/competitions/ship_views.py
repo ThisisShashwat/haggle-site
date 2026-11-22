@@ -6,7 +6,7 @@ from django.views.decorators.http import require_GET
 from django_ratelimit.decorators import ratelimit
 
 from config import haggle
-from rsvp.models import RSVP
+from rsvp import identity
 
 from . import catalog, scoring, ships
 from .forms import ShipForm
@@ -15,7 +15,7 @@ from .views import competition_or_404, tab_context
 
 
 def _me(request):
-    return RSVP.objects.filter(pk=request.session.get("rsvp"), signed_in_at__isnull=False).first()
+    return identity.signed_in(request)
 
 
 @ratelimit(key="ip", rate="20/m", method="POST", block=True)
@@ -45,7 +45,7 @@ def ship(request, pk):
         raise Http404("No such competition")
     return render(request, "competitions/ship.html", {
         "nav": "competitions", "competition": competition, "ship": ship,
-        "owner": request.session.get("rsvp") == ship.rsvp_id,
+        "owner": getattr(_me(request), "pk", None) == ship.rsvp_id,
         "final": competition.status == "finished",
         "projects": _demo_projects(ship, competition) if ship.status == Ship.SCORED else [],
     })

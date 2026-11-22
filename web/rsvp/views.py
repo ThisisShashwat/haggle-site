@@ -18,7 +18,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 from django_ratelimit.decorators import ratelimit
 
-from . import dashboard, hackclub, slack, tracking
+from . import dashboard, hackclub, identity, slack, tracking
 from .models import COUNT_KEY, RSVP, Event, Visitor
 
 
@@ -79,7 +79,7 @@ def submit(request):
     rsvp = RSVP.objects.filter(email=email).first()
     tracking.track(request, "rsvp_submit", domain=email.rsplit("@", 1)[-1], repeat=bool(rsvp))
     rsvp = rsvp or RSVP.objects.create(email=email, visitor=tracking.visitor(request))
-    # Only a finished Hack Club sign-in may set session["rsvp"] (who this browser is). Typing someone's email must
+    # Only a finished Hack Club sign-in may say who this browser is (identity.py). Typing someone's email must
     # never make you them: that once let anyone ship as, or read the thanks page of, a person whose email they knew.
     request.session["pending_rsvp"] = rsvp.pk
     return _signin(request, "rsvp")
@@ -134,6 +134,8 @@ def _rsvp_signed_in(request, person):
     """Attach the Hack Club profile to the RSVP. A returning person keeps their first RSVP."""
     known = RSVP.objects.filter(hca_id=person["sub"]).first()
     pending = RSVP.objects.filter(pk=request.session.pop("pending_rsvp", None), hca_id__isnull=True).first()
+    if pending and pending.email.lower() != (person.get("email") or "").lower():
+        pending = None  # an email typed into the Join box joins your sign-in only if it is your own
     if known and pending:
         pending.delete()
     browser = tracking.visitor(request)
@@ -158,7 +160,7 @@ def _rsvp_signed_in(request, person):
     else:
         request.session.set_expiry(timedelta(days=haggle.RSVP_SESSION_DAYS))
     # The browser stays signed in: pages show "You're in" and a Log out button instead of the RSVP form.
-    request.session["rsvp"] = rsvp.pk
+    identity.remember(request.session, rsvp)
     request.session["me"] = {"name": rsvp.name.split(" ")[0], "number": _number(rsvp)}
     back = request.session.pop("after_signin", None)
     if not back:
@@ -173,7 +175,7 @@ def _number(rsvp):
 
 
 def _signed_in_rsvp(request):
-    return RSVP.objects.filter(pk=request.session.get("rsvp"), signed_in_at__isnull=False).first()
+    return identity.signed_in(request)
 
 
 def done(request):

@@ -84,8 +84,9 @@ def read_demo(text):
     return list(csv.DictReader(io.StringIO(text)))
 
 
-def read_predictions(data, expected_ids, id_column, target_column):
-    """{id: hours} from a ship's predictions.csv (bytes), checked against the ids in test.csv."""
+def read_predictions(data, expected_ids, id_column, target_column, exact=True):
+    """{id: hours} from a ship's predictions.csv (bytes), checked against the ids in test.csv. With exact=False the
+    errors give no counts: a predictions file written with the hidden rows in reach must not carry numbers back."""
     if len(data) > MAX_PREDICTION_BYTES:
         raise Invalid(f"predictions.csv is bigger than {MAX_PREDICTION_BYTES // 2**20} MB. It should hold only {id_column} and {target_column}.")
     try:
@@ -94,9 +95,11 @@ def read_predictions(data, expected_ids, id_column, target_column):
         raise Invalid("predictions.csv is not UTF-8 text.") from None
     header, rows = _table(text, "predictions.csv", (id_column, target_column))
     if sorted(header) != sorted([id_column, target_column]):  # never echo the header: predict.py wrote it, and it could carry hidden rows
-        raise Invalid(f"predictions.csv must have exactly two columns, {id_column} and {target_column}. It has {len(header)}.")
+        raise Invalid(f"predictions.csv must have exactly two columns, {id_column} and {target_column}."
+                      + (f" It has {len(header)}." if exact else ""))
     if len(rows) != len(expected_ids):
-        raise Invalid(f"predictions.csv has {len(rows)} rows but needs {len(expected_ids)}, one for every project in test.csv.")
+        raise Invalid((f"predictions.csv has {len(rows)} rows but needs {len(expected_ids)}" if exact else
+                       "predictions.csv has the wrong number of rows") + ", one for every project in test.csv.")
     guesses = {row[id_column]: _hours(row[target_column]) for row in rows}
     if set(guesses) != set(expected_ids):
         raise Invalid(f"The {id_column} values in predictions.csv don't match test.csv. Copy them from test.csv, one row each.")
