@@ -117,7 +117,7 @@ FAQ = (
 OUR_GUIDES = (  # (title, icon, slug): a slug links to competitions/content/guides/<slug>.md; None shows "Soon"
     ("Set up VS Code and Hackatime", "clock", "setup"),
     ("Your first ship", "bolt", "first-ship"),
-    ("Host your playable URL", "external", "host"),
+    # ("Host your playable URL", "external", "host"): retired 2026-11-22, haggle makes every ship's playable page (host.md kept)
 )
 
 RESOURCES = (  # "New to ML?" on the Guides page, in order: (stage, ((title, link, what it's for), ...))

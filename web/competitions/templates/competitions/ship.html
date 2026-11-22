@@ -25,6 +25,12 @@
   </div>
   <p class="self-center text-sm text-base-content/60">Lower is better. Guessing the same number for everything scores about {{ competition.metric.baseline }}.</p>
 </div>
+{% if owner %}
+<div class="mt-4 flex max-w-2xl flex-wrap items-center gap-2 rounded-box bg-base-200 p-3 text-sm">
+  {% icon "external" "size-4 text-primary" %} <b>Your playable link:</b>
+  <code class="break-all">{{ site_url }}{% url 'ship' ship.pk %}</code>
+</div>
+{% endif %}
 
 {% if projects %}
 <section id="game" class="mt-10 max-w-2xl" data-model="{{ ship.rsvp.board_name }}">
@@ -36,7 +42,7 @@
       <dl class="grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-4" data-facts></dl>
       <form class="flex flex-wrap items-end gap-3" data-guess>
         <label class="block">
-          <span class="text-sm font-bold">Your guess</span>
+          <span class="block text-sm font-bold">Your guess</span>
           <span class="input mt-1 w-40"><input type="number" min="0" step="any" required inputmode="decimal" aria-label="Your guess in hours"> hrs</span>
         </label>
         <button class="btn btn-primary">Reveal</button>
