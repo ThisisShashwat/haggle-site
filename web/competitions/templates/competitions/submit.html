@@ -67,7 +67,7 @@
       <p>A <code>predict.py</code> at the top of your repo. It finds <code>train.csv</code> and <code>test.csv</code> next to it and writes <code>predictions.csv</code>:</p>
       <pre class="rounded-lg bg-neutral px-4 py-3 text-neutral-content"><code>{{ competition.id_column }},{{ competition.target_column }}
 3f9a1c0b2e,12.5</code></pre>
-      <p class="text-base-content/70">One row for each project in <code>test.csv</code>. No internet while it runs, {{ runner.minutes }} minutes and {{ runner.memory }} max, CPU only.</p>
+      <p class="text-base-content/70">One row for each project in <code>test.csv</code>. It runs twice: on 20 public projects for your ship's page, then on the hidden ones for your score. No internet, {{ runner.minutes }} minutes and {{ runner.memory }} per run, CPU only.</p>
       <p class="text-base-content/70">Python {{ runner.python }} with {% for name, version in runner.packages %}{{ name }} {{ version }}{% if not forloop.last %}, {% endif %}{% endfor %} installed. Anything else goes in <code>requirements.txt</code> (installed with internet first, {{ runner.install_minutes }} minutes max). Save your model with the same scikit-learn version, or pin yours in <code>requirements.txt</code>.</p>
       <a href="{% url 'guide' 'first-ship' %}" class="link font-bold">Your first ship</a>
     </div>

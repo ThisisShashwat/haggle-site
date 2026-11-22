@@ -9,14 +9,14 @@ You don't build a website. Once your ship is scored, it gets its own page where 
 
 ### What predict.py does
 
-When you ship, we put `train.csv` and `test.csv` next to your `predict.py`, run `python predict.py` with no internet, and read the `predictions.csv` it writes:
+When you ship, we put `train.csv` and `test.csv` next to your `predict.py`, run `python predict.py` with no internet, and read the `predictions.csv` it writes. We do this twice: first with 20 public projects as `test.csv` (those guesses go on your ship's page), then with the hidden projects (those become your score). Just read whatever `test.csv` you're given:
 
 ```
 project_id,hours_spent
 3f9a1c0b2e,12.5
 ```
 
-One row for every project in `test.csv`, done within 10 minutes, on CPU only. `test.csv` has the same columns as `train.csv` minus `hours_spent`, `log_hours` and `hours_bucket`. pandas, scikit-learn, XGBoost, LightGBM and CatBoost are already installed (the Ship tab lists the exact versions); anything else goes in `requirements.txt`, which we install with internet before your code runs. If you save a model file, save it with the same scikit-learn version or pin yours in `requirements.txt`. Never upload `train.csv` to GitHub: add `*.csv` to your `.gitignore`.
+One row for every project in `test.csv`, each run done within 10 minutes, on CPU only. `test.csv` has the same columns as `train.csv` minus `hours_spent`, `log_hours` and `hours_bucket`. pandas, scikit-learn, XGBoost, LightGBM and CatBoost are already installed (the Ship tab lists the exact versions); anything else goes in `requirements.txt`, which we install with internet before your code runs. If you save a model file, save it with the same scikit-learn version or pin yours in `requirements.txt`. Never upload `train.csv` to GitHub: add `*.csv` to your `.gitignore`.
 
 ### Step by step
 
