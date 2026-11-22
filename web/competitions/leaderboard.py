@@ -55,6 +55,16 @@ def standings(competition, board):
     return entries
 
 
+def best_ship(competition, rsvp):
+    """This person's best scored ship this week, the one the board ranks them by (ties to the earlier), or None."""
+    best = None
+    scored = Ship.objects.filter(competition=competition.slug, rsvp=rsvp, status=Ship.SCORED)
+    for ship in scored.defer("screenshot", "predictions", "log").order_by("created"):
+        if best is None or _better(ship.public_score, best.public_score, competition):
+            best = ship
+    return best
+
+
 def _better(a, b, competition):
     return a > b if competition.metric.higher_is_better else a < b
 

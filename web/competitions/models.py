@@ -3,6 +3,7 @@ rows here point at it by slug. The rules for moving a ship along live in ships.p
 rules for hours claims in hours.py."""
 
 import gzip
+from decimal import Decimal
 
 from django.conf import settings
 from django.db import models
@@ -146,3 +147,8 @@ class HoursClaim(models.Model):
         if self.status != self.APPROVED or self.approved_hours is None:
             return None
         return max(self.approved_hours - haggle.WEEKLY_FEE_HOURS, 0)
+
+
+def hours_text(value):
+    """Hours as a sentence shows them: 7.5, 10, 6.25."""
+    return f"{Decimal(value).normalize():f}"
