@@ -27,6 +27,12 @@ RUNNER_PYTHON = "3.13"
 RUNNER_PACKAGES = (("pandas", "3.1.1"), ("scikit-learn", "1.9.1"), ("XGBoost", "3.4.1"), ("LightGBM", "4.7.0"),
                    ("CatBoost", "1.2.10"), ("NumPy", "2.5.5"))
 
+# Hours claims (docs/18-hours.md) ------------------------------------------------------------------
+
+MIN_CLAIM_HOURS = 1  # open question: D25 said 7 a week, Sebastian 5; the site promises a coin for every hour after the fee
+MAX_HACKATIME_PROJECTS = 10  # project names one claim may list
+MAX_LAPSE_LINKS = 5  # Lapse links one claim may carry
+
 # Links ------------------------------------------------------------------------------------------
 
 SITE_URL = "https://haggle.hackclub.com"  # canonical links, share previews (Slack, X, iMessage), sitemap

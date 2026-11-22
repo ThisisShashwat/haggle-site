@@ -140,3 +140,7 @@ SLACK_LOG_CHANNEL = os.environ.get("SLACK_LOG_CHANNEL", "")
 
 # The ship runner (docs/17-runner.md) authenticates with this shared secret. Unset: the runner API answers 404.
 RUNNER_TOKEN = os.environ.get("RUNNER_TOKEN", "")
+
+# Optional GitHub token with no scopes, for the hours claim checks (docs/18-hours.md). Without it GitHub allows
+# 60 calls an hour for the whole server, about 20 claims.
+GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN", "")
