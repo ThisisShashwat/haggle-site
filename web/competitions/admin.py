@@ -2,7 +2,7 @@ from django import forms
 from django.contrib import admin, messages
 
 from . import catalog, keys, scoring, ships
-from .models import AnswerKey, Ship
+from .models import AnswerKey, HoursClaim, Ship
 
 
 class AnswerKeyForm(forms.ModelForm):
@@ -67,3 +67,14 @@ class ShipAdmin(admin.ModelAdmin):
             ships.rescore(ship, catalog.get(ship.competition))
             done += 1
         messages.info(request, f"{done} ships rescored.")
+
+
+@admin.register(HoursClaim)
+class HoursClaimAdmin(admin.ModelAdmin):
+    """For fixing a decision after the fact. Reviews happen at /admin/reviews/."""
+
+    list_display = ("pk", "rsvp", "competition", "status", "hours", "tracked_hours", "approved_hours", "sent_at", "reviewed_at")
+    list_filter = ("status", "competition")
+    search_fields = ("rsvp__name", "rsvp__display_name", "rsvp__email", "rsvp__slack_id")
+    readonly_fields = ("rsvp", "competition", "hackatime_projects", "lapse_links", "hours", "tracked_hours", "checks", "sent_at",
+                       "reviewed_at", "reviewed_by")

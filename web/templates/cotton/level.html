@@ -1,0 +1,5 @@
+<c-vars level />
+{% if level == "ok" %}<span class="badge badge-soft badge-success whitespace-nowrap">OK</span>
+{% elif level == "warn" %}<span class="badge badge-soft badge-warning whitespace-nowrap">Heads up</span>
+{% elif level == "fail" %}<span class="badge badge-soft badge-error whitespace-nowrap">Problem</span>
+{% else %}<span class="badge badge-soft whitespace-nowrap">Couldn't check</span>{% endif %}

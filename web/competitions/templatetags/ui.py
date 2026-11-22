@@ -6,6 +6,8 @@ from django import template
 from django.conf import settings
 from django.utils.safestring import mark_safe
 
+from competitions.models import hours_text
+
 register = template.Library()
 
 
@@ -24,3 +26,9 @@ def icon(name, css="size-6"):
 @register.filter
 def markdown(text):
     return mark_safe(md.markdown(text, extensions=["tables", "fenced_code"]))
+
+
+@register.filter
+def hours(value):
+    """Hours without trailing zeros (7.5, 10), or "" for none."""
+    return "" if value is None else hours_text(value)

@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+
+{% block title %}Review {{ claim.rsvp }}{% endblock %}
+
+{% block content %}
+<section class="flex flex-wrap items-center gap-3 pt-8">
+  <div class="mr-auto min-w-0">
+    <p class="text-sm font-bold text-base-content/50">{% if week %}{{ week.round_label }} · {{ week.title }}{% else %}{{ claim.competition }}{% endif %}</p>
+    <h1 class="text-4xl font-bold tracking-tight">{{ claim.rsvp.name|default:claim.rsvp.email }}</h1>
+    <p class="mt-1 text-base-content/70">
+      {% if claim.rsvp.display_name %}Shows as {{ claim.rsvp.display_name }} · {% endif %}{{ claim.rsvp.hca_email|default:claim.rsvp.email }} · {{ claim.rsvp.slack_id|default:"no Slack id" }}
+    </p>
+  </div>
+  <a href="{% url 'reviews' %}" class="btn btn-ghost btn-sm">All reviews</a>
+</section>
+
+<div class="mt-8 grid gap-10 lg:grid-cols-[1fr_340px]">
+  <div class="min-w-0 space-y-10">
+    <dl class="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[10rem_1fr]">
+      <dt class="font-bold">Hours claimed</dt>
+      <dd class="tabular-nums">{{ claim.hours|hours }} (Hackatime: {{ claim.tracked_hours|hours|default:"couldn't check" }})</dd>
+      <dt class="font-bold">Hackatime projects</dt>
+      <dd>{{ claim.hackatime_projects|join:", " }}</dd>
+      <dt class="font-bold">Lapse</dt>
+      <dd>{% for link in claim.lapse_links %}<p><a href="{{ link }}" target="_blank" rel="noopener noreferrer nofollow" class="link break-all">{{ link }}</a></p>{% empty %}None{% endfor %}</dd>
+      <dt class="font-bold">Best ship</dt>
+      <dd>
+        {% if ship %}<a href="{% url 'ship' ship.pk %}" class="link">#{{ ship.pk }}</a>, live {{ week.metric.name }} {{ ship.public_score|floatformat:4 }} ·
+        <a href="{{ ship.repo_url }}" target="_blank" rel="noopener noreferrer" class="link">{{ ship.repo_url|cut:"https://github.com/" }}</a>
+        <p class="mt-1 text-base-content/70">{{ ship.description }}</p>{% else %}None scored{% endif %}
+      </dd>
+      <dt class="font-bold">Sent</dt>
+      <dd>{{ claim.sent_at|date:"M j, H:i" }} UTC</dd>
+    </dl>
+
+    <section>
+      <h2 class="text-2xl font-bold">Checks <span class="text-base font-normal text-base-content/50">when it was sent</span></h2>
+      <div class="mt-4 overflow-x-auto rounded-box border border-base-300">
+        <table class="table table-sm">
+          <tbody>
+            {% for check in claim.checks %}
+            <tr>
+              <td class="w-28"><c-level :level="check.level" /></td>
+              <td class="font-bold">{{ check.name }}</td>
+              <td>{{ check.detail }}{% for pk in check.people %} <a href="{% url 'admin:rsvp_rsvp_change' pk %}" class="link">RSVP #{{ pk }}</a>{% endfor %}</td>
+            </tr>
+            {% empty %}
+            <tr><td class="text-base-content/60">Nothing was checked.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <aside class="card h-fit border border-base-300">
+    <div class="card-body gap-4 p-5">
+      <p class="text-sm text-base-content/60">{{ claim.get_status_display }}{% if claim.reviewed_at %} · {{ claim.reviewed_at|date:"M j, H:i" }} by {{ claim.reviewed_by.first_name|default:claim.reviewed_by.username|default:"someone" }}{% endif %}</p>
+      {% if claim.status == "pending" %}
+      <form method="post" class="flex flex-col gap-4">
+        {% csrf_token %}
+        <input type="hidden" name="sent" value="{{ claim.sent_at.isoformat }}">
+        <label class="flex flex-col gap-1">
+          <span class="font-bold">Hours to approve <span class="font-normal text-base-content/50">at most {{ claim.hours|hours }}</span></span>
+          <input type="number" name="hours" value="{{ suggested|stringformat:'s' }}" min="0.01" max="{{ claim.hours|stringformat:'s' }}" step="0.01" class="input w-full">
+        </label>
+        <label class="flex flex-col gap-1">
+          <span class="font-bold">Note <span class="font-normal text-base-content/50">they read it</span></span>
+          <textarea name="note" rows="3" class="textarea w-full"></textarea>
+        </label>
+        <button type="submit" name="decision" value="approve" class="btn btn-success">Approve</button>
+        <button type="submit" name="decision" value="changes" class="btn btn-warning">Ask for changes</button>
+        <button type="submit" name="decision" value="reject" class="btn btn-error">Reject</button>
+      </form>
+      {% else %}
+      <p class="font-bold">{% if claim.approved_hours is not None %}{{ claim.approved_hours|hours }} hours approved, {{ claim.coins|hours }} coins{% else %}{{ claim.hours|hours }} hours claimed{% endif %}</p>
+      {% if claim.reviewer_note %}<p class="text-sm">{{ claim.reviewer_note }}</p>{% endif %}
+      {% endif %}
+    </div>
+  </aside>
+</div>
+{% endblock %}

@@ -1,12 +1,16 @@
 from django.urls import path
 from django.views.generic import TemplateView
 
-from . import runner_api, ship_views, views
+from . import hour_views, review_views, runner_api, ship_views, views
 
 urlpatterns = [
+    path("admin/reviews/", review_views.queue, name="reviews"),
+    path("admin/reviews/<int:pk>/", review_views.review, name="review"),
+    path("admin/reviews/export.csv", review_views.export, name="reviews_export"),
     path("ships/<int:pk>/", ship_views.ship, name="ship"),
     path("ships/<int:pk>/screenshot/", ship_views.screenshot, name="ship_screenshot"),
     path("competitions/<slug:slug>/submit/", ship_views.submit, name="submit"),
+    path("competitions/<slug:slug>/hours/", hour_views.hours_tab, name="hours"),
     path("runner/claim/", runner_api.claim, name="runner_claim"),
     path("runner/result/", runner_api.result, name="runner_result"),
     path("runner/data/<slug:slug>/test.csv", runner_api.test_data, name="runner_test_data"),
