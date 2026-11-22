@@ -140,3 +140,6 @@ SLACK_LOG_CHANNEL = os.environ.get("SLACK_LOG_CHANNEL", "")
 
 # The ship runner (docs/17-runner.md) authenticates with this shared secret. Unset: the runner API answers 404.
 RUNNER_TOKEN = os.environ.get("RUNNER_TOKEN", "")
+# Test servers: only these people may ship (Hack Club ids, Slack ids or emails, comma separated, like DASHBOARD_ADMINS).
+# Empty: anyone signed in may. Everyone can still sign in, browse and play ship pages.
+SHIP_ONLY = {a.strip().lower() if "@" in a else a.strip() for a in os.environ.get("SHIP_ONLY", "").split(",") if a.strip()}

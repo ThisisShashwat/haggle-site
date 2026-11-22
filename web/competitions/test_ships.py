@@ -460,3 +460,12 @@ class ReviewFixes(TestCase):
         self.assertEqual((ship.predictions, ship.public_score), (b"", None))
         self.assertTrue(ship.error.startswith("On the hidden projects: predict.py stopped with an error."))
         self.assertEqual(self.client.post("/runner/claim/", HTTP_AUTHORIZATION="Bearer töken").status_code, 404)
+
+    def test_invite_only_shipping_on_test_servers(self):
+        session = self.client.session
+        session[identity.KEY], session["me"] = self.victim.pk, {"name": "Vic", "number": 1}
+        session.save()
+        with override_settings(SHIP_ONLY={"U0SOMEONE"}):
+            self.assertContains(self.client.get("/competitions/hour-detective/submit/"), "Shipping is invite-only on this test site.")
+        with override_settings(SHIP_ONLY={"victim@example.com"}):
+            self.assertNotContains(self.client.get("/competitions/hour-detective/submit/"), "invite-only")

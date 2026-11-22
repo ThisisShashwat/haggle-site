@@ -9,6 +9,7 @@ import re
 from datetime import datetime, time, timedelta
 from datetime import timezone as dt_timezone
 
+from django.conf import settings
 from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
@@ -62,6 +63,8 @@ def why_not(rsvp, competition):
         return "Shipping is closed for this week." if competition.status == "finished" else "This week hasn't started."
     if rsvp is None:
         return "Join haggle to ship."
+    if settings.SHIP_ONLY and not settings.SHIP_ONLY & {rsvp.hca_id, rsvp.slack_id, rsvp.email.lower(), rsvp.hca_email.lower()}:
+        return "Shipping is invite-only on this test site."
     if Ship.objects.filter(rsvp=rsvp, competition=competition.slug, status__in=[Ship.QUEUED, Ship.RUNNING]).exists():
         return "Your last ship is still being scored. Ship again once it's done."
     if ships_today(rsvp, competition) >= haggle.SUBMISSIONS_PER_DAY:
