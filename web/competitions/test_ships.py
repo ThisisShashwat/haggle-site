@@ -344,3 +344,19 @@ class Keys(TestCase):
         self.assertEqual((key.hidden_rows, key.demo_rows), (100, 20))
         hidden = set(scoring.read_answers(key.answers_csv()))
         self.assertFalse(hidden & {r["project_id"] for r in scoring.read_demo(key.demo_csv())})
+
+    def test_admin_upload_form_builds_and_stores_a_key(self):
+        from .admin import AnswerKeyAdmin, AnswerKeyForm
+
+        train = table([project(i, 1 + i % 50) for i in range(300, 400)])
+        files = {"hidden_file": SimpleUploadedFile("hidden.csv", HIDDEN.encode()), "train_file": SimpleUploadedFile("train.csv", train.encode())}
+        form = AnswerKeyForm({"competition": "hour-detective"}, files)
+        self.assertTrue(form.is_valid(), form.errors)
+        key = form.save(commit=False)
+        AnswerKeyAdmin(AnswerKey, None).save_model(None, key, form, change=False)
+        key.refresh_from_db()
+        self.assertEqual((key.hidden_rows, key.demo_rows), (100, 20))
+        broken = AnswerKeyForm({"competition": "hour-detective"}, {"hidden_file": SimpleUploadedFile("h.csv", b"project_id\np1\n"),
+                                                                    "train_file": SimpleUploadedFile("t.csv", train.encode())})
+        self.assertFalse(broken.is_valid())
+        self.assertIn("no hours_spent column", str(broken.errors))
