@@ -332,6 +332,9 @@ class Export(Hours):
             self.assertEqual(row[column], "", column)
         self.assertEqual((row["First Name"], row["Email"]), ("Cher", "cher@hack.example"))
         self.assertEqual(row["Optional - Override Hours Spent Justification"], "Claimed 7.5 hours. Hackatime couldn't be checked. Staff approved 6.5.")
+        HoursClaim.objects.update(approved_hours=None)  # approved without hours, only possible in the Django admin
+        row = dict(zip(HEADER, self.table()[1]))
+        self.assertEqual((row["Optional - Override Hours Spent"], row["Optional - Override Hours Spent Justification"]), ("", ""))
 
     def test_a_cell_that_would_run_as_a_formula_is_defused(self):
         HoursClaim.objects.update(hackatime_projects=['=HYPERLINK("http://evil.example")'])

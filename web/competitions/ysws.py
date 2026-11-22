@@ -49,6 +49,8 @@ def row(claim):
 
 
 def _justification(claim):
+    if claim.approved_hours is None:  # only possible through the Django admin
+        return ""
     tracked = (f"Hackatime counted {hours_text(claim.tracked_hours)} in those projects that week" if claim.tracked_hours is not None
                else "Hackatime couldn't be checked")
     return f"Claimed {hours_text(claim.hours)} hours. {tracked}. Staff approved {hours_text(claim.approved_hours)}. {claim.reviewer_note}".strip()
