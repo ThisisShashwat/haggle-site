@@ -269,6 +269,12 @@ class Staff(Pages):
         self.assertEqual(strict.post(self.review_url(), {"sent": self.claim.sent_at.isoformat(), "decision": "approve", "hours": "7"}).status_code, 403)
         self.assertEqual(HoursClaim.objects.get().status, "pending")
 
+    def test_a_decision_whose_reviewer_is_gone_still_shows(self):
+        self.decide(decision="approve", hours="7")
+        HoursClaim.objects.update(reviewed_by=None)  # their account was deleted, or it was decided in the Django admin
+        self.assertEqual(self.staff.get("/admin/reviews/").status_code, 200)
+        self.assertContains(self.staff.get(self.review_url()), "by someone")
+
     def test_an_unknown_claim_is_a_404(self):
         self.assertEqual(self.staff.get("/admin/reviews/99999/").status_code, 404)
 

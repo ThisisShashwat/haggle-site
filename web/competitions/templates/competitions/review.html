@@ -55,7 +55,7 @@
 
   <aside class="card h-fit border border-base-300">
     <div class="card-body gap-4 p-5">
-      <p class="text-sm text-base-content/60">{{ claim.get_status_display }}{% if claim.reviewed_at %} · {{ claim.reviewed_at|date:"M j, H:i" }} by {{ claim.reviewed_by.first_name|default:claim.reviewed_by.username|default:"someone" }}{% endif %}</p>
+      <p class="text-sm text-base-content/60">{{ claim.get_status_display }}{% if claim.reviewed_at %} · {{ claim.reviewed_at|date:"M j, H:i" }} by {% firstof claim.reviewed_by.first_name claim.reviewed_by.username "someone" %}{% endif %}</p>
       {% if claim.status == "pending" %}
       <form method="post" class="flex flex-col gap-4">
         {% csrf_token %}
