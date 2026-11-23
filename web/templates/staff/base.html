@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+
+{% block title %}Admin{% endblock %}
+
+{# The admin panel's shell: the top tabs, then the section's own tabs (subtabs: a list of label, url and active). #}
+{% block content %}
+<section class="flex flex-wrap items-center gap-3 pt-8">
+  <h1 class="mr-auto text-4xl font-bold tracking-tight">Admin</h1>
+  <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn btn-ghost btn-sm">Sign out</button></form>
+</section>
+
+<nav role="tablist" class="tabs tabs-border mt-4 flex-nowrap overflow-x-auto border-b border-base-300">
+  <c-staff-tab name="metrics" href="{% url 'metrics' %}">Metrics</c-staff-tab>
+  <c-staff-tab name="reviews" href="{% url 'reviews' %}">Reviews</c-staff-tab>
+  <c-staff-tab name="people" href="{% url 'people' %}">People</c-staff-tab>
+  <a role="tab" href="{% url 'admin:index' %}" class="tab ml-auto shrink-0 gap-1.5 text-base-content/60">Raw data {% icon "external" "size-4 opacity-60" %}</a>
+</nav>
+
+{% if subtabs %}
+<nav role="tablist" class="tabs tabs-box tabs-sm mt-4 flex-nowrap overflow-x-auto">
+  {% for tab in subtabs %}<a role="tab" href="{{ tab.url }}" class="tab shrink-0 {% if tab.active %}tab-active font-bold{% endif %}">{{ tab.label }}</a>{% endfor %}
+</nav>
+{% endif %}
+
+<div class="pt-6">{% block panel %}{% endblock %}</div>
+{% endblock %}

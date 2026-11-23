@@ -411,8 +411,8 @@ class Gates(Pages):
         self.assertEqual(strict.post(self.page_url, {"status": "approved"}).status_code, 403)
         self.assertEqual(Ship.objects.get(pk=held.pk).status, Ship.HELD)
 
-    def test_the_dashboard_links_here(self):
-        self.assertIn('href="/admin/reviews/"', self.staff.get("/admin/").content.decode())
+    def test_the_admin_shell_links_here(self):
+        self.assertIn('href="/admin/reviews/"', self.html("/admin/metrics/"))
 
 
 class QueuePage(Pages):

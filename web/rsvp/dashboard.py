@@ -1,8 +1,9 @@
-"""Numbers for the admin dashboard, computed from the Event, Visitor and RSVP tables.
+"""Numbers for the admin metrics, computed from the Event, Visitor and RSVP tables, one sub-tab (VIEWS) at a time.
 Everything is aggregated in Python, which is fine up to a few hundred thousand events."""
 
 from collections import Counter, defaultdict
 from datetime import timedelta
+from functools import cached_property
 from statistics import mean, median
 from zoneinfo import ZoneInfo
 
@@ -12,6 +13,10 @@ from django.utils import timezone
 from .models import RSVP, Event, Visitor
 
 RANGES = {"1": "24 hours", "7": "7 days", "30": "30 days", "0": "All time"}
+VIEWS = {  # the sub-tabs of the metrics page, in order
+    "overview": "Overview", "traffic": "Traffic", "journeys": "Journeys", "sources": "Sources", "activity": "Activity",
+    "returning": "Returning", "signups": "Sign-ups", "audience": "Audience", "health": "Health", "feed": "Live feed",
+}
 PRIZE_SECTIONS = {"road", "map", "stickers", "podium"}
 INTERACTIONS = {"click", "outbound", "faq", "email_focus", "section", "scroll"}
 FUNNEL = (
@@ -80,19 +85,40 @@ def _local(dt, tz):
 
 # Loading -------------------------------------------------------------------------------------
 
-def _load(days):
-    now = timezone.now()
-    since = now - timedelta(days=days) if days else None
-    events = Event.objects.order_by("created")
-    if since:
-        events = events.filter(created__gte=since)
-    events = list(events.values("visitor_id", "session", "name", "path", "created", "data"))
-    visitors = Visitor.objects.in_bulk({e["visitor_id"] for e in events})
-    # Session starts across all time, so "coming back" counts visits before the chosen range too.
-    starts = defaultdict(dict)
-    for row in Event.objects.filter(visitor__in=visitors).values("visitor_id", "session", "created").order_by("created"):
-        starts[row["visitor_id"]].setdefault(row["session"], row["created"])
-    return now, since, events, visitors, {v: sorted(s.values()) for v, s in starts.items()}
+class Data:
+    """What one metrics page is made from, read only when a panel asks for it: the events in the chosen range, their
+    visitors, each visitor's session starts, the page views and the RSVPs."""
+
+    def __init__(self, days):
+        self.now = timezone.now()
+        self.since = self.now - timedelta(days=days) if days else None
+
+    @cached_property
+    def events(self):
+        events = Event.objects.order_by("created")
+        if self.since:
+            events = events.filter(created__gte=self.since)
+        return list(events.values("visitor_id", "session", "name", "path", "created", "data"))
+
+    @cached_property
+    def visitors(self):
+        return Visitor.objects.in_bulk({e["visitor_id"] for e in self.events})
+
+    @cached_property
+    def starts(self):
+        """Session starts across all time, so "coming back" counts visits before the chosen range too."""
+        starts = defaultdict(dict)
+        for row in Event.objects.filter(visitor__in=self.visitors).values("visitor_id", "session", "created").order_by("created"):
+            starts[row["visitor_id"]].setdefault(row["session"], row["created"])
+        return {v: sorted(s.values()) for v, s in starts.items()}
+
+    @cached_property
+    def views(self):
+        return _pages(self.events)
+
+    @cached_property
+    def people(self):
+        return _people()
 
 
 def _pages(events):
@@ -428,11 +454,7 @@ def _signups(events, rsvps, people, browsers):
     by = defaultdict(list)
     for e in events:
         by[e["name"]].append(e["data"])
-    rows = [{"r": r, "visits": len(people.get(_key(r), ())), "browsers": len(browsers.get(_key(r), ())),
-             "country": r.visitor.country if r.visitor else "",
-             "source": (r.visitor.referrer or "Direct") if r.visitor else ""} for r in rsvps]
     return {
-        "rows": rows,
         "charts": [
             _chart("Time from first visit to sign-up", "bar", ["< 10 min", "10-60 min", "1-24 hrs", "1-7 days", "7+ days"],
                    ("People", _histogram(hours, [1 / 6, 1, 24, 168], ["< 10 min", "10-60 min", "1-24 hrs", "1-7 days", "7+ days"]))),
@@ -529,32 +551,71 @@ def _problems(events):
     ]
 
 
-def build(days):
-    now, since, events, visitors, starts = _load(days)
-    views = _pages(events)
+def rsvp_rows():
+    """Everyone who RSVP'd, newest first, each with their visits, browsers, country and where they came from."""
     rsvps, people, browsers = _people()
-    engagement, journeys = _engagement(events, views), _journeys(events, views)
-    back, signups = _coming_back(now, visitors, starts, rsvps, people), _signups(events, rsvps, people, browsers)
-    groups = [
-        {"title": "Traffic", "charts": _over_time(now, since, events, visitors), "tables": [_page_table(events, views)]},
-        {"title": "How they move through the site", **journeys},
-        {"title": "Where visitors come from", "charts": _sources(since, visitors, events), "tables": _conversion(events, visitors)},
-        {"title": "What they do", "charts": engagement["charts"], "tables": [_timing(events), *engagement["tables"]]},
-        {"title": "Coming back", **back},
-        {"title": "Sign-ups", "charts": signups["charts"], "tables": signups["tables"]},
-        {"title": "Who they are", "charts": _who(events, visitors), "tables": [_settings(events)]},
-        {"title": "Speed and problems", "charts": [], "tables": [_speed(events), *_problems(events)]},
-    ]
-    charts = [chart for group in groups for chart in group["charts"]]
+    return [{"r": r, "visits": len(people.get(_key(r), ())), "browsers": len(browsers.get(_key(r), ())),
+             "country": r.visitor.country if r.visitor else "",
+             "source": (r.visitor.referrer or "Direct") if r.visitor else ""} for r in rsvps]
+
+
+# One function per sub-tab. Each returns what its page shows: any of kpis, funnel, charts, heatmap, tables, feed.
+
+def _panel_overview(d):
+    return {"kpis": _kpis(d.since, d.events, d.visitors, d.starts, d.views), "funnel": _funnel(d.events)}
+
+
+def _panel_traffic(d):
+    return {"charts": _over_time(d.now, d.since, d.events, d.visitors), "heatmap": _heatmap(d.events, d.visitors),
+            "hours": range(24), "tables": [_page_table(d.events, d.views)]}
+
+
+def _panel_sources(d):
+    return {"charts": _sources(d.since, d.visitors, d.events), "tables": _conversion(d.events, d.visitors)}
+
+
+def _panel_journeys(d):
+    return _journeys(d.events, d.views)
+
+
+def _panel_activity(d):
+    engagement = _engagement(d.events, d.views)
+    return {"charts": engagement["charts"], "tables": [_timing(d.events), *engagement["tables"]]}
+
+
+def _panel_returning(d):
+    rsvps, people, _ = d.people
+    return _coming_back(d.now, d.visitors, d.starts, rsvps, people)
+
+
+def _panel_signups(d):
+    rsvps, people, browsers = d.people
+    return _signups(d.events, rsvps, people, browsers)
+
+
+def _panel_audience(d):
+    return {"charts": _who(d.events, d.visitors), "tables": [_settings(d.events)]}
+
+
+def _panel_health(d):
+    return {"tables": [_speed(d.events), *_problems(d.events)]}
+
+
+def _panel_feed(d):
+    return {"feed": Event.objects.select_related("visitor")[:80]}
+
+
+PANELS = {
+    "overview": _panel_overview, "traffic": _panel_traffic, "journeys": _panel_journeys, "sources": _panel_sources,
+    "activity": _panel_activity, "returning": _panel_returning, "signups": _panel_signups, "audience": _panel_audience,
+    "health": _panel_health, "feed": _panel_feed,
+}
+
+
+def build(days, view):
+    """The numbers for one sub-tab of the metrics page, over the last `days` days (0 for all time)."""
+    page = PANELS[view](Data(days))
+    charts = page.setdefault("charts", [])
     for i, chart in enumerate(charts):
         chart["id"] = i
-    return {
-        "days": str(days), "ranges": RANGES, "range_label": RANGES[str(days)],
-        "kpis": _kpis(since, events, visitors, starts, views),
-        "funnel": _funnel(events),
-        "heatmap": _heatmap(events, visitors), "hours": range(24),
-        "rsvps": signups["rows"],
-        "feed": Event.objects.select_related("visitor")[:80],
-        "groups": groups,
-        "charts": charts,
-    }
+    return {"days": str(days), "ranges": RANGES, "range_label": RANGES[str(days)], **page}

@@ -149,7 +149,7 @@ class SignUp(TestCase):
     def test_admins_who_rsvp_get_the_admin_tab_without_visiting_admin(self):
         self.rsvp_and_sign_in(ADMIN)
         self.assertContains(self.client.get("/"), 'href="/admin/"')
-        self.assertEqual(self.client.get("/admin/").status_code, 200)
+        self.assertEqual(self.client.get("/admin/metrics/").status_code, 200)
         self.assertContains(self.client.get("/"), "Log out")
         self.assertAlmostEqual(self.client.session.get_expiry_age(), 8 * 3600, delta=60)
 
@@ -172,7 +172,7 @@ class SignUp(TestCase):
         page = self.client.get(f"/admin/visitors/{laptop}/")
         self.assertContains(page, "Their browsers")
         self.assertEqual({e.visitor_id for e in page.context["events"]}, set(browsers.values_list("id", flat=True)))
-        row = self.client.get("/admin/").context["rsvps"][0]
+        row = self.client.get("/admin/people/").context["rsvps"][0]
         self.assertEqual((row["browsers"], row["visits"]), (2, 2))
 
     @override_settings(SLACK_BOT_TOKEN="xoxb-test", SLACK_CHANNELS=["C1"])
@@ -277,10 +277,10 @@ class Dashboard(TestCase):
     def test_hack_club_and_slack_ids_must_match_exactly(self):
         self.assertEqual(self.sign_in_admin({**PERSON, "sub": "ident!abc"}).status_code, 403)
         self.assertEqual(self.sign_in_admin({**PERSON, "sub": "ident!x", "slack_id": "u0admin"}).status_code, 403)
-        self.assertRedirects(self.sign_in_admin({**PERSON, "sub": "ident!AbC"}), "/admin/")
+        self.assertRedirects(self.sign_in_admin({**PERSON, "sub": "ident!AbC"}), "/admin/metrics/")
 
     def test_email_on_the_list_works_whatever_the_case(self):
-        self.assertRedirects(self.sign_in_admin({**PERSON, "sub": "ident!chief", "email": "Chief@Example.com"}), "/admin/")
+        self.assertRedirects(self.sign_in_admin({**PERSON, "sub": "ident!chief", "email": "Chief@Example.com"}), "/admin/metrics/")
 
     def test_staff_without_hack_club_allowlist_sign_in_get_nothing(self):
         self.client.force_login(User.objects.create(username="sneaky", is_staff=True, is_superuser=True))
@@ -289,7 +289,7 @@ class Dashboard(TestCase):
 
     def test_removing_someone_from_the_list_locks_them_out_at_once(self):
         self.sign_in_admin(ADMIN)
-        self.assertEqual(self.client.get("/admin/").status_code, 200)
+        self.assertEqual(self.client.get("/admin/metrics/").status_code, 200)
         self.assertEqual(self.client.get("/admin/db/rsvp/rsvp/").status_code, 200)
         with override_settings(DASHBOARD_ADMINS={"someone-else"}):
             self.assertTrue(self.client.get("/admin/").url.startswith("/auth/admin/"))
@@ -302,12 +302,12 @@ class Dashboard(TestCase):
                            ("click", {"pv": "p1", "text": "RSVP", "x": 40, "y": 300}), ("speed", {"pv": "p1", "lcp": 900})):
             self.client.post("/t/", json.dumps({"name": name, "path": "/", "data": data}), content_type="text/plain",
                              headers={"User-Agent": CHROME})
-        self.assertRedirects(self.sign_in_admin(ADMIN), "/admin/")
+        self.assertRedirects(self.sign_in_admin(ADMIN), "/admin/metrics/")
         for days in ("1", "7", "30", "0"):
-            page = self.client.get(f"/admin/?days={days}")
+            page = self.client.get(f"/admin/metrics/?days={days}")
             self.assertEqual(page.status_code, 200)
         self.assertContains(page, "Saw the prizes")
-        self.assertContains(page, "Server setup check")
+        self.assertContains(self.client.get("/admin/metrics/health/"), "Server setup check")
         visitor = Visitor.objects.get()
         self.assertContains(self.client.get(f"/admin/visitors/{visitor.id}/"), "pageview")
         self.client.post("/t/", json.dumps({"name": "pageview", "path": "/"}), content_type="text/plain")
