@@ -11,6 +11,13 @@
   {% if not me %}<a href="{% url 'join' %}?next={{ request.get_full_path|urlencode }}" class="btn btn-primary btn-sm">Join</a>{% endif %}
 </div>
 {% endif %}
+{% if me and not me.hackatime_connected_at and not blocked %}
+<div role="note" class="mb-8 flex flex-wrap items-center gap-3 rounded-box border border-base-300 bg-base-200 p-4">
+  {% icon "clock" "size-6 text-primary" %}
+  <p class="flex-1"><b>Connect Hackatime</b> so we can read your hours even if your stats are private.</p>
+  <a href="{% url 'hackatime_connect' %}?next={{ request.get_full_path|urlencode }}" class="btn btn-sm">Connect</a>
+</div>
+{% endif %}
 <div class="grid gap-10 lg:grid-cols-[1fr_340px]">
   <form class="min-w-0" method="post" enctype="multipart/form-data">
     {% csrf_token %}

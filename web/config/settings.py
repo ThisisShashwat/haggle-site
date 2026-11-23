@@ -125,7 +125,13 @@ AUTHLIB_OAUTH_CLIENTS = {
     "hackclub": {
         "client_id": os.environ.get("HCA_CLIENT_ID", ""),
         "client_secret": os.environ.get("HCA_CLIENT_SECRET", ""),
-    }
+    },
+    # Hackatime OAuth app (hackatime.hackclub.com/oauth/applications, confidential, scopes profile and read). Its
+    # redirect URIs: /hackatime/callback/ on haggle.hackclub.com, haggle.shash.hackclub.app and localhost:8000.
+    "hackatime": {
+        "client_id": os.environ.get("HACKATIME_CLIENT_ID", ""),
+        "client_secret": os.environ.get("HACKATIME_CLIENT_SECRET", ""),
+    },
 }
 LOGIN_URL = "admin_signin"
 # Who may open /admin/: Hack Club ids (ident!...), Slack ids or emails, comma separated. Empty means nobody.

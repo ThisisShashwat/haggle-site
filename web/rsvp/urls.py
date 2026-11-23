@@ -10,6 +10,8 @@ urlpatterns = [
     path("rsvp/done/", views.done, name="rsvp_done"),
     path("rsvp/slack/", views.join_slack, name="rsvp_slack"),
     path("auth/callback/", views.callback, name="signin_callback"),
+    path("hackatime/connect/", views.hackatime_connect, name="hackatime_connect"),
+    path("hackatime/callback/", views.hackatime_callback, name="hackatime_callback"),
     path("auth/admin/", views.admin_signin, name="admin_signin"),
     path("auth/logout/", LogoutView.as_view(next_page="/"), name="logout"),
     path("admin/", views.dashboard_view, name="dashboard"),

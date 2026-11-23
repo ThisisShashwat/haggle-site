@@ -12,13 +12,14 @@ from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
-from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.http import url_has_allowed_host_and_scheme, urlencode
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 from django_ratelimit.decorators import ratelimit
 
-from . import dashboard, hackclub, identity, slack, tracking
+from . import dashboard, hackatime_link, hackclub, identity, slack, tracking
 from .models import COUNT_KEY, RSVP, Event, Visitor
 
 
@@ -60,6 +61,31 @@ def join(request):
     """Every Join button: straight to Hack Club sign-in, then back to the page it was pressed on."""
     request.session["after_signin"] = _back_to(request, request.GET.get("next")) or "/"
     return _signin(request, "rsvp")
+
+
+@ratelimit(key="ip", rate=haggle.RATE_LIMITS["sign_in"], block=True)
+def hackatime_connect(request):
+    """Connect Hackatime, then back to the page the button was on. Signed-in people only: sign in first."""
+    back = _back_to(request, request.GET.get("next")) or "/"
+    if not identity.signed_in(request):
+        return redirect(f"{reverse('join')}?{urlencode({'next': back})}")
+    request.session["after_hackatime"] = back
+    return hackatime_link.redirect_to_hackatime(request)
+
+
+@ratelimit(key="ip", rate=haggle.RATE_LIMITS["sign_in"], block=True)
+def hackatime_callback(request):
+    back = request.session.pop("after_hackatime", None) or "/"
+    me = identity.signed_in(request)
+    if me is None:
+        return redirect(back)
+    try:
+        hackatime_link.finish(request, me)
+    except hackatime_link.Refused as refused:
+        messages.error(request, str(refused))
+    else:
+        messages.success(request, "Hackatime connected.")
+    return redirect(back)
 
 
 @require_POST

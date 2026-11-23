@@ -5,7 +5,9 @@ from django.contrib.auth.models import User
 from django.core.cache import cache
 from django.http import HttpResponseRedirect
 from django.test import TestCase, override_settings
+from django.utils import timezone
 
+from . import hackatime_link
 from .models import RSVP, Event, Visitor
 
 CHROME = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36"
@@ -331,3 +333,63 @@ class ClientIp(TestCase):
     def test_rsvp_works_without_the_header(self):
         response = self.client.post("/rsvp/", {"email": "ada@example.com"}, headers={"User-Agent": CHROME})
         self.assertLess(response.status_code, 500)
+
+
+class HackatimeLink(TestCase):
+    """Connecting Hackatime: only your own account, one account per person, the token never stored in clear."""
+
+    def setUp(self):
+        cache.clear()
+        self.me = RSVP.objects.create(email="ada@example.com", hca_id="ident!abc123", slack_id="U0ADA", signed_in_at=timezone.now())
+
+    def sign_in(self):
+        session = self.client.session
+        session["person"] = self.me.pk
+        session.save()
+
+    def connect(self, me):
+        with mock.patch("rsvp.hackatime_link.oauth.hackatime.authorize_redirect", return_value=HttpResponseRedirect("https://hackatime.hackclub.com/oauth/authorize")):
+            self.client.get("/hackatime/connect/?next=/competitions/")
+        with mock.patch("rsvp.hackatime_link.oauth.hackatime.authorize_access_token", return_value={"access_token": "secret-token"}),                 mock.patch("rsvp.hackatime_link.oauth.hackatime.get") as get:
+            get.return_value.json.return_value = me
+            return self.client.get("/hackatime/callback/?code=x&state=y")
+
+    def test_connecting_needs_a_sign_in_first(self):
+        response = self.client.get("/hackatime/connect/?next=/competitions/")
+        self.assertRedirects(response, "/join/?next=%2Fcompetitions%2F", fetch_redirect_response=False)
+
+    def test_your_own_account_connects_with_the_token_encrypted(self):
+        self.sign_in()
+        response = self.connect({"id": 42, "slack_id": "U0ADA"})
+        self.assertRedirects(response, "/competitions/", fetch_redirect_response=False)
+        self.me.refresh_from_db()
+        self.assertEqual(self.me.hackatime_id, "42")
+        self.assertNotIn("secret-token", self.me.hackatime_token)
+        self.assertEqual(hackatime_link.token_of(self.me), "secret-token")
+
+    def test_someone_else_s_hackatime_is_refused(self):
+        self.sign_in()
+        self.connect({"id": 42, "slack_id": "U0FRIEND"})
+        self.me.refresh_from_db()
+        self.assertIsNone(self.me.hackatime_id)
+        self.assertEqual(self.me.hackatime_token, "")
+
+    def test_one_hackatime_account_per_person(self):
+        RSVP.objects.create(email="bo@example.com", hca_id="ident!bo", hackatime_id="42")
+        self.me.slack_id = ""
+        self.me.save()
+        self.sign_in()
+        self.connect({"id": 42, "slack_id": ""})
+        self.me.refresh_from_db()
+        self.assertIsNone(self.me.hackatime_id)
+
+    def test_a_declined_consent_changes_nothing(self):
+        self.sign_in()
+        self.client.get("/hackatime/callback/?error=access_denied")
+        self.me.refresh_from_db()
+        self.assertIsNone(self.me.hackatime_id)
+
+    def test_a_new_secret_key_only_means_connecting_again(self):
+        hackatime_link.link(self.me, {"id": 42, "slack_id": "U0ADA"}, "secret-token")
+        with override_settings(SECRET_KEY="a-different-key"):
+            self.assertIsNone(hackatime_link.token_of(self.me))
