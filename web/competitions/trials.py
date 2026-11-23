@@ -1,7 +1,7 @@
 """Live predictions (docs/17-runner.md, "Live predictions"): anyone may run a project's latest scored ship on rows
-they type or upload. A runner (`vercel_worker.py trials`) runs predict.py on a fresh VM with no network, made from a
-snapshot of the ship's installed code (taken from a VM that never held any data), with the public train.csv and
-the visitor's rows as test.csv. Only numbers come back. Every try starts a paid VM, so tries are capped per visitor
+they upload as a CSV (the page uploads a chosen file, a sample, or what was edited in its editor). A runner
+(`vercel_worker.py trials`) runs predict.py on a fresh VM with no network, made from a snapshot of the ship's
+installed code (taken from a VM that never held any data), with the public train.csv and the visitor's rows as test.csv. Only numbers come back. Every try starts a paid VM, so tries are capped per visitor
 (in the view) and per day (here)."""
 
 import csv
@@ -19,6 +19,7 @@ from .models import AnswerKey, Ship, Trial
 
 SNAPSHOT = re.compile(r"snap_[A-Za-z0-9]{8,60}")
 CELL = 100  # characters a visitor's cell may hold
+SAMPLE_ROWS = 5  # public demo projects in the sample CSV
 SETUP = ("clone_failed", "no_predict", "install_failed", "install_timeout", "copy_failed")
 ERRORS = {  # what the visitor reads when a try fails: our words, never anything the ship printed
     "timeout": f"This model took longer than {haggle.TRIAL_SECONDS // 60} minutes on your rows.",
@@ -52,17 +53,14 @@ def columns(competition):
 
 
 def examples(competition):
-    """The demo projects' features (no answers), for the form to start from."""
+    """The demo projects' features (no answers), as test.csv has them."""
     key = AnswerKey.objects.filter(competition=competition.slug).only("demo_features").first()
     return list(csv.DictReader(io.StringIO(key.demo_features_csv().decode()))) if key else []
 
 
-def rows_from_form(post, competition):
-    """One project from the form's fields (`col_<column>`), as a test.csv."""
-    header = columns(competition)
-    row = {column: str(post.get(f"col_{column}", ""))[:CELL] for column in header}
-    row[competition.id_column] = "your-project"
-    return _csv(header, [row])
+def sample(competition):
+    """A few public demo projects as a CSV with test.csv's columns, for a visitor to download, edit or try."""
+    return _csv(columns(competition), examples(competition)[:SAMPLE_ROWS])
 
 
 def rows_from_upload(data, competition):

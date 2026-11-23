@@ -152,17 +152,15 @@ def _demo_projects(ship, competition):
 
 
 def _tryout(ship, competition):
-    """What the live-prediction form needs, or None when this ship doesn't offer it (trials.available)."""
+    """What the live-prediction section needs, or None when this ship doesn't offer it (trials.available)."""
     if not trials.available(ship):
         return None
-    header = trials.columns(competition)
-    return {"columns": [c for c in header if c != competition.id_column], "examples": trials.examples(competition),
-            "rows": haggle.TRIAL_ROWS, "seconds": haggle.TRIAL_SECONDS}
+    return {"sample": trials.sample(competition), "rows": haggle.TRIAL_ROWS, "bytes": haggle.TRIAL_BYTES, "seconds": haggle.TRIAL_SECONDS}
 
 
 @require_POST
 def try_ship(request, pk):
-    """Start a live prediction on a visitor's rows (the form's fields, or an uploaded CSV). JSON: where to poll."""
+    """Start a live prediction on a visitor's CSV (the page uploads the file, or the sample or the editor's rows as one). JSON: where to poll."""
     ship = get_object_or_404(Ship.objects.defer("predictions", "log", "screenshot", "predict_py"), pk=pk)
     competition = catalog.get(ship.competition)
     if competition is None or not trials.available(ship):
@@ -171,8 +169,9 @@ def try_ship(request, pk):
         return JsonResponse({"error": "That's a lot of tries. Try again in an hour."}, status=429)
     try:
         upload = request.FILES.get("csv")
-        rows = trials.rows_from_upload(upload.read(haggle.TRIAL_BYTES + 1), competition) if upload else trials.rows_from_form(request.POST, competition)
-        trial = trials.start(ship, rows)
+        if not upload:
+            raise scoring.Invalid("Choose a CSV first.")
+        trial = trials.start(ship, trials.rows_from_upload(upload.read(haggle.TRIAL_BYTES + 1), competition))
     except scoring.Invalid as problem:
         return JsonResponse({"error": str(problem)}, status=400)
     return JsonResponse({"url": reverse("trial", args=[trial.key])})

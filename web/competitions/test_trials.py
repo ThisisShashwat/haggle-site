@@ -24,6 +24,14 @@ def upload(text):
     return SimpleUploadedFile("mine.csv", text.encode(), content_type="text/csv")
 
 
+MINE = "num_commits,lines_of_code,project_category\n4,100,web\n"
+
+
+def mine():
+    """One project of the visitor's, as the site stores it."""
+    return trials.rows_from_upload(MINE.encode(), competition())
+
+
 @ON
 class Trials(TestCase):
     def setUp(self):
@@ -42,17 +50,18 @@ class Trials(TestCase):
         with override_settings(LIVE_PREDICTIONS=False):
             self.assertFalse(trials.available(newer))
 
-    def test_the_ship_page_shows_the_form_only_where_it_is_offered(self):
+    def test_the_ship_page_offers_it_only_where_it_is_offered(self):
         self.assertContains(self.client.get(f"/ships/{self.ship.pk}/"), "Try your own project")
         with override_settings(LIVE_PREDICTIONS=False):
             self.assertNotContains(self.client.get(f"/ships/{self.ship.pk}/"), "Try your own project")
 
-    def test_the_form_becomes_one_row_with_test_csv_s_columns(self):
-        rows = trials.rows_from_form({"col_num_commits": "12", "col_lines_of_code": "900", "col_hours_spent": "999"}, competition())
-        table = list(csv.DictReader(io.StringIO(rows)))
-        self.assertEqual(list(table[0]), ["project_id", "num_commits", "lines_of_code", "project_category"])
-        self.assertEqual(table[0]["project_id"], "your-project")
-        self.assertEqual(table[0]["num_commits"], "12")
+    def test_the_sample_is_a_few_public_projects_that_the_upload_accepts(self):
+        table = list(csv.reader(io.StringIO(trials.sample(competition()))))
+        self.assertEqual(table[0], ["project_id", "num_commits", "lines_of_code", "project_category"])
+        self.assertEqual(len(table) - 1, trials.SAMPLE_ROWS)
+        self.assertEqual([row[0] for row in table[1:]], [row["project_id"] for row in trials.examples(competition())[:trials.SAMPLE_ROWS]])
+        rows = trials.rows_from_upload(trials.sample(competition()).encode(), competition())
+        self.assertEqual(len(list(csv.DictReader(io.StringIO(rows)))), trials.SAMPLE_ROWS)
 
     def test_an_upload_is_checked_and_tidied(self):
         rows = trials.rows_from_upload(b"num_commits,lines_of_code,project_category,extra\n3,40,game,x\n5,90,web,y\n", competition())
@@ -65,45 +74,59 @@ class Trials(TestCase):
             with self.assertRaisesMessage(scoring.Invalid, says):
                 trials.rows_from_upload(bad, competition())
 
+    def test_an_upload_keeps_quoted_commas_quotes_and_newlines(self):
+        rows = trials.rows_from_upload(b'num_commits,lines_of_code,project_category\n3,40,"a, ""b""\nc"\n', competition())
+        self.assertEqual(list(csv.DictReader(io.StringIO(rows)))[0]["project_category"], 'a, "b"\nc')
+
     def test_a_visitor_starts_a_try_and_polls_it(self):
-        answer = self.client.post(f"/ships/{self.ship.pk}/try/", {"col_num_commits": "4"}).json()
+        answer = self.client.post(f"/ships/{self.ship.pk}/try/", {"csv": upload(MINE)}).json()
         self.assertEqual(self.client.get(answer["url"]).json()["status"], "queued")
         answer = self.client.post(f"/ships/{self.ship.pk}/try/", {"csv": upload("num_commits\n3\n")})
         self.assertEqual(answer.status_code, 400)
         self.assertIn("missing", answer.json()["error"])
 
+    def test_the_sample_can_be_tried_as_it_is(self):
+        answer = self.client.post(f"/ships/{self.ship.pk}/try/", {"csv": upload(trials.sample(competition()))}).json()
+        self.assertEqual(self.client.get(answer["url"]).json()["status"], "queued")
+        self.assertEqual(len(list(csv.DictReader(io.StringIO(Trial.objects.get().rows)))), trials.SAMPLE_ROWS)
+
+    def test_a_try_needs_a_file(self):
+        answer = self.client.post(f"/ships/{self.ship.pk}/try/", {"col_num_commits": "4"})
+        self.assertEqual((answer.status_code, answer.json()["error"]), (400, "Choose a CSV first."))
+        self.assertEqual(Trial.objects.count(), 0)
+
     def test_tries_are_capped_per_visitor_and_per_day(self):
         for _ in range(10):
-            self.client.post(f"/ships/{self.ship.pk}/try/", {"col_num_commits": "4"})
-        self.assertEqual(self.client.post(f"/ships/{self.ship.pk}/try/", {"col_num_commits": "4"}).status_code, 429)
+            self.client.post(f"/ships/{self.ship.pk}/try/", {"csv": upload(MINE)})
+        self.assertEqual(self.client.post(f"/ships/{self.ship.pk}/try/", {"csv": upload(MINE)}).status_code, 429)
         cache.clear()
         with mock.patch.object(haggle, "TRIALS_PER_DAY", Trial.objects.count()):
-            answer = self.client.post(f"/ships/{self.ship.pk}/try/", {"col_num_commits": "4"})
+            answer = self.client.post(f"/ships/{self.ship.pk}/try/", {"csv": upload(MINE)})
         self.assertEqual(answer.status_code, 400)
         self.assertIn("busy today", answer.json()["error"])
 
     def test_no_try_on_a_ship_that_doesn_t_offer_it(self):
         make_ship(self.ada, status=Ship.SCORED, repo_id=7)
-        self.assertEqual(self.client.post(f"/ships/{self.ship.pk}/try/", {"col_num_commits": "4"}).status_code, 404)
+        self.assertEqual(self.client.post(f"/ships/{self.ship.pk}/try/", {"csv": upload(MINE)}).status_code, 404)
 
     def test_a_try_nobody_picks_up_fails_in_time(self):
-        trial = trials.start(self.ship, trials.rows_from_form({}, competition()))
+        trial = trials.start(self.ship, mine())
         Trial.objects.filter(pk=trial.pk).update(created=timezone.now() - timedelta(minutes=haggle.TRIAL_WAIT_MINUTES + 1))
         self.assertEqual(trials.status(trial)["status"], "failed")
 
     def run_one(self, report):
         """Claim a try through the runner API and report on it."""
-        trial = trials.start(self.ship, trials.rows_from_form({"col_num_commits": "4"}, competition()))
+        trial = trials.start(self.ship, mine())
         job = self.client.post("/runner/trials/claim/", "{}", content_type="application/json", **AUTH).json()
         self.assertEqual((job["id"], job["commit"], job["run_seconds"]), (trial.pk, "a" * 40, haggle.TRIAL_SECONDS))
-        self.assertIn("your-project", job["rows"])
+        self.assertIn("row-1", job["rows"])
         answer = self.client.post("/runner/trials/result/", {"id": trial.pk} | report, content_type="application/json", **AUTH).json()
         trial.refresh_from_db()
         return trial, answer
 
     def test_the_runner_s_guesses_reach_the_visitor(self):
-        trial, answer = self.run_one({"predictions": "project_id,hours_spent\nyour-project,12.345\n"})
-        self.assertEqual((trial.status, trial.guesses, answer["delete"]), ("done", [["your-project", 12.35]], []))
+        trial, answer = self.run_one({"predictions": "project_id,hours_spent\nrow-1,12.345\n"})
+        self.assertEqual((trial.status, trial.guesses, answer["delete"]), ("done", [["row-1", 12.35]], []))
 
     def test_a_failure_says_why_in_our_words(self):
         trial, _ = self.run_one({"error": "crashed", "detail": "KeyError on line 4 of predict.py"})
@@ -117,7 +140,7 @@ class Trials(TestCase):
     def test_a_project_keeps_one_snapshot(self):
         older = make_ship(self.ada, status=Ship.SCORED, repo_id=7, snapshot_id="snap_older000001")
         Ship.objects.filter(pk=older.pk).update(created=self.ship.created - timedelta(days=1))
-        _, answer = self.run_one({"snapshot_id": "snap_newer0000001", "predictions": "project_id,hours_spent\nyour-project,2\n"})
+        _, answer = self.run_one({"snapshot_id": "snap_newer0000001", "predictions": "project_id,hours_spent\nrow-1,2\n"})
         self.assertEqual(answer["delete"], ["snap_older000001"])
         self.ship.refresh_from_db()
         older.refresh_from_db()
