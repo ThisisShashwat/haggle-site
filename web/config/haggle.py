@@ -27,6 +27,20 @@ RUNNER_PYTHON = "3.13"
 RUNNER_PACKAGES = (("pandas", "3.1.1"), ("scikit-learn", "1.9.1"), ("XGBoost", "3.4.1"), ("LightGBM", "4.7.0"),
                    ("CatBoost", "1.2.10"), ("NumPy", "2.5.5"))
 
+# Python modules the runner image already has (import names), so the pre-flight doesn't ask for them in
+# requirements.txt. The packages above plus what they pull in. Check against `pip list` in the image when it changes.
+RUNNER_IMPORTS = ("numpy", "pandas", "sklearn", "scipy", "joblib", "xgboost", "lightgbm", "catboost", "threadpoolctl",
+                  "dateutil", "tzdata", "six", "graphviz", "matplotlib", "plotly", "narwhals", "PIL", "packaging",
+                  "pyparsing", "cycler", "kiwisolver", "fontTools", "contourpy")
+
+# Ship checks (docs/19-ship-checks.md) --------------------------------------------------------------
+
+PREFLIGHTS_PER_DAY = 20  # pre-flight checks a day per person (each reads GitHub and may call the AI); only queued ships count toward SUBMISSIONS_PER_DAY
+AI_MODEL = "google/gemini-3.1-flash-lite"  # on Hack Club AI (AI_BASE_URL): reads images, follows a JSON schema, about half a cent a check
+AI_TIMEOUT = 20  # seconds; the check goes on without the AI after this
+BIG_JUMP = 0.15  # a live score this much better than the project's last ship, with few lines changed, is flagged for staff
+BIG_JUMP_LINES = 20
+
 # Hours claims (docs/18-hours.md) ------------------------------------------------------------------
 
 MIN_CLAIM_HOURS = 1  # open question: D25 said 7 a week, Sebastian 5; the site promises a coin for every hour after the fee

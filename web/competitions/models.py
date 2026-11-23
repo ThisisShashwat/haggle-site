@@ -49,8 +49,13 @@ class AnswerKey(models.Model):
 
 
 class Ship(models.Model):
+    """One press of Ship. It starts as a draft while the pre-flight checks run (docs/19-ship-checks.md), then is
+    queued, or held for a person when the AI is certain the code is malicious (the owner still sees "queued")."""
+
+    DRAFT, HELD = "draft", "held"
     QUEUED, RUNNING, SCORED, FAILED = "queued", "running", "scored", "failed"
-    STATUSES = [(QUEUED, "Queued"), (RUNNING, "Running"), (SCORED, "Scored"), (FAILED, "Failed")]
+    STATUSES = [(DRAFT, "Draft"), (HELD, "Held"), (QUEUED, "Queued"), (RUNNING, "Running"), (SCORED, "Scored"), (FAILED, "Failed")]
+    IN_FLIGHT = (HELD, QUEUED, RUNNING)  # one at a time per person
 
     competition = models.CharField(max_length=50, db_index=True)
     rsvp = models.ForeignKey(RSVP, on_delete=models.CASCADE, related_name="ships")
@@ -79,6 +84,19 @@ class Ship(models.Model):
     public_score = models.FloatField(null=True, blank=True)
     private_score = models.FloatField(null=True, blank=True, help_text="The final score. Shown only after the week closes.")
     demo = models.JSONField(default=dict, blank=True)  # project_id -> predicted hours, for the playable page
+    demo_log = models.TextField(blank=True)  # the end of the demo run's output: it never had hidden rows, so the owner sees it
+
+    # Pre-flight (docs/19-ship-checks.md). The project is the GitHub repo: its id survives renames.
+    repo_id = models.BigIntegerField(null=True, blank=True, db_index=True)
+    root_commit = models.CharField(max_length=40, blank=True, db_index=True)  # the first commit: links copies of one history
+    predict_sha = models.CharField(max_length=64, blank=True, db_index=True)  # sha256 of predict.py at `commit`
+    findings = models.JSONField(default=list, blank=True)  # [{"code", "by", ...}], codes from issues.py
+    ai_status = models.CharField(max_length=10, blank=True)  # ok, failed or off; "" before any AI call
+    checked_at = models.DateTimeField(null=True, blank=True)
+    hackatime_seconds = models.PositiveIntegerField(null=True, blank=True)  # on its Hackatime project since the project's last ship
+    commits_since = models.PositiveIntegerField(null=True, blank=True)  # since the project's last ship (or in the week, for its first)
+    lines_changed = models.PositiveIntegerField(null=True, blank=True)  # since the project's last ship
+    notified_at = models.DateTimeField(null=True, blank=True)  # when the owner got the Slack DM about the result
 
     class Meta:
         ordering = ["-created"]
@@ -92,8 +110,51 @@ class Ship(models.Model):
         return self.status in (self.SCORED, self.FAILED)
 
     @property
+    def shown_status(self):
+        """What the owner and the public see: a held ship looks queued."""
+        return self.QUEUED if self.status == self.HELD else self.status
+
+    @property
     def short_commit(self):
         return self.commit[:7]
+
+    @property
+    def project_key(self):
+        """Which project this ship belongs to: its GitHub repo id, or the lowercased link when GitHub didn't say."""
+        return str(self.repo_id) if self.repo_id else f"url:{self.repo_url.lower()}"
+
+
+class WeekReview(models.Model):
+    """Staff's one decision on one person's week (D25: one review per person per week), made after the week from
+    their ships. Hours are approved per project, because each project is its own YSWS submission. No row: not
+    reviewed yet."""
+
+    APPROVED, CHANGES, REJECTED = "approved", "changes", "rejected"
+    STATUSES = [(APPROVED, "Approved"), (CHANGES, "Changes requested"), (REJECTED, "Rejected")]
+
+    competition = models.CharField(max_length=50, db_index=True)
+    rsvp = models.ForeignKey(RSVP, on_delete=models.CASCADE, related_name="week_reviews")
+    status = models.CharField(max_length=10, choices=STATUSES)
+    project_hours = models.JSONField(default=dict, blank=True, help_text='Approved hours per project: {"<project key>": "6.5"}.')
+    note = models.TextField(blank=True, help_text="The person reads this.")
+    reviewed_at = models.DateTimeField(default=timezone.now)
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+
+    class Meta:
+        ordering = ["-reviewed_at"]
+        constraints = [models.UniqueConstraint(fields=["rsvp", "competition"], name="one_review_per_week")]
+
+    def __str__(self):
+        return f"{self.rsvp} week {self.competition} ({self.status})"
+
+    @property
+    def total_hours(self):
+        return sum((Decimal(h) for h in self.project_hours.values()), Decimal(0))
+
+    @property
+    def coins(self):
+        """Approved hours minus the weekly fee, never below 0. None unless approved."""
+        return max(self.total_hours - haggle.WEEKLY_FEE_HOURS, 0) if self.status == self.APPROVED else None
 
 
 class HoursClaim(models.Model):

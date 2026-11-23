@@ -52,7 +52,7 @@ def day_start(now=None):
 def ships_today(rsvp, competition):
     """Every ship today counts, even one that broke on our side: a ship that could break the runner on purpose
     must not be a free extra look at the score. Staff can rerun a ship from the admin instead."""
-    return Ship.objects.filter(rsvp=rsvp, competition=competition.slug, created__gte=day_start()).count()
+    return Ship.objects.filter(rsvp=rsvp, competition=competition.slug, created__gte=day_start()).exclude(status=Ship.DRAFT).count()
 
 
 def why_not(rsvp, competition):
@@ -65,7 +65,7 @@ def why_not(rsvp, competition):
         return "Join haggle to ship."
     if settings.SHIP_ONLY and not settings.SHIP_ONLY & {rsvp.hca_id, rsvp.slack_id, rsvp.email.lower(), rsvp.hca_email.lower()}:
         return "Shipping is invite-only on this test site."
-    if Ship.objects.filter(rsvp=rsvp, competition=competition.slug, status__in=[Ship.QUEUED, Ship.RUNNING]).exists():
+    if Ship.objects.filter(rsvp=rsvp, competition=competition.slug, status__in=Ship.IN_FLIGHT).exists():
         return "Your last ship is still being scored. Ship again once it's done."
     if ships_today(rsvp, competition) >= haggle.SUBMISSIONS_PER_DAY:
         return f"That's your {haggle.SUBMISSIONS_PER_DAY} ships for today. More at midnight UTC."

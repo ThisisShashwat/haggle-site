@@ -144,6 +144,11 @@ RUNNER_TOKEN = os.environ.get("RUNNER_TOKEN", "")
 # Empty: anyone signed in may. Everyone can still sign in, browse and play ship pages.
 SHIP_ONLY = {a.strip().lower() if "@" in a else a.strip() for a in os.environ.get("SHIP_ONLY", "").split(",") if a.strip()}
 
-# Optional GitHub token with no scopes, for the hours claim checks (docs/18-hours.md). Without it GitHub allows
-# 60 calls an hour for the whole server, about 20 claims.
+# GitHub token with no scopes, for reading ships' repos (docs/19-ship-checks.md). Needed in production: without it
+# GitHub allows 60 calls an hour for the whole server, and one pre-flight makes about 9.
 GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN", "")
+
+# The AI check on ships (docs/19-ship-checks.md): any OpenAI-compatible endpoint. Unset key: the AI check is off and
+# ships go on without it. The model is in config/haggle.py.
+AI_API_KEY = os.environ.get("AI_API_KEY", "")
+AI_BASE_URL = os.environ.get("AI_BASE_URL", "https://ai.hackclub.com/proxy/v1")
