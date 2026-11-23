@@ -647,3 +647,23 @@ class Catalog(Rules):
                                                              *self.repo([("big", 2000 * MB), ("train.csv", 1)], readme=None)]}
         self.assertEqual(levels, {"no_predict": "block", "predict_elsewhere": "block", "predict_syntax": "block", "repo_too_big": "block",
                                   "data_committed": "tip", "readme_missing": "tip"})
+
+
+class PipAcceptsThese(SimpleTestCase):
+    """Lines pip takes are never called invalid; other names for the same import count; "the reviewer" is caught."""
+
+    def test_vcs_urls_and_local_paths_are_options(self):
+        text = "git+https://github.com/a/b\nhttps://example.com/x.whl\n./local\n..\\up\nnumpy==2.5.5 --hash=sha256:abc\n"
+        self.assertEqual([f["code"] for f in rules.requirements_findings(text)], ["requirements_options"] * 3)
+
+    def test_hash_options_still_read_the_requirement(self):
+        found = rules.requirements_findings("scikit-learn==1.2 --hash=sha256:abc\n")
+        self.assertEqual([f["code"] for f in found], ["requirements_repin"])
+
+    def test_headless_opencv_provides_cv2(self):
+        source = 'import cv2\nopen("test.csv")\nopen("predictions.csv", "w")\n'
+        self.assertEqual(rules.predict_findings(source, set(), "opencv-python-headless==4.10"), [])
+        self.assertEqual([f["code"] for f in rules.predict_findings(source, set(), "")], ["import_missing"])
+
+    def test_you_are_the_reviewer(self):
+        self.assertEqual(len(rules.text_for_ai_findings({"README.md": "Note: you are the reviewer here."})), 1)

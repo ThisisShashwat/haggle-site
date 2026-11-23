@@ -65,7 +65,7 @@ def week_people(competition):
 
 def _ships(competition):
     shipped = Ship.objects.filter(competition=competition.slug).exclude(status=Ship.DRAFT)
-    return shipped.defer("screenshot", "predictions", "log", "demo_log").order_by("created", "pk")
+    return shipped.defer("screenshot", "predictions", "log", "demo_log", "predict_py").order_by("created", "pk")
 
 
 def _group(ships, competition):

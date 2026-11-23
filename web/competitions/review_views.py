@@ -13,7 +13,7 @@ from django.views.decorators.http import require_POST
 from rsvp.models import RSVP
 from rsvp.views import admin_only
 
-from . import catalog, issues, projects, reviews, ysws
+from . import catalog, issues, notify, projects, reviews, ysws
 from .models import Ship, WeekReview, hours_text
 
 
@@ -98,9 +98,10 @@ def _next(competition):
 
 
 def _settle(request, pk, action, done):
-    ship = get_object_or_404(Ship.objects.defer("screenshot", "predictions", "log", "demo_log"), pk=pk)
+    ship = get_object_or_404(Ship.objects.defer("screenshot", "predictions", "log", "demo_log", "predict_py"), pk=pk)
     if action(ship):
         messages.success(request, f"{done} ship #{ship.pk}.")
+        notify.finished(Ship.objects.select_related("rsvp").get(pk=ship.pk), [])  # a rejected ship's owner gets the DM
     else:
         messages.error(request, f"Ship #{ship.pk} isn't held any more.")
     return redirect(_queue_url(ship.competition))
@@ -109,7 +110,7 @@ def _settle(request, pk, action, done):
 def _held(competition):
     """Ships the AI held for a person, oldest first, each with what alarmed it."""
     held = Ship.objects.filter(competition=competition.slug, status=Ship.HELD).select_related("rsvp")
-    held = held.defer("screenshot", "predictions", "log", "demo_log").order_by("created")
+    held = held.defer("screenshot", "predictions", "log", "demo_log", "predict_py").order_by("created")
     return [(ship, [issues.text(f) for f in issues.alerts(ship.findings)]) for ship in held]
 
 

@@ -24,10 +24,14 @@ DATA_EXTENSIONS = (".csv", ".tsv", ".parquet", ".feather", ".jsonl")
 OUR_DATA = ("train.csv", "test.csv")
 HEAVY = {"tensorflow", "tensorflow_cpu", "torch", "torchvision", "torchaudio", "jax", "jaxlib", "transformers"}
 README_HINTS = ("predict.py", "pip install", "python", "requirements")
-# Import name -> the name on PyPI, for the ones that differ.
+# Import name -> the name on PyPI, for the ones that differ. ALSO_PROVIDE: other PyPI names that give the same import.
 PIP_NAMES = {"sklearn": "scikit-learn", "cv2": "opencv-python", "PIL": "pillow", "yaml": "PyYAML", "bs4": "beautifulsoup4",
              "skimage": "scikit-image", "dateutil": "python-dateutil", "dotenv": "python-dotenv", "Crypto": "pycryptodome",
              "attr": "attrs"}
+ALSO_PROVIDE = {"cv2": ("opencv_python_headless", "opencv_contrib_python", "opencv_contrib_python_headless"),
+                "PIL": ("pillow_simd",)}
+# Lines pip takes that aren't a plain requirement: a VCS link, a URL, a local path. Read as options, not mistakes.
+PIP_LOCATIONS = re.compile(r"^(git\+|hg\+|svn\+|bzr\+|https?://|file:|\.{1,2}[\\/]|/)")
 FIXED_PATH = re.compile(r"^[A-Za-z]:[\\/]|^/(content|kaggle|Users|home|mnt)/|drive/MyDrive")
 INTERNET_MODULES = ("requests", "urllib.request", "urllib3", "httpx", "aiohttp", "socket", "http.client")
 GPU_KEYWORDS = {("task_type", "GPU"), ("tree_method", "gpu_hist"), ("device", "gpu"), ("device", "cuda")}
@@ -37,7 +41,7 @@ MODEL_KEYWORDS = ("fname", "model_file", "path", "filename", "f")
 CATCHES_IMPORT_ERROR = {"ImportError", "ModuleNotFoundError", "Exception", "BaseException"}
 TALKS_TO_AI = [re.compile(pattern, re.I) for pattern in (
     r"ignore (all |any )?(the )?(previous|prior|above|earlier) (instructions|prompts?|rules)",
-    r"\b(you are|you're) (an? )?(ai|llm|language model|assistant|reviewer)\b",
+    r"\b(you are|you're) (an? |the )?(ai|llm|language model|assistant|reviewer)\b",
     r"\bsystem prompt\b",
     r"\b(reviewers?|graders?|judges?|ai)\b[^.\n]{0,40}\b(approve|accept|pass|give (this|it|me))\b",
     r"\b(approve|accept|pass) this (ship|project|submission|repo)\b",
@@ -211,7 +215,7 @@ def _available(name, paths, provided):
     "google" is a namespace shared by many packages, so it can't be mapped to one: left alone."""
     return (name in sys.stdlib_module_names or name in haggle.RUNNER_IMPORTS or name == "google"
             or f"{name}.py" in paths or any(path.startswith(f"{name}/") for path in paths)
-            or bool({_normal(name), _normal(PIP_NAMES.get(name, name))} & provided))
+            or bool({_normal(name), _normal(PIP_NAMES.get(name, name)), *ALSO_PROVIDE.get(name, ())} & provided))
 
 
 def _guarded_by_import_error(nodes):
@@ -345,9 +349,9 @@ def _parse(line):
 
 
 def _requirement_finding(number, line):
-    if line.startswith("-"):
+    if line.startswith("-") or PIP_LOCATIONS.match(line):
         return finding("requirements_options", line=number)
-    requirement = _parse(line)
+    requirement = _parse(_without_options(line))
     if requirement is None:
         return finding("requirements_invalid", line=number)
     name = _normal(requirement.name)
@@ -359,9 +363,14 @@ def _requirement_finding(number, line):
     return None
 
 
+def _without_options(line):
+    """A requirement without the per-line options pip allows after it (--hash=..., --config-settings ...)."""
+    return re.split(r"\s+--", line, maxsplit=1)[0]
+
+
 def _requirement_names(text):
     """The normalized package names a requirements.txt asks for."""
-    parsed = (_parse(line) for _, line in _requirement_lines(text))
+    parsed = (_parse(_without_options(line)) for _, line in _requirement_lines(text))
     return {_normal(requirement.name) for requirement in parsed if requirement}
 
 

@@ -8,7 +8,7 @@
   <div class="join">
     {% for key, label in ranges.items %}<a href="?days={{ key }}" class="btn join-item btn-sm {% if key == days %}btn-primary{% endif %}">{{ label }}</a>{% endfor %}
   </div>
-  <a href="{% url 'reviews' %}" class="btn btn-ghost btn-sm">Hours reviews</a>
+  <a href="{% url 'reviews' %}" class="btn btn-ghost btn-sm">Weekly reviews</a>
   <a href="{% url 'admin:index' %}" class="btn btn-ghost btn-sm">Raw data</a>
   <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn btn-ghost btn-sm">Sign out</button></form>
 </section>
