@@ -3,6 +3,12 @@
 from django.db import migrations, models
 
 
+def clear_old_tokens(apps, schema_editor):
+    """Hackatime tokens sealed with the old key made from SECRET_KEY: unreadable now, but SECRET_KEY sits next to the
+    database, so they go. People connect Hackatime once more."""
+    apps.get_model("rsvp", "RSVP").objects.exclude(hackatime_token="").update(hackatime_token="")
+
+
 class Migration(migrations.Migration):
 
     dependencies = [
@@ -20,4 +26,5 @@ class Migration(migrations.Migration):
             name='pii_asked_at',
             field=models.DateTimeField(blank=True, help_text='When the Ship tab sent them to Hack Club sign-in for their address and birthday.', null=True),
         ),
+        migrations.RunPython(clear_old_tokens, migrations.RunPython.noop),
     ]

@@ -8,6 +8,7 @@ Only the YSWS export for HQ (competitions/ysws.py) calls `read`; the ship gate o
 log, show or send on what `read` returns."""
 
 import json
+import logging
 from datetime import UTC, datetime
 
 from cryptography.fernet import Fernet, InvalidToken, MultiFernet
@@ -21,6 +22,8 @@ BY_SCOPE = {"profile": NAME, "birthdate": ("birthdate",), "address": ADDRESS}  #
 # What a project can't go to Unified without (address line 2 and the state are optional there).
 REQUIRED = (*NAME, "birthdate", "address_line_1", "city", "postal_code", "country")
 
+
+log = logging.getLogger(__name__)
 
 def _cipher():
     """Encrypts with the newest key (the first) and reads with any of them, so keys can rotate. None without PII_KEY."""
@@ -56,7 +59,12 @@ def read(rsvp):
 
 @sensitive_variables()
 def write(rsvp, changes):
-    """Merge `changes` ({field: text}) into the person's PII on `rsvp`; the caller saves. Nothing without PII_KEY."""
+    """Merge `changes` ({field: text}) into the person's PII on `rsvp`; the caller saves. Nothing without PII_KEY, and
+    nothing when what is stored can't be read with the current keys (a wrong or changed PII_KEY): overwriting it would
+    lose the details for good."""
+    if rsvp.pii and unseal(rsvp.pii) is None:
+        log.warning("Personal details of RSVP %s not updated: the stored ones can't be read with PII_KEY.", rsvp.pk)
+        return
     if settings.PII_KEYS and changes:
         rsvp.pii = seal(json.dumps(read(rsvp) | {field: changes[field] for field in FIELDS if field in changes}))
 
@@ -102,17 +110,3 @@ def written_at(rsvp):
         return datetime.fromtimestamp(cipher.extract_timestamp(rsvp.pii.encode()), UTC) if cipher and rsvp.pii else None
     except InvalidToken:
         return None
-
-
-def rotate(token):
-    """`token` encrypted again with the newest key, keeping its timestamp, or None when no key reads it."""
-    try:
-        return _cipher().rotate(token.encode()).decode()
-    except InvalidToken:
-        return None
-
-
-def forget(people):
-    """Wipe the PII and the Hackatime token of every RSVP in the queryset `people`. Returns how many were wiped. The
-    Ship tab may then send them to Hack Club sign-in once more (pii_asked_at)."""
-    return people.exclude(pii="", hackatime_token="").update(pii="", hackatime_token="", pii_asked_at=None)

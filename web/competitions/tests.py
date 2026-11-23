@@ -102,6 +102,6 @@ class Seo(TestCase):
 
     def test_sitemap_lists_public_pages_only(self):
         xml = self.client.get("/sitemap.xml").content.decode()
-        for path in ("/", "/prizes/", "/shop/", "/guides/", "/competitions/", "/privacy/", "/competitions/hour-detective/"):
+        for path in ("/", "/prizes/", "/shop/", "/guides/", "/competitions/", "/competitions/hour-detective/"):
             self.assertIn(f"<loc>https://haggle.hackclub.com{path}</loc>", xml)
         self.assertNotIn("/admin/", xml)

@@ -15,6 +15,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme, urlencode
 from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.debug import sensitive_variables
 from django.views.decorators.http import require_POST
 from django_ratelimit.decorators import ratelimit
 
@@ -58,9 +59,10 @@ def _back_to(request, url):
 
 @ratelimit(key="ip", rate=haggle.RATE_LIMITS["sign_in"], block=True)
 def join(request):
-    """Every Join button: straight to Hack Club sign-in, then back to the page it was pressed on."""
+    """Every Join button: straight to Hack Club sign-in, then back to the page it was pressed on. `details=1` (only from
+    the Ship tab) also asks for birthday and address, when HCA_PII_SCOPES is on."""
     request.session["after_signin"] = _back_to(request, request.GET.get("next")) or "/"
-    return _signin(request, "rsvp")
+    return _signin(request, "details" if request.GET.get("details") == "1" else "rsvp")
 
 
 @ratelimit(key="ip", rate=haggle.RATE_LIMITS["sign_in"], block=True)
@@ -170,18 +172,19 @@ def admin_signin(request):
 
 def _signin(request, purpose):
     request.session["signin_for"] = purpose
-    if purpose == "rsvp":
+    if purpose != "admin":
         tracking.track(request, "auth_start")
     return hackclub.redirect_to_signin(request, purpose)
 
 
 @ratelimit(key="ip", rate=haggle.RATE_LIMITS["sign_in"], block=True)
+@sensitive_variables("person")
 def callback(request):
     purpose = request.session.pop("signin_for", "rsvp")
     try:
         person = hackclub.finish_signin(request)
     except hackclub.SignInFailed as error:
-        if purpose == "rsvp":
+        if purpose != "admin":
             tracking.track(request, "auth_fail", error=str(error))
         messages.error(request, "Sign-in didn't finish. Try again any time.")
         return redirect(request.session.pop("after_signin", None) or "home")
@@ -208,8 +211,11 @@ def _make_admin(request, person, ids):
     request.session.set_expiry(timedelta(hours=haggle.ADMIN_SESSION_HOURS))
 
 
+@sensitive_variables("person")
 def _rsvp_signed_in(request, person):
-    """Attach the Hack Club profile to the RSVP. A returning person keeps their first RSVP."""
+    """Attach the Hack Club profile to the RSVP. A returning person keeps their first RSVP. A participant gets a fresh
+    session: an admin login left on this browser (a shared or school laptop) must never carry over to them."""
+    back = request.session.pop("after_signin", None)
     known = RSVP.objects.filter(hca_id=person["sub"]).first()
     pending = RSVP.objects.filter(pk=request.session.pop("pending_rsvp", None), hca_id__isnull=True).first()
     if pending and pending.email.lower() != (person.get("email") or "").lower():
@@ -236,11 +242,11 @@ def _rsvp_signed_in(request, person):
     if hackclub.on_admin_list(ids):
         _make_admin(request, person, ids)  # admins get the Admin tab straight away, and the shorter admin session
     else:
+        logout(request)  # drops any staff login and admin ids, and gives the browser a new session key
         request.session.set_expiry(timedelta(days=haggle.RSVP_SESSION_DAYS))
     # The browser stays signed in: pages show "You're in" and a Log out button instead of the RSVP form.
     identity.remember(request.session, rsvp)
     request.session["me"] = {"name": rsvp.name.split(" ")[0], "number": _number(rsvp)}
-    back = request.session.pop("after_signin", None)
     if not back:
         return redirect("rsvp_done")
     if new:  # a one-time banner on the page they came back to, with the Slack button the thanks page used to have

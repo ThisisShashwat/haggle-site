@@ -123,21 +123,12 @@ class WithoutAKey(Signed):
 
 @override_settings(HCA_PII_SCOPES=False)
 class Keys(Signed):
-    def test_a_new_key_goes_first_the_old_one_still_reads_and_rotation_retires_it(self):
+    def test_a_new_key_goes_first_and_the_old_one_still_reads(self):
         with self.settings(PII_KEYS=[KEY]):
             me = self.connect_hackatime(sign_in(self.client))
         with self.settings(PII_KEYS=[NEW_KEY, KEY]):
-            self.assertEqual(pii.read(me), STORED)  # the old key still reads
-            out = io.StringIO()
-            call_command("rotate_pii_key", stdout=out)
-        self.assertIn("Re-encrypted 2 values", out.getvalue())
-        me.refresh_from_db()
-        with self.settings(PII_KEYS=[NEW_KEY]):
             self.assertEqual(pii.read(me), STORED)
             self.assertEqual(hackatime_link.token_of(me), "hackatime-secret-token")
-        with self.settings(PII_KEYS=[KEY]):
-            self.assertEqual(pii.read(me), dict.fromkeys(pii.FIELDS, ""))  # the old key alone reads nothing now
-            self.assertIsNone(hackatime_link.token_of(me))
 
     def test_new_writes_use_the_newest_key(self):
         with self.settings(PII_KEYS=[NEW_KEY, KEY]):
@@ -196,10 +187,11 @@ class Scopes(TestCase):
             self.client.get(url)
         return authorize.call_args.kwargs["scope"]
 
-    def test_birthdate_and_address_only_with_the_switch_and_never_for_admins(self):
-        self.assertEqual(self.redirect_scope("/join/"), hackclub.SCOPES)
+    def test_birthdate_and_address_only_on_the_way_to_shipping_with_the_switch_never_for_admins(self):
+        self.assertEqual(self.redirect_scope("/join/?details=1"), hackclub.SCOPES)
         with self.settings(HCA_PII_SCOPES=True, PII_KEYS=[KEY]):
-            self.assertEqual(self.redirect_scope("/join/"), EVERY_SCOPE)
+            self.assertEqual(self.redirect_scope("/join/"), hackclub.SCOPES)  # a plain Join never asks for an address
+            self.assertEqual(self.redirect_scope("/join/?details=1"), EVERY_SCOPE)  # only the Ship tab's way in
             self.assertEqual(self.redirect_scope("/auth/admin/"), hackclub.SCOPES)
         self.assertNotIn("phone", EVERY_SCOPE)  # HQ's table has no phone: never asked for
 
@@ -228,9 +220,34 @@ class Admin(Signed):
                 for secret in (*SECRETS, self.me.pii[:40], self.me.hackatime_token[:40]):
                     self.assertNotIn(secret, html)
 
-    def test_the_delete_action_wipes_it(self):
-        response = self.staff.post("/admin/db/rsvp/rsvp/", {"action": "forget_pii", "_selected_action": [self.me.pk]}, follow=True)
-        self.assertContains(response, "Deleted the personal data of 1 people.")
-        self.me.refresh_from_db()
-        self.assertEqual((self.me.pii, self.me.hackatime_token), ("", ""))
-        self.assertEqual(self.me.hackatime_id, "4242")  # the account stays; only the personal data goes
+
+@override_settings(DASHBOARD_ADMINS={"U0ADMIN"})
+class SharedBrowser(Signed):
+    """The security review's high finding (2026-11-24): an admin signs in, then a participant signs in on the same browser."""
+
+    def test_a_participant_never_inherits_an_admin_login(self):
+        admin = {"sub": "ident!boss", "name": "Seba Admin", "email": "boss@example.com", "slack_id": "U0ADMIN"}
+        with mock.patch("rsvp.hackclub.redirect_to_signin", return_value=TO_HACK_CLUB):
+            self.client.get("/auth/admin/")
+        with mock.patch("rsvp.hackclub.finish_signin", return_value=admin):
+            self.client.get("/auth/callback/?code=x&state=y")
+        self.assertEqual(self.client.get("/admin/reviews/").status_code, 200)
+        key = self.client.session.session_key
+        sign_in(self.client)  # a different, ordinary account
+        self.assertNotEqual(self.client.session.session_key, key)
+        self.assertNotIn("admin_ids", self.client.session)
+        self.assertNotIn("_auth_user_id", self.client.session)
+        self.assertEqual(self.client.get("/admin/reviews/").status_code, 302)
+        self.assertEqual(self.client.post(f"/admin/reviews/export.csv").status_code, 302)
+
+
+@override_settings(PII_KEYS=[KEY])
+class WrongKey(Signed):
+    def test_details_unreadable_with_the_current_key_are_never_overwritten(self):
+        me = sign_in(self.client)
+        sealed = me.pii
+        with self.settings(PII_KEYS=[NEW_KEY]):  # a wrong or changed key
+            pii.write(me, {"city": "Elsewhere"})
+        self.assertEqual(me.pii, sealed)
+        self.assertEqual(pii.read(me)["city"], STORED["city"])
+

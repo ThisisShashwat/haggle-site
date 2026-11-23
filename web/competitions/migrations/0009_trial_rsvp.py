@@ -7,7 +7,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('competitions', '0009_export_log'),
+        ('competitions', '0008_random_ship_ids'),
         ('rsvp', '0007_hackatime_slack_id'),
     ]
 

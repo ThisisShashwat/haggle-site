@@ -18,7 +18,7 @@ class Pages(Sitemap):
 
     def items(self):
         guides = [f"guide:{slug}" for _, _, slug in haggle.OUR_GUIDES if slug]
-        return ["home", "prizes", "shop", "guides", "competitions", "privacy"] + guides + [c.slug for c in catalog.all_competitions()]
+        return ["home", "prizes", "shop", "guides", "competitions"] + guides + [c.slug for c in catalog.all_competitions()]
 
     def location(self, item):
         if item.startswith("guide:"):

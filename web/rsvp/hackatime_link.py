@@ -7,6 +7,7 @@ time; without PII_KEY it isn't stored. Hackatime's GitHub username goes into the
 from authlib.integrations.django_client import OAuth, OAuthError
 from django.urls import reverse
 from django.utils import timezone
+from django.views.decorators.debug import sensitive_variables
 
 from . import pii
 from .models import RSVP
@@ -31,6 +32,7 @@ def redirect_to_hackatime(request):
     return oauth.hackatime.authorize_redirect(request, request.build_absolute_uri(reverse("hackatime_callback")))
 
 
+@sensitive_variables("token", "me")
 def finish(request, rsvp):
     """Exchange the code, read who the Hackatime account is, and store the link on `rsvp`."""
     if "error" in request.GET:
@@ -43,6 +45,7 @@ def finish(request, rsvp):
     link(rsvp, me, token["access_token"])
 
 
+@sensitive_variables("me", "access_token")
 def link(rsvp, me, access_token):
     """Store the link after checking it is the person's own account."""
     hackatime_id, slack_id = str(me.get("id") or ""), str(me.get("slack_id") or "")

@@ -2,7 +2,7 @@ from django import forms
 from django.contrib import admin, messages
 
 from . import catalog, keys, scoring, ships
-from .models import AnswerKey, ExportLog, Ship
+from .models import AnswerKey, Ship
 
 
 class AnswerKeyForm(forms.ModelForm):
@@ -45,7 +45,6 @@ class AnswerKeyAdmin(admin.ModelAdmin):
         super().save_model(request, obj, form, change)
 
 
-@admin.register(ExportLog)
 class ExportLogAdmin(admin.ModelAdmin):
     """Every download of the CSV for HQ. An audit trail, so nobody can add, change or delete a line here."""
 

@@ -313,9 +313,7 @@ class Export(Week):
             "Description": "last words",  # the latest ship that isn't a draft
             "Screenshot": f"{haggle.SITE_URL}/ships/{self.last.pk}/screenshot/",  # the latest's too
             "GitHub Username": "ada", "First Name": "Ada", "Last Name": "Lovelace", "Email": "p1@example.com", "Slack ID": "U0P1",
-            # no PII_KEY here, so nothing personal is stored: those cells stay blank, never made up
-            "Address (Line 1)": "", "Address (Line 2)": "", "City": "", "State / Province": "", "Country": "",
-            "ZIP / Postal Code": "", "Birthday": "",
+            # no address or birthday columns: never exportable by hand (Shashwat, 2026-11-24)
             "Optional - Override Hours Spent": "5.00",
             "Optional - Override Hours Spent Justification": "Ships: 2. Hackatime hours: 1. Approved hours: 5. Well done",
             "Justification - Hackatime Project Name(s) + Date Range(s)":

@@ -22,9 +22,9 @@ class SignInFailed(Exception):
 
 
 def scopes(purpose):
-    """What a sign-in asks for. Birthday and address only from participants (an admin sign-in keeps nothing of them),
-    and only when HCA_PII_SCOPES is on."""
-    return f"{SCOPES} {PII_SCOPES}" if settings.HCA_PII_SCOPES and purpose == "rsvp" else SCOPES
+    """What a sign-in asks for. Birthday and address only on the way to shipping (purpose "details", from the Ship tab),
+    never on a plain Join or an admin sign-in, and only when HCA_PII_SCOPES is on."""
+    return f"{SCOPES} {PII_SCOPES}" if settings.HCA_PII_SCOPES and purpose == "details" else SCOPES
 
 
 def redirect_to_signin(request, purpose="rsvp"):
