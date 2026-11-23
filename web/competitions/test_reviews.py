@@ -1,0 +1,635 @@
+"""The weekly review: ships grouped into projects, the queue, staff decisions, held ships, the CSV for HQ and the staff
+pages. All data is synthetic."""
+
+import csv
+import io
+from datetime import timedelta
+from decimal import Decimal
+from unittest import mock
+
+from django.contrib.auth.models import User
+from django.test import Client, TestCase, override_settings
+from django.utils import timezone
+
+from config import haggle
+from rsvp.models import RSVP
+
+from . import catalog, projects, reviews, ysws
+from .models import Ship, WeekReview
+from .test_ships import PNG, week_around_now
+
+SLUG = "hour-detective"
+BASE = timezone.now() - timedelta(hours=10)
+
+
+def person(n, **fields):
+    return RSVP.objects.create(**{"email": f"p{n}@example.com", "name": f"Person {n}", "hca_id": f"ident!p{n}", "slack_id": f"U0P{n}",
+                                  "signed_in_at": timezone.now(), "ysws_eligible": True, "verification_status": "verified"} | fields)
+
+
+def ship(rsvp, minutes=0, **fields):
+    """A ship made `minutes` after the test's start. Scored by default, with a live score of 0.8."""
+    if fields.setdefault("status", Ship.SCORED) == Ship.SCORED:
+        fields.setdefault("public_score", 0.8)
+    return Ship.objects.create(**{
+        "competition": SLUG, "rsvp": rsvp, "created": BASE + timedelta(minutes=minutes), "repo_url": "https://github.com/a/b",
+        "description": "x" * 30, "screenshot": PNG, "screenshot_type": "image/png", "hackatime_project": "hd"} | fields)
+
+
+def finding(code, **values):
+    return {"code": code, "by": "rule"} | values
+
+
+class Week(TestCase):
+    """Week 1 running now, and two people. A test that reaches another site fails."""
+
+    def setUp(self):
+        self.enterContext(mock.patch.object(haggle, "WEEK_1", week_around_now()))
+        self.enterContext(mock.patch("requests.request", side_effect=AssertionError("a test tried to reach another site")))
+        self.week = catalog.get(SLUG)
+        self.ada, self.bo = person(1, name="Ada Lovelace"), person(2, name="Bo Peep")
+
+    def keys(self, rsvp):
+        return [p.key for p in projects.for_person(rsvp, self.week)]
+
+
+class Grouping(Week):
+    def test_ships_of_one_repo_id_are_one_project_even_after_a_rename(self):
+        ship(self.ada, 0, repo_id=7, repo_url="https://github.com/ada/old-name")
+        ship(self.ada, 5, repo_id=7, repo_url="https://github.com/ada/new-name")
+        (project,) = projects.for_person(self.ada, self.week)
+        self.assertEqual((project.key, len(project.rows), project.repo_url), ("7", 2, "https://github.com/ada/new-name"))
+
+    def test_two_repo_ids_are_two_projects_newest_first(self):
+        ship(self.ada, 0, repo_id=7)
+        ship(self.ada, 5, repo_id=8)
+        ship(self.ada, 9, repo_id=7)
+        self.assertEqual(self.keys(self.ada), ["7", "8"])
+
+    def test_no_repo_id_falls_back_to_the_link_ignoring_case(self):
+        ship(self.ada, 0, repo_url="https://github.com/Ada/Model")
+        ship(self.ada, 5, repo_url="https://github.com/ada/model")
+        ship(self.ada, 9, repo_url="https://github.com/ada/other")
+        by_key = {p.key: len(p.rows) for p in projects.for_person(self.ada, self.week)}
+        self.assertEqual(by_key, {"url:https://github.com/ada/model": 2, "url:https://github.com/ada/other": 1})
+
+    def test_drafts_and_other_weeks_and_other_people_are_left_out(self):
+        ship(self.ada, 0, repo_id=7)
+        ship(self.ada, 5, repo_id=8, status=Ship.DRAFT)
+        ship(self.ada, 9, repo_id=9, competition="another-week")
+        ship(self.bo, 9, repo_id=10)
+        self.assertEqual(self.keys(self.ada), ["7"])
+        self.assertEqual([p.rsvp for p in projects.week_people(self.week)], [self.ada, self.bo])
+        Ship.objects.filter(rsvp=self.bo).update(status=Ship.DRAFT)
+        self.assertEqual([p.rsvp for p in projects.week_people(self.week)], [self.ada])
+
+
+class Timeline(Week):
+    def test_gaps_and_score_changes_within_a_project(self):
+        a = ship(self.ada, 0, repo_id=7, public_score=0.90)
+        failed = ship(self.ada, 30, repo_id=7, status=Ship.FAILED)
+        b = ship(self.ada, 45, repo_id=7, public_score=0.70)
+        c = ship(self.ada, 200, repo_id=7, public_score=0.75)
+        ship(self.ada, 20, repo_id=8, public_score=0.5)  # another project does not count
+        (project,) = [p for p in projects.for_person(self.ada, self.week) if p.key == "7"]
+        rows = project.rows
+        self.assertEqual([r.ship for r in rows], [a, failed, b, c])
+        self.assertEqual([r.gap for r in rows], [None, timedelta(minutes=30), timedelta(minutes=15), timedelta(minutes=155)])
+        self.assertEqual([rows[0].score_change, rows[1].score_change], [None, None])  # the first, and a failed ship has no score
+        self.assertAlmostEqual(rows[2].score_change, -0.20)  # compared with a, skipping the failed ship
+        self.assertAlmostEqual(rows[3].score_change, 0.05)
+
+    def test_best_is_the_lowest_rmsle_and_ties_go_to_the_earlier_ship(self):
+        ship(self.ada, 0, repo_id=7, public_score=0.70)
+        ship(self.ada, 5, repo_id=7, public_score=0.60)
+        ship(self.ada, 9, repo_id=7, public_score=0.60)
+        ship(self.ada, 12, repo_id=7, status=Ship.FAILED)
+        (project,) = projects.for_person(self.ada, self.week)
+        self.assertEqual((project.best.public_score, project.best.created), (0.60, BASE + timedelta(minutes=5)))
+        Ship.objects.all().delete()
+        ship(self.ada, 0, repo_id=7, status=Ship.QUEUED)
+        self.assertIsNone(projects.for_person(self.ada, self.week)[0].best)
+
+    def test_hours_and_commits_add_up_what_is_known(self):
+        ship(self.ada, 0, repo_id=7, hackatime_seconds=5400, commits_since=3, lines_changed=10)  # 1.5 hours
+        ship(self.ada, 5, repo_id=7, hackatime_seconds=1200, commits_since=None)  # 0.33 hours, rounded
+        ship(self.ada, 9, repo_id=7, hackatime_seconds=None, commits_since=4)
+        (project,) = projects.for_person(self.ada, self.week)
+        self.assertEqual([r.hours for r in project.rows], [Decimal("1.50"), Decimal("0.33"), None])
+        self.assertEqual((project.hours, project.commits), (Decimal("1.83"), 7))
+
+    def test_flags_carry_their_ship_and_same_as_lists_the_other_repos(self):
+        a = ship(self.ada, 0, repo_id=7, findings=[finding("same_repo_other", others=[self.bo.pk]), finding("repo_missing"), finding("readme_thin")])
+        b = ship(self.ada, 5, repo_id=7, findings=[finding("one_commit"), finding("same_code_own", repo="https://github.com/ada/twin")])
+        ship(self.ada, 9, repo_id=7, findings=[finding("same_code_own", repo="https://github.com/ada/twin")])
+        (project,) = projects.for_person(self.ada, self.week)
+        self.assertEqual([(f["code"], f["ship"]) for f in project.flags], [("same_repo_other", a.pk), ("one_commit", b.pk)])
+        self.assertEqual(project.flags[0]["others"], [self.bo.pk])
+        self.assertEqual(project.same_as, ["https://github.com/ada/twin"])
+
+
+class Queue(Week):
+    def test_people_come_in_review_order_with_their_numbers(self):
+        names = ["Ann", "Bo", "Cy", "Di", "Ed", "Fay", "Gus", "Hal"]
+        people = {name: person(10 + i, name=name) for i, name in enumerate(names)}
+        ship(people["Ann"], 0, repo_id=1)
+        ship(people["Bo"], 0, repo_id=2, findings=[finding("same_repo_other", others=[1])])  # an alert, which is also a flag
+        ship(people["Cy"], 0, repo_id=3, findings=[finding("one_commit")])  # a flag
+        ship(people["Di"], 0, repo_id=4, status=Ship.HELD)
+        ship(people["Ed"], 0, repo_id=5, findings=[finding("data_file", name="a.csv", kb=3), finding("repo_before_week", date="Nov 1")])
+        ship(people["Fay"], 0, repo_id=6, status=Ship.HELD)
+        ship(people["Gus"], 0, repo_id=7)
+        ship(people["Hal"], 0, repo_id=8, findings=[finding("from_template", template="a/b")])  # information only: not a flag
+        reviews.decide(people["Ann"], self.week, None, "approved", {}, "")
+        reviews.decide(people["Fay"], self.week, None, "changes", {}, "Fix it")
+        self.assertEqual([p.rsvp.name for p in projects.week_people(self.week)], ["Di", "Fay", "Bo", "Ed", "Cy", "Gus", "Hal", "Ann"])
+        by_name = {p.rsvp.name: p for p in projects.week_people(self.week)}
+        self.assertEqual((by_name["Bo"].alerts, by_name["Bo"].flags, by_name["Ed"].alerts, by_name["Ed"].flags), (1, 1, 0, 2))
+        self.assertEqual((by_name["Di"].held, by_name["Gus"].held, by_name["Hal"].flags), (1, 0, 0))
+        self.assertEqual((by_name["Ann"].review.status, by_name["Gus"].review), ("approved", None))
+
+    def test_a_persons_numbers(self):
+        ship(self.ada, 0, repo_id=7, public_score=0.9, hackatime_seconds=3600)
+        ship(self.ada, 5, repo_id=7, public_score=0.7, hackatime_seconds=1800)
+        ship(self.ada, 9, repo_id=8, public_score=0.8, hackatime_seconds=7200)
+        ship(self.ada, 12, repo_id=8, status=Ship.FAILED)
+        (ada,) = projects.week_people(self.week)
+        self.assertEqual((ada.projects, ada.ships, ada.hours, ada.best_score), (2, 4, Decimal("3.50"), 0.7))
+        Ship.objects.update(status=Ship.QUEUED)
+        self.assertIsNone(projects.week_people(self.week)[0].best_score)
+
+
+class Deciding(Week):
+    def setUp(self):
+        super().setUp()
+        ship(self.ada, 0, repo_id=7)
+        ship(self.ada, 5, repo_id=8)
+        self.boss = User.objects.create(username="boss", is_staff=True)
+
+    def decide(self, status="approved", hours=None, note=""):
+        return reviews.decide(self.ada, self.week, self.boss, status, {"7": "6.5", "8": "2"} if hours is None else hours, note)
+
+    def test_a_decision_is_saved_with_normalized_hours(self):
+        review = self.decide(hours={"7": "6.50", "8": " 2.00 "}, note="  Nice  ")
+        review.refresh_from_db()
+        self.assertEqual((review.status, review.project_hours, review.note), ("approved", {"7": "6.5", "8": "2"}, "Nice"))
+        self.assertEqual((review.reviewed_by, review.competition, review.rsvp), (self.boss, SLUG, self.ada))
+        self.assertEqual((review.total_hours, review.coins), (Decimal("8.5"), Decimal("6.5")))
+
+    def test_deciding_again_replaces_the_decision(self):
+        self.decide(note="")
+        self.decide(status="changes", hours={"7": "1"}, note="Add commits")
+        review = WeekReview.objects.get()
+        self.assertEqual((review.status, review.project_hours, review.note), ("changes", {"7": "1"}, "Add commits"))
+
+    def test_hours_can_be_zero_or_the_whole_week(self):
+        week_hours = int((self.week.closes_at - self.week.opens_at).total_seconds() // 3600)
+        self.assertEqual(self.decide(hours={"7": "0", "8": str(week_hours)}).project_hours, {"7": "0", "8": str(week_hours)})
+
+    def test_bad_hours_are_refused_and_nothing_is_saved(self):
+        week_hours = int((self.week.closes_at - self.week.opens_at).total_seconds() // 3600)
+        for bad in ("-1", "-0", "", "seven", "nan", "inf", "1e1000", "2.555", str(week_hours + 1), "99999"):
+            with self.subTest(bad), self.assertRaises(reviews.Refused):
+                self.decide(hours={"7": bad})
+        self.assertFalse(WeekReview.objects.exists())
+
+    def test_a_project_that_is_not_theirs_is_refused(self):
+        ship(self.bo, 0, repo_id=99)
+        with self.assertRaises(reviews.Refused):
+            self.decide(hours={"7": "1", "99": "1"})  # Bo's project
+        with self.assertRaises(reviews.Refused):
+            self.decide(hours={"nope": "1"})
+        ship(self.ada, 9, repo_id=50, status=Ship.DRAFT)
+        with self.assertRaises(reviews.Refused):
+            self.decide(hours={"50": "1"})  # only a draft
+        self.assertFalse(WeekReview.objects.exists())
+
+    def test_changes_and_reject_need_a_note_and_approve_does_not(self):
+        for status in ("changes", "rejected"):
+            for note in ("", "  \n "):
+                with self.subTest(status, note=note), self.assertRaises(reviews.Refused):
+                    self.decide(status=status, note=note)
+        self.assertEqual(self.decide(status="rejected", note="Not your work").status, "rejected")
+        self.assertEqual(self.decide(status="approved").status, "approved")
+
+    def test_an_unknown_status_is_refused(self):
+        for status in ("", "approve", "pending", "maybe"):
+            with self.subTest(status), self.assertRaises(reviews.Refused):
+                self.decide(status=status, note="x")
+
+    def test_missing_projects_are_simply_not_approved(self):
+        self.assertEqual(self.decide(hours={"7": "3"}).project_hours, {"7": "3"})
+
+
+class Held(Week):
+    def test_release_queues_a_held_ship_once(self):
+        held = ship(self.ada, status=Ship.HELD)
+        self.assertTrue(reviews.release(held))
+        self.assertFalse(reviews.release(held))  # a double click
+        held.refresh_from_db()
+        self.assertEqual(held.status, Ship.QUEUED)
+
+    def test_reject_fails_a_held_ship_once_and_tells_the_owner(self):
+        held = ship(self.ada, status=Ship.HELD)
+        self.assertTrue(reviews.reject_held(held))
+        self.assertFalse(reviews.reject_held(held))
+        self.assertFalse(reviews.release(held))  # too late to release
+        held.refresh_from_db()
+        self.assertEqual((held.status, held.error_code, held.error), (Ship.FAILED, "held_rejected", "A person looked at this ship and didn't run it. Ask in #haggle-help."))
+        self.assertIsNotNone(held.finished_at)
+
+    def test_only_held_ships_move(self):
+        for status in (Ship.DRAFT, Ship.QUEUED, Ship.RUNNING, Ship.SCORED, Ship.FAILED):
+            other = ship(self.ada, status=status)
+            with self.subTest(status):
+                self.assertFalse(reviews.release(other))
+                self.assertFalse(reviews.reject_held(other))
+                other.refresh_from_db()
+                self.assertEqual(other.status, status)
+
+    def test_a_ship_released_after_a_rejection_stays_failed(self):
+        held = ship(self.ada, status=Ship.HELD)
+        stale = Ship.objects.get(pk=held.pk)  # a second tab, still showing it held
+        reviews.reject_held(held)
+        self.assertFalse(reviews.release(stale))
+        self.assertEqual(Ship.objects.get(pk=held.pk).status, Ship.FAILED)
+
+
+HEADER = list(ysws.COLUMNS)
+
+
+class Export(Week):
+    """Ada: project 7 (two ships, the first scored better) and project 8, approved at 5 and 0 hours."""
+
+    def setUp(self):
+        super().setUp()
+        self.first = ship(self.ada, 0, repo_id=7, repo_url="https://github.com/ada/model", public_score=0.60, description="first words",
+                          hackatime_project="hd-main", lapse="https://lapse.hackclub.com/timelapse/a")
+        self.last = ship(self.ada, 5, repo_id=7, repo_url="https://github.com/ada/model", public_score=0.70, description="last words",
+                         hackatime_project="hd-main", lapse="https://lapse.hackclub.com/timelapse/a\nhttps://lapse.hackclub.com/timelapse/b",
+                         hackatime_seconds=3600)
+        ship(self.ada, 9, repo_id=7, repo_url="https://github.com/ada/model", status=Ship.DRAFT, description="draft words")
+        self.second = ship(self.ada, 12, repo_id=8, repo_url="https://github.com/ada/second", public_score=0.9, description="other project")
+        self.boss = User.objects.create(username="boss", is_staff=True)
+
+    def approve(self, rsvp=None, hours=None, status="approved", note="Well done"):
+        return reviews.decide(rsvp or self.ada, self.week, self.boss, status, {"7": "5", "8": "0"} if hours is None else hours, note)
+
+    def table(self, competition=None):
+        return list(csv.reader(io.StringIO("".join(ysws.lines(competition or self.week)))))
+
+    def test_one_row_per_approved_project_with_hours_above_zero(self):
+        self.approve()
+        table = self.table()
+        self.assertEqual(table[0], HEADER)
+        self.assertEqual(len(table), 2)  # project 8 has no hours
+        row = dict(zip(HEADER, table[1]))
+        self.assertEqual(row, {
+            "Code URL": "https://github.com/ada/model",
+            "Playable URL": f"{haggle.SITE_URL}/ships/{self.first.pk}/",  # its best scored ship, not the latest
+            "Description": "last words",  # the latest ship that isn't a draft
+            "GitHub Username": "ada", "First Name": "Ada", "Last Name": "Lovelace", "Email": "p1@example.com", "Slack ID": "U0P1",
+            "Optional - Override Hours Spent": "5.00",
+            "Optional - Override Hours Spent Justification": "Ships: 2. Hackatime hours: 1. Approved hours: 5. Well done",
+            "Justification - Hackatime Project Name(s) + Date Range(s)": f"hd-main ({self.week.opens_at.date()} to {self.week.closes_at.date()})",
+            "Justification - Submitter Hackatime ID": "U0P1",
+            "Justification - Lapse Links": "https://lapse.hackclub.com/timelapse/a https://lapse.hackclub.com/timelapse/b",
+        })
+
+    def test_each_project_is_its_own_row(self):
+        self.approve(hours={"7": "5", "8": "2.5"})
+        table = self.table()
+        self.assertEqual([r[0] for r in table[1:]], ["https://github.com/ada/model", "https://github.com/ada/second"])
+        self.assertEqual([r[8] for r in table[1:]], ["5.00", "2.50"])
+        self.assertEqual(table[2][1], f"{haggle.SITE_URL}/ships/{self.second.pk}/")
+
+    def test_only_approved_reviews_of_that_week_count(self):
+        self.approve(status="changes")
+        self.assertEqual(len(self.table()), 1)  # the header only
+        self.approve(status="rejected")
+        self.assertEqual(len(self.table()), 1)
+        ship(self.bo, 0, repo_id=30)
+        reviews.decide(self.bo, self.week, self.boss, "approved", {"30": "3"}, "")
+        WeekReview.objects.filter(rsvp=self.bo).update(competition="another-week")
+        self.assertEqual(len(self.table()), 1)
+
+    def test_a_project_without_a_scored_ship_has_no_playable_url_and_unknown_hours_say_so(self):
+        ship(self.bo, 0, repo_id=30, status=Ship.QUEUED)
+        reviews.decide(self.bo, self.week, self.boss, "approved", {"30": "3"}, "")
+        row = dict(zip(HEADER, self.table()[1]))
+        self.assertEqual(row["Playable URL"], "")
+        self.assertEqual(row["Optional - Override Hours Spent Justification"], "Ships: 1. Hackatime hours: unknown. Approved hours: 3.")
+
+    def test_a_cell_that_could_run_as_a_formula_gets_a_quote(self):
+        Ship.objects.filter(pk=self.last.pk).update(description='=HYPERLINK("http://evil.example","x")')
+        Ship.objects.filter(rsvp=self.ada).update(hackatime_project="@SUM(1)")
+        RSVP.objects.filter(pk=self.ada.pk).update(name="+Ada Lovelace", hca_email="=cmd@example.com")
+        self.approve()
+        row = dict(zip(HEADER, self.table()[1]))
+        self.assertEqual(row["Description"], '\'=HYPERLINK("http://evil.example","x")')
+        self.assertTrue(row["Justification - Hackatime Project Name(s) + Date Range(s)"].startswith("'@SUM(1)"))
+        self.assertEqual((row["First Name"], row["Email"]), ("'+Ada", "'=cmd@example.com"))
+
+    def test_a_stale_project_key_is_skipped(self):
+        self.approve()
+        WeekReview.objects.update(project_hours={"7": "5", "gone": "4"})
+        self.assertEqual(len(self.table()), 2)
+
+
+@override_settings(DASHBOARD_ADMINS={"U0ADMIN"})
+class Pages(Week):
+    def setUp(self):
+        super().setUp()
+        self.boss = User.objects.create(username="boss", first_name="Seba", is_staff=True)
+        self.staff = self.sign_in(self.boss)
+        self.queue_url = f"/admin/reviews/?week={SLUG}"
+        self.page_url = f"/admin/reviews/{self.ada.pk}/{SLUG}/"
+
+    def sign_in(self, user, ids=("U0ADMIN",), **kwargs):
+        client = Client(**kwargs)
+        client.force_login(user)
+        session = client.session
+        session["admin_ids"] = list(ids)
+        session.save()
+        return client
+
+    def html(self, url, client=None):
+        response = (client or self.staff).get(url)
+        self.assertEqual(response.status_code, 200, url)
+        return response.content.decode()
+
+    def story(self):
+        """Ada with a held ship and two projects whose ships carry findings of every level, and Bo, who shares a repo."""
+        self.a1 = ship(self.ada, 0, repo_id=7, commit="a" * 40, findings=[finding("repo_missing"), finding("lfs_files"), finding("readme_thin")],
+                       hackatime_seconds=3600, commits_since=2)
+        self.a2 = ship(self.ada, 135, repo_id=7, commit="b" * 40, public_score=0.7, lines_changed=42, hackatime_seconds=1800,
+                       findings=[finding("same_repo_other", others=[self.bo.pk]), finding("one_commit"), finding("same_predict_other"),
+                                 finding("same_code_own", repo="https://github.com/ada/twin"), finding("fork", parent="<b>evil</b>/repo")])
+        self.a3 = ship(self.ada, 140, repo_id=8, repo_url="https://github.com/ada/second", status=Ship.HELD, findings=[finding("suspicious_code", file="predict.py", line=3, kind="mining")])
+        self.b1 = ship(self.bo, 0, repo_id=7, repo_url="https://github.com/ada/model")
+
+
+class Gates(Pages):
+    def urls(self):
+        held = ship(self.ada, status=Ship.HELD)
+        return [("get", self.queue_url), ("get", self.page_url), ("get", f"/admin/reviews/export.csv?week={SLUG}"),
+                ("post", f"/admin/reviews/ship/{held.pk}/release/"), ("post", f"/admin/reviews/ship/{held.pk}/reject/"), ("post", self.page_url)], held
+
+    def test_strangers_are_sent_to_sign_in_and_change_nothing(self):
+        urls, held = self.urls()
+        ids = {"anonymous": None, "participant": User.objects.create(username="p"), "not staff": User.objects.create(username="n")}
+        for who, user in ids.items():
+            client = Client() if user is None else self.sign_in(user)
+            for method, url in urls:
+                with self.subTest(who, url=url):
+                    response = getattr(client, method)(url, {"status": "approved"} if method == "post" else {})
+                    self.assertEqual(response.status_code, 302)
+                    self.assertTrue(response["Location"].startswith("/auth/admin/"), response["Location"])
+        held.refresh_from_db()
+        self.assertEqual(held.status, Ship.HELD)
+        self.assertFalse(WeekReview.objects.exists())
+
+    def test_staff_who_left_the_allowlist_are_locked_out_at_once(self):
+        urls, held = self.urls()
+        out = self.sign_in(User.objects.create(username="gone", is_staff=True), ids=("U0OLD",))
+        for method, url in urls:
+            with self.subTest(url=url):
+                self.assertEqual(getattr(out, method)(url).status_code, 302)
+        self.assertEqual(Ship.objects.get(pk=held.pk).status, Ship.HELD)
+
+    def test_staff_get_the_pages(self):
+        ship(self.ada, repo_id=7)
+        for url in (self.queue_url, "/admin/reviews/", self.page_url, f"/admin/reviews/export.csv?week={SLUG}"):
+            self.assertEqual(self.staff.get(url).status_code, 200, url)
+
+    def test_the_held_buttons_only_take_post_and_need_the_csrf_token(self):
+        held = ship(self.ada, status=Ship.HELD)
+        for name in ("release", "reject"):
+            self.assertEqual(self.staff.get(f"/admin/reviews/ship/{held.pk}/{name}/").status_code, 405)
+        strict = self.sign_in(self.boss, enforce_csrf_checks=True)
+        self.assertEqual(strict.post(f"/admin/reviews/ship/{held.pk}/release/").status_code, 403)
+        self.assertEqual(strict.post(self.page_url, {"status": "approved"}).status_code, 403)
+        self.assertEqual(Ship.objects.get(pk=held.pk).status, Ship.HELD)
+
+    def test_the_dashboard_links_here(self):
+        self.assertIn('href="/admin/reviews/"', self.staff.get("/admin/").content.decode())
+
+
+class QueuePage(Pages):
+    def test_the_queue_lists_held_ships_and_people(self):
+        self.story()
+        html = self.html(self.queue_url)
+        self.assertIn("Held for a person", html)
+        self.assertIn("Suspicious code (predict.py, line 3): mines cryptocurrency or burns resources on purpose.", html)
+        self.assertIn(f'action="/admin/reviews/ship/{self.a3.pk}/release/"', html)
+        self.assertIn(f'action="/admin/reviews/ship/{self.a3.pk}/reject/"', html)
+        self.assertIn('href="https://github.com/ada/second"', html)
+        self.assertIn(f'href="/ships/{self.a3.pk}/"', html)
+        self.assertIn(f'href="{self.page_url}"', html)
+        self.assertIn(f'href="/admin/reviews/{self.bo.pk}/{SLUG}/"', html)
+        self.assertLess(html.index("Ada Lovelace"), html.index("Bo Peep"))  # Ada has the held ship
+        self.assertIn(f'href="/admin/reviews/export.csv?week={SLUG}"', html)
+
+    def test_the_week_defaults_to_the_live_one_and_an_unknown_week_is_a_404(self):
+        ship(self.ada)
+        self.assertIn("Ada Lovelace", self.html("/admin/reviews/"))
+        self.assertEqual(self.staff.get("/admin/reviews/?week=no-such-week").status_code, 404)
+        self.assertEqual(self.staff.get("/admin/reviews/export.csv?week=no-such-week").status_code, 404)
+
+    def test_the_default_week_is_the_most_recent_when_none_is_live(self):
+        ship(self.ada)
+        with mock.patch.object(haggle, "WEEK_1", ("2020-01-01 00:00", "2020-01-08 00:00")):
+            self.assertIn("Ada Lovelace", self.html("/admin/reviews/"))
+
+    def test_an_empty_week_says_so(self):
+        self.assertIn("Nobody has shipped this week.", self.html(self.queue_url))
+        self.assertNotIn("Held for a person", self.html(self.queue_url))
+
+    def test_a_reviewed_person_shows_their_decision(self):
+        ship(self.ada, repo_id=7)
+        reviews.decide(self.ada, self.week, self.boss, "rejected", {}, "No")
+        self.assertIn("Rejected", self.html(self.queue_url))
+
+    def test_the_held_buttons_do_their_job_and_a_second_click_is_harmless(self):
+        held = ship(self.ada, status=Ship.HELD)
+        other = ship(self.bo, status=Ship.HELD)
+        release = f"/admin/reviews/ship/{held.pk}/release/"
+        response = self.staff.post(release, follow=True)
+        self.assertContains(response, f"Released ship #{held.pk}.")
+        self.assertEqual(response.redirect_chain[-1][0], self.queue_url)
+        self.assertContains(self.staff.post(release, follow=True), "isn&#x27;t held any more")
+        self.assertContains(self.staff.post(f"/admin/reviews/ship/{other.pk}/reject/", follow=True), f"Rejected ship #{other.pk}.")
+        self.assertEqual((Ship.objects.get(pk=held.pk).status, Ship.objects.get(pk=other.pk).status), (Ship.QUEUED, Ship.FAILED))
+        self.assertEqual(self.staff.post("/admin/reviews/ship/99999/release/").status_code, 404)
+
+
+class PersonPage(Pages):
+    def test_it_shows_the_person_their_projects_and_every_ship(self):
+        self.story()
+        RSVP.objects.filter(pk=self.ada.pk).update(slack_id="U0ADA", verification_status="verified", ysws_eligible=False)
+        html = self.html(self.page_url)
+        self.assertIn('href="https://hackclub.slack.com/team/U0ADA"', html)
+        self.assertIn("Hack Club: verified", html)
+        self.assertIn("not eligible", html)
+        self.assertIn("2 projects · 3 ships · 1.5 h · 2 commits", html)
+        # project 8 holds the newest ship, so it comes first; both link to their repo
+        self.assertLess(html.index('href="https://github.com/ada/second"'), html.index('href="https://github.com/a/b"'))
+        for ship_ in (self.a1, self.a2, self.a3):
+            self.assertIn(f'href="/ships/{ship_.pk}/"', html)
+            self.assertIn(f'href="/admin/db/competitions/ship/{ship_.pk}/change/"', html)
+        self.assertNotIn(f'/ships/{self.b1.pk}/', html)  # Bo's ship of the same repo is Bo's
+        self.assertIn("2h 15m", html)
+        self.assertIn("first", html)
+
+    def test_commit_and_diff_links_lines_hours_and_score_change(self):
+        self.story()
+        html = self.html(self.page_url)
+        self.assertIn(f'href="https://github.com/a/b/commit/{"a" * 40}"', html)
+        self.assertIn(f'href="https://github.com/a/b/commit/{"b" * 40}"', html)
+        self.assertIn(f'href="https://github.com/a/b/compare/{"a" * 40}...{"b" * 40}"', html)
+        self.assertEqual(html.count("/compare/"), 1)  # the first ship has nothing to compare with; the held one has no commit
+        self.assertIn("42 lines", html)
+        self.assertIn('tabular-nums">1</td>', html)  # an hour for the first ship
+        self.assertIn('tabular-nums">0.5</td>', html)
+        self.assertIn("-0.1000", html)
+        self.assertIn("text-success", html)  # lower RMSLE is better
+        self.assertIn("held", html)
+
+    def test_a_worse_score_is_red(self):
+        ship(self.ada, 0, repo_id=7, public_score=0.6)
+        ship(self.ada, 5, repo_id=7, public_score=0.7)
+        html = self.html(self.page_url)
+        self.assertIn("+0.1000", html)
+        self.assertIn("text-error", html)
+        self.assertNotIn("text-success", html)
+
+    def test_findings_of_every_level_show_with_their_badge_and_links(self):
+        self.story()
+        html = self.html(self.page_url)
+        for badge in ("Blocker", "Fix", "Tip", "Staff", "Info"):
+            self.assertIn(f">{badge}</span>", html, badge)
+        self.assertIn("No public repo at that link.", html)  # block, shown to the person
+        self.assertIn("Git LFS", html)  # fix
+        self.assertIn("Your README doesn&#x27;t say how to run your project.", html)  # tip
+        self.assertIn("Another person shipped this same repo.", html)  # staff, with a link to that person's page
+        self.assertIn(f'href="/admin/reviews/{self.bo.pk}/{SLUG}/"', html)
+        self.assertIn("Bo Peep", html)
+        self.assertIn("Your repo has only one commit.", html)  # a tip that staff also count as a flag
+        self.assertIn("Same predict.py, byte for byte", html)
+        self.assertIn("Looks like the same code as", html)  # the information, as "same as"
+        self.assertIn('href="https://github.com/ada/twin"', html)
+        self.assertIn("Suspicious code (predict.py, line 3)", html)
+
+    def test_text_participants_control_is_escaped(self):
+        RSVP.objects.filter(pk=self.ada.pk).update(name="<script>alert(1)</script>", display_name="<i>x</i>", email="<b>e</b>@example.com")
+        ship(self.ada, 0, repo_id=7, repo_url="https://github.com/a/b", findings=[finding("fork", parent="<img src=x onerror=alert(1)>")], hackatime_project="<u>")
+        html = self.html(self.page_url)
+        self.assertNotIn("<script>alert(1)</script>", html)
+        self.assertNotIn("<img src=x", html)
+        self.assertNotIn("<i>x</i>", html)
+        self.assertIn("&lt;img src=x onerror=alert(1)&gt;", html)
+        self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", html)
+        queue = self.html(self.queue_url)
+        self.assertNotIn("<script>alert(1)</script>", queue)
+
+    def test_the_form_starts_with_each_projects_hours_then_the_saved_decision(self):
+        self.story()
+        html = self.html(self.page_url)
+        self.assertIn('name="hours:7"', html)
+        self.assertIn('name="hours:8"', html)
+        self.assertIn('name="hours:7" value="1.5"', html)
+        self.assertIn('name="hours:8" value="0"', html)
+        self.assertIn('value="approved" class="radio radio-sm" checked', html)
+        self.assertIn("Not reviewed yet", html)
+        reviews.decide(self.ada, self.week, self.boss, "changes", {"7": "1", "8": "0.25"}, "Commit more")
+        html = self.html(self.page_url)
+        self.assertIn('name="hours:7" value="1"', html)
+        self.assertIn('name="hours:8" value="0.25"', html)
+        self.assertIn('value="changes" class="radio radio-sm" checked', html)
+        self.assertIn("Commit more", html)
+        self.assertIn("Changes requested", html)
+        self.assertIn("by Seba", html)
+
+    def test_a_link_style_project_key_works_in_the_form(self):
+        ship(self.ada, 0, repo_url="https://github.com/Ada/Model")
+        self.assertIn('name="hours:url:https://github.com/ada/model"', self.html(self.page_url))
+        response = self.staff.post(self.page_url, {"status": "approved", "note": "", "hours:url:https://github.com/ada/model": "2"})
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(WeekReview.objects.get().project_hours, {"url:https://github.com/ada/model": "2"})
+
+    def test_ids_that_do_not_match_are_404s(self):
+        ship(self.ada, repo_id=7)
+        ship(self.bo, repo_id=8, status=Ship.DRAFT)  # only a draft: nothing to review
+        for url in (f"/admin/reviews/99999/{SLUG}/", f"/admin/reviews/{self.ada.pk}/no-such-week/", f"/admin/reviews/{self.bo.pk}/{SLUG}/",
+                    f"/admin/reviews/{self.ada.pk}/another-week/"):
+            self.assertEqual(self.staff.get(url).status_code, 404, url)
+            self.assertEqual(self.staff.post(url, {"status": "approved"}).status_code, 404, url)
+        self.assertFalse(WeekReview.objects.exists())
+
+    def test_a_person_with_a_ship_in_another_week_only_has_no_page_here(self):
+        ship(self.ada, competition="another-week")
+        self.assertEqual(self.staff.get(self.page_url).status_code, 404)
+
+
+class Saving(Pages):
+    def setUp(self):
+        super().setUp()
+        ship(self.ada, 0, repo_id=7, hackatime_seconds=3600)
+        ship(self.ada, 5, repo_id=8)
+        ship(self.bo, 0, repo_id=9)
+        self.cy = person(3, name="Cy")
+        ship(self.cy, 0, repo_id=10)
+
+    def post(self, rsvp=None, hours=None, **data):
+        """Ada's form by default, with her two projects' hours."""
+        url = f"/admin/reviews/{(rsvp or self.ada).pk}/{SLUG}/"
+        hours = {"7": "1", "8": "0"} if hours is None else hours
+        return self.staff.post(url, {"status": "approved", "note": ""} | {f"hours:{key}": value for key, value in hours.items()} | data, follow=True)
+
+    def test_saving_goes_to_the_next_person_nobody_reviewed(self):
+        response = self.post()
+        self.assertEqual(response.redirect_chain[-1][0], f"/admin/reviews/{self.bo.pk}/{SLUG}/")  # people sort by name: Ada, Bo, Cy
+        self.assertContains(response, "Saved Ada Lovelace.")
+        review = WeekReview.objects.get()
+        self.assertEqual((review.rsvp, review.status, review.project_hours, review.reviewed_by.username), (self.ada, "approved", {"7": "1", "8": "0"}, "boss"))
+
+    def test_the_last_one_goes_back_to_the_queue(self):
+        self.post(self.bo, hours={"9": "1"})
+        self.post(self.cy, hours={"10": "1"})
+        response = self.post()
+        self.assertEqual(response.redirect_chain[-1][0], self.queue_url)
+        self.assertEqual(WeekReview.objects.count(), 3)
+
+    def test_a_person_reviewed_again_is_saved_over(self):
+        self.post(note="")
+        self.post(status="rejected", note="Not yours")
+        self.assertEqual(WeekReview.objects.filter(rsvp=self.ada).get().status, "rejected")
+
+    def test_a_refusal_shows_the_message_and_keeps_what_was_typed(self):
+        response = self.post(status="changes", note="")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.redirect_chain, [])
+        self.assertContains(response, "Write a note so they know what to do.")
+        self.assertContains(response, 'name="hours:7" value="1"')
+        self.assertContains(response, 'value="changes" class="radio radio-sm" checked')
+        response = self.post(hours={"7": "-3", "8": "0"}, note="words &amp; more")
+        self.assertContains(response, "Hours go from 0 to")
+        self.assertContains(response, 'value="-3"')
+        self.assertContains(response, "words &amp;amp; more")
+        self.assertFalse(WeekReview.objects.exists())
+
+    def test_a_project_that_is_not_theirs_is_refused_on_the_page(self):
+        response = self.post(hours={"7": "1", "9": "1"})  # 9 is Bo's repo id
+        self.assertContains(response, "That isn&#x27;t one of their projects this week.")
+        self.assertFalse(WeekReview.objects.exists())
+
+
+class Cleanup(TestCase):
+    def test_the_claim_system_is_gone(self):
+        from django.apps import apps
+        self.assertRaises(LookupError, apps.get_model, "competitions", "HoursClaim")
+        response = self.client.get("/competitions/hour-detective/")
+        self.assertNotIn("/hours/", response.content.decode())
+        self.assertEqual(self.client.get("/competitions/hour-detective/hours/").status_code, 404)
+        rules = self.client.get("/competitions/hour-detective/rules/").content.decode()
+        self.assertIn("Your hours come from Hackatime automatically each time you ship, and a person reviews them after the week.", rules)
