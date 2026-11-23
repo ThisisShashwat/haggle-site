@@ -63,8 +63,8 @@ def make_key():
 
 
 def make_ship(rsvp, **fields):
-    return Ship.objects.create(competition="hour-detective", rsvp=rsvp, repo_url="https://github.com/a/b",
-                               description="x" * 30, screenshot=PNG, screenshot_type="image/png", hackatime_project="hd", **fields)
+    return Ship.objects.create(**{"competition": "hour-detective", "rsvp": rsvp, "repo_url": "https://github.com/a/b", "description": "x" * 30,
+                                  "screenshot": PNG, "screenshot_type": "image/png", "hackatime_project": "hd"} | fields)
 
 
 def predictions(guess=lambda project_id: 5.0, drop=0, extra_column=False, rows=HIDDEN):

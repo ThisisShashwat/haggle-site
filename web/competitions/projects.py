@@ -4,8 +4,9 @@ still in pre-flight) never count."""
 
 from dataclasses import dataclass
 from datetime import timedelta
-from decimal import Decimal
+from decimal import ROUND_DOWN, Decimal
 
+from config import haggle
 from rsvp.models import RSVP
 
 from . import issues
@@ -28,7 +29,6 @@ class Project:
     key: str  # Ship.project_key
     repo_url: str  # the latest ship's
     rows: list[ShipRow]  # oldest first
-    hours: Decimal  # sum of the known hours
     commits: int  # sum of the known commits
     best: Ship | None  # the best scored ship
     flags: list  # staff flags of every ship, each with its ship id under "ship"
@@ -37,6 +37,21 @@ class Project:
     @property
     def held(self):
         return sum(row.ship.status == Ship.HELD for row in self.rows)
+
+    @property
+    def seconds(self):
+        """Hackatime's time across the project's ships this week, where it was read."""
+        return sum(row.ship.hackatime_seconds or 0 for row in self.rows)
+
+    @property
+    def hours(self):
+        """The known hours, never rounded up, so a project just under the minimum never shows as having it."""
+        return (Decimal(self.seconds) / 3600).quantize(CENT, ROUND_DOWN)
+
+    @property
+    def counts(self):
+        """A project counts at review only with PROJECT_MIN_HOURS on Hackatime across its ships that week."""
+        return self.seconds >= haggle.PROJECT_MIN_HOURS * 3600
 
     @property
     def alerts(self):
@@ -102,7 +117,6 @@ def _project(key, ships, competition):
     rows = _rows(ships)
     return Project(
         owner=ships[-1].rsvp, key=key, repo_url=ships[-1].repo_url, rows=rows,
-        hours=sum((r.hours for r in rows if r.hours is not None), Decimal(0)),
         commits=sum(r.ship.commits_since or 0 for r in rows),
         best=_pick(competition)((r.ship for r in rows if _scored(r.ship)), key=lambda s: s.public_score, default=None),
         flags=[{**flag, "ship": ship.pk} for ship in ships for flag in issues.staff_flags(ship.findings)],

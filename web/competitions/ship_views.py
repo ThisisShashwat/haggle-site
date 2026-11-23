@@ -1,7 +1,7 @@
 """Pages about ships: the Ship tab (form and your ships), a ship's playable page, and its screenshot."""
 
 import logging
-from decimal import Decimal
+from decimal import ROUND_DOWN, Decimal
 
 from django.contrib import messages
 from django.core.cache import cache
@@ -16,7 +16,7 @@ from django_ratelimit.decorators import ratelimit
 from config import haggle
 from rsvp import hackatime_link, identity
 
-from . import catalog, hackatime, issues, preflight, scoring, ships, trials
+from . import catalog, hackatime, issues, preflight, projects, scoring, ships, trials
 from .forms import ShipForm
 from .models import AnswerKey, Ship, Trial
 from .views import competition_or_404, tab_context
@@ -60,6 +60,7 @@ def submit(request, slug):
         "form": form, "blocked": blocked, "mine": mine, "person": me,
         "left_today": me and max(0, haggle.SUBMISSIONS_PER_DAY - ships.ships_today(me, competition)),
         "tracked": _tracked(me, competition) if me else None,
+        "my_projects": _progress(me, competition) if me else [], "min_hours": haggle.PROJECT_MIN_HOURS,
         "runner": {"python": haggle.RUNNER_PYTHON, "packages": haggle.RUNNER_PACKAGES, "minutes": haggle.RUN_MINUTES,
                    "install_minutes": haggle.INSTALL_MINUTES, "memory": haggle.RUN_MEMORY},
     })
@@ -161,6 +162,13 @@ def _tracked(me, competition):
     seconds = [s for s in Ship.objects.filter(rsvp=me, competition=competition.slug).exclude(status=Ship.DRAFT)
                .values_list("hackatime_seconds", flat=True) if s is not None]
     return (Decimal(sum(seconds)) / 3600).quantize(Decimal("0.1")) if seconds else None
+
+
+def _progress(me, competition):
+    """This person's projects this week with their Hackatime hours so far (to a tenth, never rounded up) and whether
+    each has the hours a project needs to count at review."""
+    return [{"repo_url": p.repo_url, "hours": (Decimal(p.seconds) / 3600).quantize(Decimal("0.1"), ROUND_DOWN), "counts": p.counts}
+            for p in projects.for_person(me, competition)]
 
 
 def _tryout(ship, competition):

@@ -234,6 +234,29 @@ class FirstShipMinimum(Pressing):
 
 
 @override_settings(RUNNER_TOKEN=TOKEN, AI_API_KEY="")
+class ProjectProgress(Pressing):
+    """The Ship tab shows each project (repo) of the week with its hours so far against the 2 a project needs."""
+
+    def test_each_project_shows_its_hours_against_the_2_hours(self):
+        shipped = {"status": Ship.SCORED, "public_score": 0.7}
+        make_ship(self.rsvp, repo_id=7, repo_url="https://github.com/ada/model", hackatime_seconds=3600, **shipped)
+        make_ship(self.rsvp, repo_id=7, repo_url="https://github.com/ada/model", hackatime_seconds=800, status=Ship.FAILED)  # 1.22 h in all
+        make_ship(self.rsvp, repo_id=8, repo_url="https://github.com/ada/big", hackatime_seconds=3 * 3600 + 360, **shipped)
+        make_ship(self.rsvp, repo_id=9, repo_url="https://github.com/ada/almost", hackatime_seconds=2 * 3600 - 1, **shipped)
+        make_ship(self.rsvp, repo_id=10, repo_url="https://github.com/ada/draft", hackatime_seconds=9000, status=Ship.DRAFT)
+        make_ship(RSVP.objects.create(email="b@example.com", name="Bo", hca_id="ident!b"), repo_id=11, repo_url="https://github.com/bo/theirs", hackatime_seconds=60, **shipped)
+        page = self.client.get(URL)
+        self.assertContains(page, "<b class=\"tabular-nums\">1.2 of 2 h</b>: needs 2 h by the end of the week to count", html=False)
+        self.assertContains(page, "3.1 h: counts")
+        self.assertContains(page, "1.9 of 2 h</b>")  # never rounded up to the minimum
+        self.assertNotContains(page, "ada/draft")
+        self.assertNotContains(page, "bo/theirs")
+
+    def test_no_ships_no_projects(self):
+        self.assertNotContains(self.client.get(URL), "Your projects")
+
+
+@override_settings(RUNNER_TOKEN=TOKEN, AI_API_KEY="")
 class Running(TestCase):
     """Setup and helpers for a run's result; no tests of its own."""
 
