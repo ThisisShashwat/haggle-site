@@ -3,6 +3,7 @@ nobody has to wait on the page. Staff get a line in #haggle-construction for a h
 marked as an alert. Messages are our own words and numbers; anything from a participant is escaped for Slack, and
 nothing about hidden rows ever goes out."""
 
+from django.conf import settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -16,7 +17,7 @@ from .models import Ship
 def shipped(ship):
     """When a ship enters the queue: tell staff if it's held, or if its checks raised alerts."""
     if ship.status == Ship.HELD:
-        slack.post_staff(f":rotating_light: Held for a person: {_who(ship)}. {_texts(_held(ship))} "
+        slack.post_staff(f"{_test()}:rotating_light: Held for a person: {_who(ship)}. {_texts(_held(ship))} "
                          f"They see it as queued. <{_url(reverse('reviews'))}|Release or reject>")
     elif issues.alerts(ship.findings):
         _alert(ship, issues.alerts(ship.findings))
@@ -48,7 +49,7 @@ def _result(ship):
 
 
 def _alert(ship, findings):
-    slack.post_staff(f"Flagged: {_who(ship)}. {_texts(findings)} <{_url(reverse('reviews'))}|Reviews>")
+    slack.post_staff(f"{_test()}Flagged: {_who(ship)}. {_texts(findings)} <{_url(reverse('reviews'))}|Reviews>")
 
 
 def _held(ship):
@@ -65,4 +66,9 @@ def _texts(findings):
 
 
 def _url(path):
-    return haggle.SITE_URL + path
+    return (settings.SERVER_URL or haggle.SITE_URL) + path
+
+
+def _test():
+    """Staff alerts from a test server say so: they share the staff channel with the live site."""
+    return "[test server] " if settings.SERVER_URL and settings.SERVER_URL != haggle.SITE_URL else ""

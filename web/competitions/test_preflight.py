@@ -20,7 +20,9 @@ URL = "/competitions/hour-detective/submit/"
 
 
 @override_settings(RUNNER_TOKEN=TOKEN, AI_API_KEY="")
-class PressShip(TestCase):
+class Pressing(TestCase):
+    """Setup and helpers for pressing Ship; no tests of its own."""
+
     def setUp(self):
         week = mock.patch.object(haggle, "WEEK_1", week_around_now())
         week.start()
@@ -49,6 +51,10 @@ class PressShip(TestCase):
     def codes(self, ship):
         return [f["code"] for f in ship.findings]
 
+
+
+@override_settings(RUNNER_TOKEN=TOKEN, AI_API_KEY="")
+class PressShip(Pressing):
     def test_a_clean_ship_goes_straight_to_the_queue_on_the_pinned_commit(self):
         testing.offline(self)
         ship = self.ship()
@@ -176,7 +182,9 @@ class PressShip(TestCase):
 
 
 @override_settings(RUNNER_TOKEN=TOKEN, AI_API_KEY="")
-class AfterTheRun(TestCase):
+class Running(TestCase):
+    """Setup and helpers for a run's result; no tests of its own."""
+
     def setUp(self):
         week = mock.patch.object(haggle, "WEEK_1", week_around_now())
         week.start()
@@ -197,6 +205,10 @@ class AfterTheRun(TestCase):
     def good(self, guess=5.0):
         return {"seconds": 3, "demo_predictions": predictions(rows=DEMO), "predictions": predictions(guess=lambda _: guess)}
 
+
+
+@override_settings(RUNNER_TOKEN=TOKEN, AI_API_KEY="")
+class AfterTheRun(Running):
     def test_a_scored_ship_is_dmed_once_with_its_rank(self):
         ship = self.run_ship(self.good())
         self.assertEqual(ship.status, Ship.SCORED)
@@ -256,7 +268,7 @@ class AfterTheRun(TestCase):
 
 
 @override_settings(RUNNER_TOKEN=TOKEN, AI_API_KEY="")
-class ReviewFixes(PressShip):
+class ReviewFixes(Pressing):
     """Regression tests for the independent review of the ship checks (2026-11-24)."""
 
     def test_an_unchecked_draft_cant_ship(self):
@@ -347,7 +359,7 @@ class ReviewFixes(PressShip):
 
 
 @override_settings(RUNNER_TOKEN=TOKEN, AI_API_KEY="")
-class RunFixes(AfterTheRun):
+class RunFixes(Running):
     def test_a_rerun_replaces_the_last_runs_findings(self):
         ship = self.run_ship({"error": "crashed", "run": "demo", "detail": "KeyError", "demo_log": "x"})
         Ship.objects.filter(pk=ship.pk).update(status=Ship.QUEUED)
@@ -359,3 +371,16 @@ class RunFixes(AfterTheRun):
     def test_running_other_code_than_was_checked_is_our_error(self):
         ship = self.run_ship(self.good() | {"commit": "f" * 40}, commit="d" * 40)
         self.assertEqual((ship.status, ship.commit), (Ship.QUEUED, "d" * 40))
+
+
+@override_settings(RUNNER_TOKEN=TOKEN, AI_API_KEY="", SERVER_URL="https://haggle.example.test")
+class TestServer(Pressing):
+    def test_a_test_server_links_to_itself_and_says_so(self):
+        testing.offline(self)
+        other = RSVP.objects.create(email="b@example.com", name="Bo", hca_id="ident!b")
+        make_ship(other, status=Ship.SCORED, repo_id=101, public_score=0.7)
+        ship = self.ship()
+        text = self.staff.call_args.args[0]
+        self.assertTrue(text.startswith("[test server] Flagged:"))
+        self.assertIn(f"<https://haggle.example.test/ships/{ship.pk}/|", text)
+

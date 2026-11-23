@@ -151,4 +151,8 @@ GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN", "")
 # The AI check on ships (docs/19-ship-checks.md): any OpenAI-compatible endpoint. Unset key: the AI check is off and
 # ships go on without it. The model is in config/haggle.py.
 AI_API_KEY = os.environ.get("AI_API_KEY", "")
+
+# This server's own address, for links in Slack messages. Canonical links always point at haggle.SITE_URL; a test
+# server sets its own here so its DMs and alerts link to itself, and its alerts say they come from a test server.
+SERVER_URL = os.environ.get("SERVER_URL", "").rstrip("/")
 AI_BASE_URL = os.environ.get("AI_BASE_URL", "https://ai.hackclub.com/proxy/v1")
