@@ -5,9 +5,11 @@ from django import forms
 
 from config import haggle
 
+from . import lapse
 from .models import names
 
 MAX_PROJECTS = 10
+MAX_LAPSE_LINKS = 20
 
 # The first bytes of the image types we accept. Checked instead of trusting the browser's content type,
 # so nobody can upload HTML or SVG and have it served from our domain.
@@ -77,9 +79,12 @@ class ShipForm(forms.Form):
         return ", ".join(picked)
 
     def clean_lapse(self):
-        links = [line.strip() for line in self.cleaned_data["lapse"].splitlines() if line.strip()]
-        if any(not link.startswith("https://") for link in links):
-            raise forms.ValidationError("One https:// link per line.")
+        """Lapse timelapse links only (the checks read nothing else), each once, up to MAX_LAPSE_LINKS."""
+        links = list(dict.fromkeys(self.cleaned_data["lapse"].split()))
+        if any(lapse.parse(link) is None for link in links):
+            raise forms.ValidationError("Each link must be a Lapse timelapse, like https://lapse.hackclub.com/timelapse/...")
+        if len(links) > MAX_LAPSE_LINKS:
+            raise forms.ValidationError(f"Up to {MAX_LAPSE_LINKS} links.")
         return "\n".join(links)
 
     def clean_changes(self):

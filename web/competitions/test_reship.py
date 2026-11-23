@@ -51,13 +51,14 @@ class Reship(Pressing):
     def test_the_form_starts_from_the_last_ship_each_field_frozen(self):
         page = self.page()
         self.assertIn("What did you do since your last ship?", page)
-        self.assertEqual(page.count("data-edit>Edit</button>"), 5)
+        self.assertEqual(page.count("data-edit>Edit</button>"), 4)  # Lapse has its own rows instead
         self.assertIn("github.com/ada/hour-detective</span>", page)
         self.assertIn('name="repo_url" value="https://github.com/ada/hour-detective"', page)
         self.assertIn(f'src="/ships/{self.first.pk}/screenshot/"', page)
         self.assertIn('<span class="badge badge-primary">haggle</span><span class="badge badge-primary">site</span>', page)
         self.assertIn('name="hackatime_project" value="haggle, site"', page)
-        self.assertIn('<span class="block break-all">https://lapse.hackclub.com/timelapse/a</span>', page)
+        self.assertIn('<script id="lapse-saved" type="application/json">["https://lapse.hackclub.com/timelapse/a"]</script>', page)
+        self.assertIn('data-lapse-value>https://lapse.hackclub.com/timelapse/a</textarea>', page)
         self.assertNotRegex(page, REQUIRED_FILE)  # the last screenshot is reused
         self.assertNotIn("No playable URL to make", page)
         self.assertIn("js/reship.js", page)
@@ -88,7 +89,7 @@ class Reship(Pressing):
         Ship.objects.filter(pk=ship.pk).delete()
         page = self.again(screenshot=SimpleUploadedFile("x.png", b"<html>", "image/png")).content.decode()
         self.assertIn("The screenshot must be a PNG, JPEG or WebP image.", page)
-        self.assertEqual(page.count("data-edit>Edit</button>"), 4)  # that field is open again, the rest stay frozen
+        self.assertEqual(page.count("data-edit>Edit</button>"), 3)  # that field is open again, the rest stay frozen
         self.assertEqual(Ship.objects.count(), 1)
 
     def test_editing_one_field_changes_only_that_one(self):
@@ -101,7 +102,7 @@ class Reship(Pressing):
         page = self.again(description="too short").content.decode()
         self.assertIn("Ensure this value has at least 20 characters", page)
         self.assertIn(">too short</textarea>", page)
-        self.assertEqual(page.count("data-edit>Edit</button>"), 4)
+        self.assertEqual(page.count("data-edit>Edit</button>"), 3)
         self.assertIn("Paste the link to your public GitHub repo", self.again(repo_url="https://gitlab.com/ada/model").content.decode())
         self.assertEqual(Ship.objects.count(), 1)
 

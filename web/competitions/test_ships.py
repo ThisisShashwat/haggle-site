@@ -196,12 +196,20 @@ class ShipFlow(TestCase):
             ("repo_url", "https://gitlab.com/ada/x", "public GitHub repo"),
             ("repo_url", "https://github.com/ada/x/tree/main", "public GitHub repo"),
             ("screenshot", SimpleUploadedFile("x.png", b"<html><script>alert(1)</script>", "image/png"), "PNG, JPEG or WebP"),
-            ("lapse", "javascript:alert(1)", "One https:// link per line."),
+            ("lapse", "javascript:alert(1)", "Each link must be a Lapse timelapse"),
+            ("lapse", "https://youtube.com/watch?v=lapse", "Each link must be a Lapse timelapse"),
+            ("lapse", "\n".join(f"https://lapse.hackclub.com/timelapse/t{n}" for n in range(21)), "Up to 20 links."),
         ):
             with self.subTest(field):
                 response = self.client.post("/competitions/hour-detective/submit/", self.form(**{field: value}))
                 self.assertContains(response, problem)
         self.assertFalse(Ship.objects.exists())
+
+    def test_lapse_links_are_kept_once_each_in_order(self):
+        self.sign_in()
+        a, b = "https://lapse.hackclub.com/timelapse/a", "https://lapse.hackclub.com/timelapse/b-2?t=4"
+        self.client.post("/competitions/hour-detective/submit/", self.form(lapse=f" {a}\r\n\r\n{b}\n{a} "))
+        self.assertEqual(Ship.objects.get().lapse, f"{a}\n{b}")
 
     def test_one_ship_in_flight_and_five_a_day(self):
         self.sign_in()

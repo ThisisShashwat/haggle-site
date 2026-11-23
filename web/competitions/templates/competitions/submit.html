@@ -63,14 +63,30 @@
           <span class="mt-1 block text-sm text-base-content/60" data-hint>Pick every project you worked on. Each counts from when the week opened, or from its last ship.</span>
         </div>
       </div>
-      <div data-field>
-        {% if "lapse" in form.frozen %}<c-saved-field label="Lapse timelapses">{% for link in form.last.lapse.split %}<span class="block break-all">{{ link }}</span>{% empty %}None{% endfor %}</c-saved-field>{% endif %}
-        <label class="block" {% if "lapse" in form.frozen %}hidden{% endif %}>
-          <span class="font-bold">Lapse timelapses</span>
-          <textarea name="lapse" rows="2" class="textarea mt-2 w-full {% if form.lapse.errors %}textarea-error{% endif %}" placeholder="https://lapse.hackclub.com/...">{{ form.lapse.value|default:'' }}</textarea>
-          {% for e in form.lapse.errors %}<span class="mt-1 block text-sm text-error">{{ e }}</span>{% endfor %}
-          <span class="mt-1 block text-sm text-base-content/60">Your backup if Hackatime missed notebook time. One link per line.</span>
-        </label>
+      <div data-lapse>
+        <label for="lapse-links" class="block font-bold">Lapse timelapses</label>
+        {# Without JavaScript this box is the field; lapse.js hides it and keeps it filled from the rows below. #}
+        <textarea id="lapse-links" name="lapse" rows="2" class="textarea mt-2 w-full {% if form.lapse.errors %}textarea-error{% endif %}" placeholder="https://lapse.hackclub.com/timelapse/..." data-lapse-value>{{ form.lapse.value|default:'' }}</textarea>
+        <div class="mt-2 space-y-2" data-lapse-ui hidden>
+          <details class="rounded-box bg-base-200 px-4 py-3" data-lapse-earlier hidden>
+            <summary class="cursor-pointer text-sm font-bold">Earlier links (<span data-lapse-count></span>) <span class="font-normal text-base-content/60">Edit</span></summary>
+            <div class="mt-3 space-y-2" data-lapse-saved></div>
+          </details>
+          <div class="space-y-2" data-lapse-new></div>
+          <button type="button" class="btn btn-sm" data-lapse-add>{% icon "plus" "size-4" %} Add link</button>
+        </div>
+        {% for e in form.lapse.errors %}<span class="mt-1 block text-sm text-error">{{ e }}</span>{% endfor %}
+        <span class="mt-1 block text-sm text-base-content/60">Your backup if Hackatime missed notebook time. One Lapse link per row.</span>
+        <template data-lapse-row>
+          <div data-row>
+            <div class="flex items-center gap-2">
+              <input type="url" class="input w-full" placeholder="https://lapse.hackclub.com/timelapse/..." aria-label="Lapse timelapse link">
+              <button type="button" class="btn btn-ghost btn-sm btn-square" aria-label="Remove link" title="Remove link" data-remove>{% icon "view-close" "size-4" %}</button>
+            </div>
+            <p class="mt-1 hidden text-sm text-error" data-bad>Not a Lapse timelapse link. It looks like https://lapse.hackclub.com/timelapse/...</p>
+          </div>
+        </template>
+        {% if form.last %}{{ form.last.lapse.split|json_script:"lapse-saved" }}{% endif %}
       </div>
       {% if not form.last %}
       <div class="flex gap-3 rounded-box bg-base-200 p-4 text-sm">
@@ -138,5 +154,6 @@
 {% endif %}
 {% endif %}
 <script src="{% static 'js/hackatime_picker.js' %}" defer></script>
+<script src="{% static 'js/lapse.js' %}" defer></script>
 {% if form.last %}<script src="{% static 'js/reship.js' %}" defer></script>{% endif %}
 {% endblock %}
