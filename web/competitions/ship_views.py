@@ -9,12 +9,14 @@ from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.http import urlencode
 from django.views.decorators.http import require_GET, require_POST
 from django_ratelimit.core import is_ratelimited
 from django_ratelimit.decorators import ratelimit
 
 from config import haggle
 from rsvp import hackatime_link, identity
+from rsvp.models import RSVP
 
 from . import catalog, hackatime, issues, preflight, scoring, ships, trials
 from .forms import ShipForm
@@ -44,11 +46,27 @@ def _too_many_checks(request):
 TOO_MANY_CHECKS = f"That's {haggle.PREFLIGHTS_PER_DAY} checks today. Try again tomorrow."
 
 
+def _send_for_details(me, blocked):
+    """True when the only thing between this person and shipping is the details Unified needs (HCA_PII_SCOPES on) and
+    they haven't been sent for them yet: they go straight to Hack Club sign-in, with no message. Marked first
+    (pii_asked_at), so an account with no address on file isn't sent round in a loop; it gets the note instead."""
+    if blocked != ships.DETAILS_MISSING or me.pii_asked_at:
+        return False
+    return bool(RSVP.objects.filter(pk=me.pk, pii_asked_at__isnull=True).update(pii_asked_at=timezone.now()))
+
+
+def _to_sign_in(competition):
+    """Hack Club sign-in (asking for birthday and address too), then back to the Ship tab."""
+    return redirect(f"{reverse('join')}?{urlencode({'next': reverse('submit', args=[competition.slug])})}")
+
+
 @ratelimit(key="ip", rate="20/m", method="POST", block=True)
 def submit(request, slug):
     competition = competition_or_404(slug)
     me = _me(request)
     blocked = ships.why_not(me, competition)
+    if _send_for_details(me, blocked):
+        return _to_sign_in(competition)
     form = ShipForm(request.POST or None, request.FILES or None)
     if request.method == "POST" and not blocked and form.is_valid():
         ship, blocked = (None, TOO_MANY_CHECKS) if _too_many_checks(request) else ships.draft(me, competition, form.cleaned_data)
@@ -87,7 +105,10 @@ def ship(request, pk):
 def go(request, pk):
     """Ship a checked draft (the "Ship it" or "Ship anyway" button)."""
     ship = _own_draft(request, pk)
-    reason = preflight.go(ship, catalog.get(ship.competition))
+    competition = catalog.get(ship.competition)
+    if _send_for_details(ship.rsvp, ships.why_not(ship.rsvp, competition)):
+        return _to_sign_in(competition)
+    reason = preflight.go(ship, competition)
     if reason:
         messages.error(request, reason)
     return redirect("ship", pk=ship.pk)

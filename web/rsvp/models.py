@@ -78,6 +78,9 @@ class RSVP(models.Model):
     # First and last name, birthday, address and GitHub username for Hack Club HQ, encrypted with PII_KEY
     # (rsvp/pii.py). Never shown, never in the admin; only the YSWS export decrypts it.
     pii = models.TextField(blank=True, editable=False)
+    # With HCA_PII_SCOPES on, the Ship tab sends someone missing those details to Hack Club sign-in once; this stops a
+    # loop for an account that simply has no address. Cleared when their details are deleted.
+    pii_asked_at = models.DateTimeField(null=True, blank=True, help_text="When the Ship tab sent them to Hack Club sign-in for their address and birthday.")
 
     class Meta:
         verbose_name = "RSVP"

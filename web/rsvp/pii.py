@@ -18,6 +18,8 @@ NAME = ("given_name", "family_name")
 ADDRESS = ("address_line_1", "address_line_2", "city", "state", "postal_code", "country")
 FIELDS = (*NAME, "birthdate", *ADDRESS, "github_username")
 BY_SCOPE = {"profile": NAME, "birthdate": ("birthdate",), "address": ADDRESS}  # the Hack Club Auth scope behind each field
+# What a project can't go to Unified without (address line 2 and the state are optional there).
+REQUIRED = (*NAME, "birthdate", "address_line_1", "city", "postal_code", "country")
 
 
 def _cipher():
@@ -61,9 +63,9 @@ def write(rsvp, changes):
 
 @sensitive_variables()
 def complete(rsvp):
-    """Whether what HQ can't do without is stored: an address and a birthday. Only ever a yes or no."""
+    """Whether everything Unified needs is stored (REQUIRED). Only ever a yes or no."""
     data = read(rsvp)
-    return bool(data["address_line_1"] and data["birthdate"])
+    return all(data[field] for field in REQUIRED)
 
 
 @sensitive_variables()
@@ -111,5 +113,6 @@ def rotate(token):
 
 
 def forget(people):
-    """Wipe the PII and the Hackatime token of every RSVP in the queryset `people`. Returns how many were wiped."""
-    return people.exclude(pii="", hackatime_token="").update(pii="", hackatime_token="")
+    """Wipe the PII and the Hackatime token of every RSVP in the queryset `people`. Returns how many were wiped. The
+    Ship tab may then send them to Hack Club sign-in once more (pii_asked_at)."""
+    return people.exclude(pii="", hackatime_token="").update(pii="", hackatime_token="", pii_asked_at=None)

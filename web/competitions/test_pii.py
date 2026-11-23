@@ -15,8 +15,9 @@ from django.test import Client, override_settings
 from django.utils import timezone
 
 from config import haggle
-from rsvp import identity, pii
+from rsvp import hackclub, identity, pii
 from rsvp.models import RSVP
+from rsvp.tests import TO_HACK_CLUB
 
 from . import ships, ysws
 from .models import ExportLog, Ship, WeekReview
@@ -28,6 +29,9 @@ DETAILS = {"given_name": "Augusta Ada", "family_name": "King", "birthdate": "200
            "github_username": "octo-ada-77"}
 SECRETS = ("Augusta", "12 Crescent Lane", "Flat 4B", "Riverton", "Westshire", "560099", "2009-04-01", "octo-ada-77")
 EXPORT = f"/admin/reviews/export.csv?week={SLUG}"
+SHIP_TAB = f"/competitions/{SLUG}/submit/"
+TO_SIGN_IN = f"/join/?next=%2Fcompetitions%2F{SLUG}%2Fsubmit%2F"
+EVERY_SCOPE = f"{hackclub.SCOPES} {hackclub.PII_SCOPES}"
 
 
 def remember(rsvp, details=DETAILS, at=None):
@@ -128,28 +132,72 @@ class Gate(Week):
         RSVP.objects.filter(pk=self.ada.pk).update(hackatime_connected_at=timezone.now(), display_name="ada")
         self.ada.refresh_from_db()
 
-    def test_off_nobody_needs_an_address(self):
-        self.assertIsNone(ships.why_not(self.ada, self.week))
-
-    def test_on_shipping_waits_for_an_address_and_a_birthday(self):
-        with self.settings(HCA_PII_SCOPES=True):
-            self.assertEqual(ships.why_not(self.ada, self.week), ships.DETAILS_MISSING)
-            remember(self.ada, DETAILS | {"birthdate": ""})
-            self.assertEqual(ships.why_not(self.ada, self.week), ships.DETAILS_MISSING)
-            remember(self.ada)
-            self.assertIsNone(ships.why_not(self.ada, self.week))
-
-    def test_the_ship_tab_offers_sign_in_again(self):
         session = self.client.session
         session[identity.KEY], session["me"] = self.ada.pk, {"name": "Ada", "number": 1}
         session.save()
+
+    def asked(self):
+        return RSVP.objects.get(pk=self.ada.pk).pii_asked_at
+
+    def hack_club_sign_in(self, claims):
+        """Follow the redirect into Hack Club sign-in and back, with Hack Club's answer made up."""
+        with mock.patch("rsvp.hackclub.redirect_to_signin", return_value=TO_HACK_CLUB):
+            self.client.get(TO_SIGN_IN)
+        with mock.patch("rsvp.hackclub.finish_signin", return_value=claims), mock.patch("rsvp.slack.post_staff"):
+            return self.client.get("/auth/callback/?code=x&state=y")
+
+    def test_off_nothing_changes(self):
+        self.assertIsNone(ships.why_not(self.ada, self.week))
+        page = self.client.get(SHIP_TAB)
+        self.assertEqual(page.status_code, 200)
+        self.assertNotContains(page, "Sign in again")
+        self.assertIsNone(self.asked())
+
+    def test_missing_details_send_them_straight_to_sign_in_once(self):
         with self.settings(HCA_PII_SCOPES=True):
-            page = self.client.get(f"/competitions/{SLUG}/submit/")
-        self.assertContains(page, "Hack Club needs your address and birthday before you ship.")
-        self.assertContains(page, f'href="/join/?next=/competitions/{SLUG}/submit/"')
+            self.assertRedirects(self.client.get(SHIP_TAB), TO_SIGN_IN, fetch_redirect_response=False)  # no note, no message
+            self.assertIsNotNone(self.asked())
+            page = self.client.get(SHIP_TAB)  # back without them: the note, never a second trip
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, "Add your address and birthday to your Hack Club account at auth.hackclub.com, then sign in again.")
+        self.assertContains(page, f'href="/join/?next={SHIP_TAB}"')
         self.assertContains(page, "Sign in again")
-        for secret in SECRETS:
+
+    def test_pressing_ship_sends_them_too(self):
+        with self.settings(HCA_PII_SCOPES=True):
+            self.assertRedirects(self.client.post(SHIP_TAB, {}), TO_SIGN_IN, fetch_redirect_response=False)
+            self.assertFalse(Ship.objects.filter(rsvp=self.ada).exists())
+
+    def test_the_round_trip_stores_them_or_ends_on_the_note(self):
+        signed = {"sub": self.ada.hca_id, "name": "Ada Lovelace", "email": self.ada.email, "slack_id": self.ada.slack_id,
+                  "given_name": "Ada", "family_name": "Lovelace", "scope": EVERY_SCOPE}
+        with self.settings(HCA_PII_SCOPES=True):
+            self.client.get(SHIP_TAB)
+            back = self.hack_club_sign_in(signed)  # their Hack Club account has no address or birthday
+            self.assertRedirects(back, SHIP_TAB, fetch_redirect_response=False)
+            self.assertContains(self.client.get(SHIP_TAB), "Sign in again")  # a second miss: the note, no loop
+            self.hack_club_sign_in(signed | {"birthdate": "2009-04-01", "address": {
+                "street_address": "12 Crescent Lane\nFlat 4B", "locality": "Riverton", "postal_code": "560099", "country": "IN"}})
+            page = self.client.get(SHIP_TAB)
+            self.assertIsNone(ships.why_not(RSVP.objects.get(pk=self.ada.pk), self.week))
+        self.assertNotContains(page, "Sign in again")
+        for secret in SECRETS[1:]:
             self.assertNotContains(page, secret)
+
+    def test_every_field_unified_needs_counts(self):
+        with self.settings(HCA_PII_SCOPES=True):
+            for field in pii.REQUIRED:
+                with self.subTest(field):
+                    remember(self.ada, DETAILS | {field: ""})
+                    self.assertEqual(ships.why_not(self.ada, self.week), ships.DETAILS_MISSING)
+            remember(self.ada, DETAILS | {"address_line_2": "", "state": ""})  # optional in Unified
+            self.assertIsNone(ships.why_not(self.ada, self.week))
+
+    def test_deleting_their_details_lets_the_ship_tab_send_them_once_more(self):
+        remember(self.ada)
+        RSVP.objects.filter(pk=self.ada.pk).update(pii_asked_at=timezone.now())
+        pii.forget(RSVP.objects.filter(pk=self.ada.pk))
+        self.assertIsNone(self.asked())
 
 
 @override_settings(PII_KEYS=[KEY])

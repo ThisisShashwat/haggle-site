@@ -22,9 +22,9 @@ from . import notify, results, scoring
 from .models import AnswerKey, Ship
 
 MAX_ATTEMPTS = 3  # a ship the runner loses this many times fails instead of going back in the queue
-# Only with HCA_PII_SCOPES on: HQ can't take a project without them. People who signed in before the switch sign in once
-# more to share them; people with none on their Hack Club account add them there first.
-DETAILS_MISSING = "Hack Club needs your address and birthday before you ship. Add them at auth.hackclub.com if they're missing, then sign in again."
+# Only with HCA_PII_SCOPES on: Unified can't take a project without the details in pii.REQUIRED. The Ship tab first sends
+# the person to Hack Club sign-in once, with no message (ship_views.py); this note is for when that sign-in didn't bring them.
+DETAILS_MISSING = "Add your address and birthday to your Hack Club account at auth.hackclub.com, then sign in again."
 LOG_CHARS = 20_000
 
 MESSAGES = {

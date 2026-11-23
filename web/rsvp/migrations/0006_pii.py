@@ -15,4 +15,9 @@ class Migration(migrations.Migration):
             name='pii',
             field=models.TextField(blank=True, editable=False),
         ),
+        migrations.AddField(
+            model_name='rsvp',
+            name='pii_asked_at',
+            field=models.DateTimeField(blank=True, help_text='When the Ship tab sent them to Hack Club sign-in for their address and birthday.', null=True),
+        ),
     ]
