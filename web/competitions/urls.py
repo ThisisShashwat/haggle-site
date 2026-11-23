@@ -5,8 +5,10 @@ from . import review_views, runner_api, ship_views, views
 
 urlpatterns = [
     path("admin/reviews/", review_views.queue, name="reviews"),
-    path("admin/reviews/<int:pk>/", review_views.review, name="review"),
     path("admin/reviews/export.csv", review_views.export, name="reviews_export"),
+    path("admin/reviews/ship/<int:pk>/release/", review_views.release, name="review_release"),
+    path("admin/reviews/ship/<int:pk>/reject/", review_views.reject, name="review_reject"),
+    path("admin/reviews/<int:rsvp_id>/<slug:slug>/", review_views.review, name="review"),
     path("ships/<int:pk>/", ship_views.ship, name="ship"),
     path("ships/<int:pk>/screenshot/", ship_views.screenshot, name="ship_screenshot"),
     path("competitions/<slug:slug>/submit/", ship_views.submit, name="submit"),

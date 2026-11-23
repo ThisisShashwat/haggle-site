@@ -25,7 +25,7 @@ def decide(rsvp, competition, user, status, project_hours, note):
         raise Refused("Choose approve, ask for changes or reject.")
     if status != WeekReview.APPROVED and not note:
         raise Refused("Write a note so they know what to do.")
-    hours = _hours_by_project(project_hours, _keys(rsvp, competition), _week_hours(competition))
+    hours = _hours_by_project(project_hours, _keys(rsvp, competition), week_hours(competition))
     review, _ = WeekReview.objects.update_or_create(rsvp=rsvp, competition=competition.slug, defaults={
         "status": status, "project_hours": hours, "note": note, "reviewed_at": timezone.now(), "reviewed_by": user})
     return review
@@ -46,7 +46,7 @@ def _keys(rsvp, competition):
     return {project.key for project in projects.for_person(rsvp, competition)}
 
 
-def _week_hours(competition):
+def week_hours(competition):
     return int((competition.closes_at - competition.opens_at).total_seconds() // 3600)  # the whole week, awake or not
 
 

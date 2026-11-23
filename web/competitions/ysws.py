@@ -57,8 +57,8 @@ def row(review, competition, project, hours):
 
 def _justification(review, project, hours):
     known = any(r.hours is not None for r in project.rows)
-    tracked = f"Hackatime counted {hours_text(project.hours)} hours" if known else "Hackatime hours are unknown"
-    return f"{tracked} across {len(project.rows)} ships. Staff approved {hours_text(hours)}. {review.note}".strip()
+    tracked = hours_text(project.hours) if known else "unknown"
+    return f"Ships: {len(project.rows)}. Hackatime hours: {tracked}. Approved hours: {hours_text(hours)}. {review.note}".strip()
 
 
 class _Echo:

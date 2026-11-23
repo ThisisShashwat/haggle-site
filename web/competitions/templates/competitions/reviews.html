@@ -1,61 +1,70 @@
 {% extends "base.html" %}
 
-{% block title %}Hours reviews{% endblock %}
+{% block title %}Weekly review{% endblock %}
 
 {% block content %}
 <section class="flex flex-wrap items-center gap-3 pt-8">
-  <h1 class="mr-auto text-4xl font-bold tracking-tight">Hours reviews</h1>
-  <a href="{% url 'reviews_export' %}" class="btn btn-ghost btn-sm">{% icon "download" "size-4" %} Approved claims (CSV)</a>
+  <div class="mr-auto min-w-0">
+    <p class="text-sm font-bold text-base-content/50">{{ competition.round_label }} · {{ competition.title }}</p>
+    <h1 class="text-4xl font-bold tracking-tight">Weekly review</h1>
+  </div>
+  {% if weeks|length > 1 %}
+  <div class="join">
+    {% for w in weeks %}<a href="{% url 'reviews' %}?week={{ w.slug }}" class="btn join-item btn-sm {% if w == competition %}btn-primary{% endif %}">{{ w.round_label }}</a>{% endfor %}
+  </div>
+  {% endif %}
+  <a href="{% url 'reviews_export' %}?week={{ competition.slug }}" class="btn btn-ghost btn-sm">{% icon "download" "size-4" %} Approved projects (CSV)</a>
   <a href="{% url 'dashboard' %}" class="btn btn-ghost btn-sm">Dashboard</a>
 </section>
 
+{% if held %}
 <section class="mt-8">
-  <h2 class="text-2xl font-bold">Waiting <span class="text-base font-normal text-base-content/50">{{ waiting|length }}, worst checks first</span></h2>
-  {% if waiting %}
+  <h2 class="text-2xl font-bold">Held for a person <span class="text-base font-normal text-base-content/50">{{ held|length }}, not run yet, they see "queued"</span></h2>
   <div class="mt-4 overflow-x-auto rounded-box border border-base-300">
     <table class="table table-sm">
-      <thead><tr><th>Person</th><th>Week</th><th class="text-right">Claimed</th><th class="text-right">Hackatime</th><th>Flags</th><th>Sent</th><th></th></tr></thead>
+      <thead><tr><th>Person</th><th>Repo</th><th>Shipped</th><th>Why</th><th>Ship</th><th></th></tr></thead>
       <tbody>
-        {% for c in waiting %}
-        <tr class="hover:bg-base-200 align-top">
-          <td>{% include "competitions/partials/person.html" with rsvp=c.rsvp %}</td>
-          <td class="whitespace-nowrap">{{ c.competition }}</td>
-          <td class="text-right font-bold tabular-nums">{{ c.hours|hours }}</td>
-          <td class="text-right tabular-nums">{{ c.tracked_hours|hours|default:"?" }}</td>
+        {% for ship, why in held %}
+        <tr class="align-top hover:bg-base-200">
+          <td>{% include "competitions/partials/person.html" with rsvp=ship.rsvp %}</td>
+          <td><a href="{{ ship.repo_url }}" target="_blank" rel="noopener noreferrer" class="link break-all">{{ ship.repo_url|cut:"https://github.com/" }}</a></td>
+          <td class="whitespace-nowrap text-base-content/60">{{ ship.created|date:"M j, H:i" }}</td>
+          <td>{% for text in why %}<p class="py-0.5">{{ text }}</p>{% empty %}<span class="text-base-content/50">No alert</span>{% endfor %}</td>
+          <td><a href="{% url 'ship' ship.pk %}" class="link">#{{ ship.pk }}</a></td>
           <td>
-            {% for f in c.flags %}<p class="flex items-start gap-2 py-0.5"><c-level :level="f.level" /> <span class="font-bold">{{ f.name }}</span></p>
-            {% empty %}<span class="text-base-content/50">None</span>{% endfor %}
+            <div class="flex justify-end gap-2">
+              <form method="post" action="{% url 'review_release' ship.pk %}">{% csrf_token %}<button class="btn btn-sm btn-success">Release</button></form>
+              <form method="post" action="{% url 'review_reject' ship.pk %}">{% csrf_token %}<button class="btn btn-sm btn-error">Reject</button></form>
+            </div>
           </td>
-          <td class="whitespace-nowrap text-base-content/60">{{ c.sent_at|date:"M j, H:i" }}</td>
-          <td class="text-right"><a href="{% url 'review' c.pk %}" class="btn btn-sm btn-primary">Open</a></td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
-  {% else %}
-  <p class="mt-3 text-base-content/60">Nothing is waiting.</p>
-  {% endif %}
 </section>
+{% endif %}
 
-<section class="mt-12">
-  <h2 class="text-2xl font-bold">Decided <span class="text-base font-normal text-base-content/50">latest 20</span></h2>
+<section class="mt-8">
+  <h2 class="text-2xl font-bold">People <span class="text-base font-normal text-base-content/50">{{ people|length }}, held and unreviewed first</span></h2>
   <div class="mt-4 overflow-x-auto rounded-box border border-base-300">
     <table class="table table-sm">
-      <thead><tr><th>Person</th><th>Week</th><th>Decision</th><th class="text-right">Approved</th><th>By</th><th>When</th><th></th></tr></thead>
+      <thead><tr><th>Person</th><th class="text-right">Projects</th><th class="text-right">Ships</th><th class="text-right">Hours</th><th class="text-right">Best live</th><th class="text-right">Flags</th><th class="text-right">Alerts</th><th>Review</th><th></th></tr></thead>
       <tbody>
-        {% for c in recent %}
-        <tr class="hover:bg-base-200">
-          <td>{% include "competitions/partials/person.html" with rsvp=c.rsvp %}</td>
-          <td class="whitespace-nowrap">{{ c.competition }}</td>
-          <td>{{ c.get_status_display }}</td>
-          <td class="text-right tabular-nums">{{ c.approved_hours|hours|default:"-" }}</td>
-          <td>{% firstof c.reviewed_by.first_name c.reviewed_by.username "-" %}</td>
-          <td class="whitespace-nowrap text-base-content/60">{{ c.reviewed_at|date:"M j, H:i" }}</td>
-          <td class="text-right"><a href="{% url 'review' c.pk %}" class="link">Open</a></td>
+        {% for p in people %}
+        <tr class="align-top hover:bg-base-200">
+          <td>{% include "competitions/partials/person.html" with rsvp=p.rsvp %}</td>
+          <td class="text-right tabular-nums">{{ p.projects }}</td>
+          <td class="text-right tabular-nums">{{ p.ships }}</td>
+          <td class="text-right tabular-nums">{{ p.hours|hours }}</td>
+          <td class="text-right tabular-nums">{% if p.best_score is not None %}{{ p.best_score|floatformat:4 }}{% else %}-{% endif %}</td>
+          <td class="text-right tabular-nums">{{ p.flags }}</td>
+          <td class="text-right tabular-nums">{{ p.alerts }}</td>
+          <td class="whitespace-nowrap">{% if p.review %}{{ p.review.get_status_display }}{% else %}<span class="text-base-content/50">Not yet</span>{% endif %}</td>
+          <td class="text-right"><a href="{% url 'review' p.rsvp.pk competition.slug %}" class="btn btn-sm {% if p.review %}btn-ghost{% else %}btn-primary{% endif %}">Open</a></td>
         </tr>
         {% empty %}
-        <tr><td colspan="7" class="text-base-content/50">Nothing yet</td></tr>
+        <tr><td colspan="9" class="text-base-content/50">Nobody has shipped this week.</td></tr>
         {% endfor %}
       </tbody>
     </table>

@@ -1,51 +1,192 @@
-"""The staff side of hours claims at /admin/reviews/: the queue, one claim with its decision form, and the CSV of
-approved claims for HQ. Every view is admin_only, which checks the allowlist on each request."""
+"""The staff side of the weekly review at /admin/reviews/: the queue (ships held for a person, then one row per person),
+one person with their projects and the decision form, the held-ship buttons, and the CSV for HQ. Every view is
+admin_only, which checks the allowlist on each request, and finds everything by the ids in the URL, in that week."""
+
+from decimal import Decimal
 
 from django.contrib import messages
-from django.http import StreamingHttpResponse
+from django.http import Http404, StreamingHttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.views.decorators.http import require_POST
 
+from rsvp.models import RSVP
 from rsvp.views import admin_only
 
-from . import catalog, hours, leaderboard, ysws
-from .models import HoursClaim
+from . import catalog, issues, projects, reviews, ysws
+from .models import Ship, WeekReview, hours_text
 
 
 @admin_only
 def queue(request):
-    return render(request, "competitions/reviews.html", {"nav": "admin", "waiting": hours.queue(), "recent": hours.recent()})
-
-
-@admin_only
-def review(request, pk):
-    claim = get_object_or_404(HoursClaim.objects.select_related("rsvp", "reviewed_by"), pk=pk)
-    if request.method == "POST":
-        return _decide(request, claim)
-    competition = catalog.get(claim.competition)
-    return render(request, "competitions/review.html", {
-        "nav": "admin", "claim": claim, "week": competition,
-        "ship": competition and leaderboard.best_ship(competition, claim.rsvp),
-        "suggested": min(claim.hours, claim.tracked_hours) if claim.tracked_hours is not None else claim.hours,
+    competition = _week(request)
+    return render(request, "competitions/reviews.html", {
+        "nav": "admin", "competition": competition, "weeks": catalog.all_competitions(),
+        "held": _held(competition), "people": projects.week_people(competition),
     })
 
 
-def _decide(request, claim):
-    """Approve, ask for changes or reject, then open the next waiting claim (or go back to the queue)."""
-    post = request.POST
-    try:
-        hours.decide(claim, request.user, post.get("decision", ""), post.get("hours", ""), post.get("note", ""), post.get("sent", ""))
-    except hours.Refused as problem:
-        messages.error(request, str(problem))
-        return redirect("review", pk=claim.pk)
-    messages.success(request, f"Done: {claim.rsvp}.")
-    waiting = hours.queue()
-    return redirect("review", pk=waiting[0].pk) if waiting else redirect("reviews")
+@admin_only
+def review(request, rsvp_id, slug):
+    competition = _competition(slug)
+    rsvp = get_object_or_404(RSVP, pk=rsvp_id)
+    mine = projects.for_person(rsvp, competition)
+    if not mine:
+        raise Http404("No ships that week")
+    saved = WeekReview.objects.filter(rsvp=rsvp, competition=slug).first()
+    form = _form(saved, mine)
+    if request.method == "POST":
+        form = _posted(request.POST)
+        try:
+            reviews.decide(rsvp, competition, request.user, form["status"], form["hours"], form["note"])
+        except reviews.Refused as problem:
+            messages.error(request, str(problem))
+        else:
+            messages.success(request, f"Saved {rsvp}.")
+            return _next(competition)
+    names = _names(mine)
+    return render(request, "competitions/review.html", {
+        "nav": "admin", "competition": competition, "rsvp": rsvp, "saved": saved, "form": form,
+        "inputs": [(project, form["hours"].get(project.key, "")) for project in mine], "most": reviews.week_hours(competition),
+        "totals": _totals(mine), "projects": [_shown(project, competition, names) for project in mine],
+    })
+
+
+@admin_only
+@require_POST
+def release(request, pk):
+    return _settle(request, pk, reviews.release, "Released")
+
+
+@admin_only
+@require_POST
+def reject(request, pk):
+    return _settle(request, pk, reviews.reject_held, "Rejected")
 
 
 @admin_only
 def export(request):
-    """Every approved claim as a CSV for HQ. Built a line at a time and streamed, never written to disk."""
-    response = StreamingHttpResponse(ysws.lines(), content_type="text/csv; charset=utf-8")
-    response["Content-Disposition"] = 'attachment; filename="haggle-approved-claims.csv"'
+    """The week's approved projects as a CSV for HQ. Built a line at a time and streamed, never written to disk."""
+    competition = _week(request)
+    response = StreamingHttpResponse(ysws.lines(competition), content_type="text/csv; charset=utf-8")
+    response["Content-Disposition"] = f'attachment; filename="haggle-{competition.slug}-approved.csv"'
     response["Cache-Control"] = "no-store"
     return response
+
+
+def _competition(slug):
+    competition = catalog.get(slug)
+    if competition is None:
+        raise Http404("No such competition")
+    return competition
+
+
+def _week(request):
+    """The week in ?week=, else the live one, else the most recent."""
+    slug = request.GET.get("week")
+    return _competition(slug) if slug else catalog.live() or max(catalog.all_competitions(), key=lambda c: c.opens_at)
+
+
+def _queue_url(slug):
+    return f"{reverse('reviews')}?week={slug}"
+
+
+def _next(competition):
+    """On to the next person nobody has reviewed yet, or back to the queue."""
+    waiting = next((p for p in projects.week_people(competition) if p.review is None), None)
+    return redirect("review", waiting.rsvp.pk, competition.slug) if waiting else redirect(_queue_url(competition.slug))
+
+
+def _settle(request, pk, action, done):
+    ship = get_object_or_404(Ship.objects.defer("screenshot", "predictions", "log", "demo_log"), pk=pk)
+    if action(ship):
+        messages.success(request, f"{done} ship #{ship.pk}.")
+    else:
+        messages.error(request, f"Ship #{ship.pk} isn't held any more.")
+    return redirect(_queue_url(ship.competition))
+
+
+def _held(competition):
+    """Ships the AI held for a person, oldest first, each with what alarmed it."""
+    held = Ship.objects.filter(competition=competition.slug, status=Ship.HELD).select_related("rsvp")
+    held = held.defer("screenshot", "predictions", "log", "demo_log").order_by("created")
+    return [(ship, [issues.text(f) for f in issues.alerts(ship.findings)]) for ship in held]
+
+
+# The decision form -----------------------------------------------------------------------------
+
+def _form(saved, mine):
+    """What the form starts with: the saved decision, or approve with each project's Hackatime hours."""
+    hours = {p.key: hours_text(p.hours) for p in mine}
+    if saved:
+        hours |= {key: value for key, value in saved.project_hours.items() if key in hours}
+    return {"status": saved.status if saved else WeekReview.APPROVED, "note": saved.note if saved else "", "hours": hours}
+
+
+def _posted(post):
+    """The form as it was sent, hours inputs named hours:<project key>."""
+    hours = {name.removeprefix("hours:"): value for name, value in post.items() if name.startswith("hours:")}
+    return {"status": post.get("status", ""), "note": post.get("note", ""), "hours": hours}
+
+
+# What the person page shows --------------------------------------------------------------------
+
+def _totals(mine):
+    return {"projects": len(mine), "ships": sum(len(p.rows) for p in mine), "commits": sum(p.commits for p in mine),
+            "hours": sum((p.hours for p in mine), Decimal(0))}
+
+
+def _names(mine):
+    """Names of the other people any finding points at, by id."""
+    ids = {pk for p in mine for row in p.rows for f in row.ship.findings for pk in f.get("others", [])}
+    return {rsvp.pk: str(rsvp) for rsvp in RSVP.objects.filter(pk__in=ids)}
+
+
+def _note(finding, names):
+    """A finding as the page shows it: its level, its sentence, and the people it points at."""
+    return {"level": issues.issue(finding).level, "text": issues.text(finding), "ship": finding.get("ship"),
+            "people": [(pk, names.get(pk, f"#{pk}")) for pk in finding.get("others", [])]}
+
+
+def _shown(project, competition, names):
+    return {"project": project, "flags": [_note(f, names) for f in project.flags],
+            "timeline": _timeline(project, competition, names)}
+
+
+def _timeline(project, competition, names):
+    timeline, previous = [], None
+    for row in project.rows:
+        ship = row.ship
+        timeline.append({
+            "row": row, "gap": _span(row.gap), "change": _change(row.score_change), "trend": _trend(row.score_change, competition),
+            "commit_url": f"{ship.repo_url}/commit/{ship.commit}" if ship.commit else "",
+            "diff_url": f"{ship.repo_url}/compare/{previous.commit}...{ship.commit}" if previous and previous.commit and ship.commit else "",
+            "seen": [_note(f, names) for f in issues.for_person(ship.findings)],
+            "staff": [_note(f, names) for f in issues.staff_flags(ship.findings) + _info(ship)],
+        })
+        previous = ship
+    return timeline
+
+
+def _info(ship):
+    return [f for f in ship.findings if issues.issue(f).level == issues.INFO]
+
+
+def _span(gap):
+    """2h 15m, or "first" for a project's first ship."""
+    if gap is None:
+        return "first"
+    minutes = int(gap.total_seconds() // 60)
+    parts = [(minutes // 1440, "d"), (minutes % 1440 // 60, "h"), (minutes % 60, "m")]
+    return " ".join(f"{n}{unit}" for n, unit in parts if n) or "0m"
+
+
+def _change(change):
+    return "" if change is None else f"{change:+.4f}"
+
+
+def _trend(change, competition):
+    """"better" or "worse" for a score change, "" for none."""
+    if not change:
+        return ""
+    return "better" if (change > 0) == competition.metric.higher_is_better else "worse"
