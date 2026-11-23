@@ -1,6 +1,7 @@
 import json
 from unittest import mock
 
+from cryptography.fernet import Fernet
 from django.contrib.auth.models import User
 from django.core.cache import cache
 from django.http import HttpResponseRedirect
@@ -335,6 +336,7 @@ class ClientIp(TestCase):
         self.assertLess(response.status_code, 500)
 
 
+@override_settings(PII_KEYS=[Fernet.generate_key().decode()])
 class HackatimeLink(TestCase):
     """Connecting Hackatime: only your own account, one account per person, the token never stored in clear."""
 
@@ -389,7 +391,7 @@ class HackatimeLink(TestCase):
         self.me.refresh_from_db()
         self.assertIsNone(self.me.hackatime_id)
 
-    def test_a_new_secret_key_only_means_connecting_again(self):
+    def test_a_new_pii_key_only_means_connecting_again(self):
         hackatime_link.link(self.me, {"id": 42, "slack_id": "U0ADA"}, "secret-token")
-        with override_settings(SECRET_KEY="a-different-key"):
+        with override_settings(PII_KEYS=[Fernet.generate_key().decode()]):
             self.assertIsNone(hackatime_link.token_of(self.me))

@@ -1,17 +1,14 @@
 """Connecting a person's Hackatime account (OAuth, scopes profile and read), so their hours can be read even when
 their public stats are off. Only an account with the person's own Slack id may be connected, and one Hackatime
-account to one person: otherwise anyone could claim a friend's hours. The access token is stored encrypted, because
-any Hackatime token can also read the person's Hackatime API key, which can send coding time."""
-
-import base64
-import hashlib
+account to one person: otherwise anyone could claim a friend's hours. The access token is stored encrypted with
+PII_KEY (rsvp/pii.py), because any Hackatime token can also read the person's Hackatime API key, which can send coding
+time; without PII_KEY it isn't stored. Hackatime's GitHub username goes into the person's encrypted PII, for HQ."""
 
 from authlib.integrations.django_client import OAuth, OAuthError
-from cryptography.fernet import Fernet, InvalidToken
-from django.conf import settings
 from django.urls import reverse
 from django.utils import timezone
 
+from . import pii
 from .models import RSVP
 
 BASE = "https://hackatime.hackclub.com"
@@ -55,20 +52,13 @@ def link(rsvp, me, access_token):
         raise Refused("That Hackatime account belongs to a different Slack account than yours.")
     if RSVP.objects.filter(hackatime_id=hackatime_id).exclude(pk=rsvp.pk).exists():
         raise Refused("That Hackatime account is already connected to someone else.")
-    rsvp.hackatime_id, rsvp.hackatime_token, rsvp.hackatime_connected_at = hackatime_id, _cipher().encrypt(access_token.encode()).decode(), timezone.now()
-    rsvp.save(update_fields=["hackatime_id", "hackatime_token", "hackatime_connected_at"])
+    rsvp.hackatime_id, rsvp.hackatime_token, rsvp.hackatime_connected_at = hackatime_id, pii.seal(access_token), timezone.now()
+    if "github_username" in me:
+        pii.write(rsvp, {"github_username": str(me["github_username"] or "").strip()})
+    rsvp.save(update_fields=["hackatime_id", "hackatime_token", "hackatime_connected_at", "pii"])
 
 
 def token_of(rsvp):
-    """The person's Hackatime access token, or None when there is none or it can't be read (a new SECRET_KEY)."""
-    if not rsvp.hackatime_token:
-        return None
-    try:
-        return _cipher().decrypt(rsvp.hackatime_token.encode()).decode()
-    except InvalidToken:
-        return None
-
-
-def _cipher():
-    """A key of its own, derived from SECRET_KEY: rotating that key only means people connect again."""
-    return Fernet(base64.urlsafe_b64encode(hashlib.sha256(f"hackatime-token|{settings.SECRET_KEY}".encode()).digest()))
+    """The person's Hackatime access token, or None when there is none or no PII_KEY key reads it. Tokens stored before
+    PII_KEY (sealed with a key from SECRET_KEY) read as None: the person connects again."""
+    return pii.unseal(rsvp.hackatime_token)
