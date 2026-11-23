@@ -2,8 +2,8 @@
 they upload as a CSV (the page uploads a chosen file, a sample, or what was edited in its editor). A runner
 (`vercel_worker.py trials`) runs predict.py on a fresh VM with no network, made from a snapshot of the ship's
 installed code (taken from a VM that never held any data), with the public train.csv and the visitor's rows as
-test.csv. Only numbers come back. Every try starts a paid VM, so tries are capped per visitor (in the view) and per
-day (here)."""
+test.csv. Only numbers come back. Every try starts a paid VM, so tries are capped per person or IP (in the view) and
+per day (here)."""
 
 import csv
 import io
@@ -11,6 +11,7 @@ import re
 from datetime import timedelta
 
 from django.conf import settings
+from django.db import transaction
 from django.utils import timezone
 
 from config import haggle
@@ -73,7 +74,14 @@ def rows_from_upload(data, competition):
         text = data.decode("utf-8-sig")
     except UnicodeDecodeError:
         raise scoring.Invalid("That file isn't UTF-8 text. Save it as CSV.") from None
-    header, id_column = columns(competition), competition.id_column
+    header = columns(competition)
+    try:
+        return _csv(header, _rows(text, header, competition.id_column))
+    except csv.Error:  # a cell over csv's field size limit, most often an unclosed quote
+        raise scoring.Invalid("That file isn't a CSV we can read. Check for a stray quote.") from None
+
+
+def _rows(text, header, id_column):
     reader = csv.DictReader(io.StringIO(text))
     missing = [c for c in header if c != id_column and c not in (reader.fieldnames or [])]
     if missing:
@@ -87,7 +95,7 @@ def rows_from_upload(data, competition):
         raise scoring.Invalid("Your CSV has no rows.")
     if len({row[id_column] for row in rows}) < len(rows):
         raise scoring.Invalid(f"Two rows share a {id_column}.")
-    return _csv(header, rows)
+    return rows
 
 
 def _csv(header, rows):
@@ -98,11 +106,17 @@ def _csv(header, rows):
     return out.getvalue()
 
 
-def start(ship, rows):
-    """A queued try, unless the site's daily cap is spent."""
-    if Trial.objects.filter(created__gte=timezone.now() - timedelta(days=1)).count() >= haggle.TRIALS_PER_DAY:
+def start(ship, rows, rsvp=None):
+    """A queued try for `rsvp` (None: not signed in), unless a daily cap is spent: the site's, the half of it that
+    people who aren't signed in share (their limit is per IP, and IPs are cheap), or the person's own."""
+    today = Trial.objects.filter(created__gte=timezone.now() - timedelta(days=1))
+    if today.count() >= haggle.TRIALS_PER_DAY:
         raise scoring.Invalid("Live predictions are busy today. Try again tomorrow.")
-    return Trial.objects.create(ship=ship, rows=rows)
+    if rsvp is None and today.filter(rsvp__isnull=True).count() >= haggle.TRIALS_PER_DAY // 2:
+        raise scoring.Invalid("Today's tries for visitors are used up. Sign in to try.")
+    if rsvp is not None and today.filter(rsvp=rsvp).count() >= haggle.TRIALS_PER_PERSON:
+        raise scoring.Invalid(f"That's {haggle.TRIALS_PER_PERSON} tries today. Try again tomorrow.")
+    return Trial.objects.create(ship=ship, rows=rows, rsvp=rsvp)
 
 
 def status(trial):
@@ -131,17 +145,35 @@ def claim():
 
 
 def finish(trial, report, competition):
-    """Apply a runner's report. Returns the snapshot ids the runner should delete: a project keeps one."""
-    ship, delete = trial.ship, []
+    """Apply a runner's report. Returns the snapshot ids the runner should delete: a project keeps one. The ship's
+    row is locked while its snapshot changes, so two tries finishing at once can't both keep theirs."""
+    with transaction.atomic():
+        delete = _keep_one_snapshot(Ship.objects.select_for_update().get(pk=trial.ship_id), report)
+        _apply(trial, report, competition)
+    return delete
+
+
+def late(report):
+    """A report on a try that already ended (it waited too long): the try stays as it is, and a snapshot made for it
+    is deleted unless a ship holds it."""
     new = str(report.get("snapshot_id") or "")
+    return [new] if SNAPSHOT.fullmatch(new) and not Ship.objects.filter(snapshot_id=new).exists() else []
+
+
+def _keep_one_snapshot(ship, report):
+    delete, new = [], str(report.get("snapshot_id") or "")
     if SNAPSHOT.fullmatch(new):
         delete = [s for s in project_ships(ship).exclude(snapshot_id="").values_list("snapshot_id", flat=True) if s != new]
         project_ships(ship).exclude(pk=ship.pk).update(snapshot_id="")
         Ship.objects.filter(pk=ship.pk).update(snapshot_id=new)
-    code = str(report.get("error") or "")
-    if code == "runner_error" and not new and ship.snapshot_id:
+    if report.get("error") == "runner_error" and not new and ship.snapshot_id:
         delete.append(ship.snapshot_id)  # maybe the snapshot is what broke: the next try makes a fresh one
         Ship.objects.filter(pk=ship.pk).update(snapshot_id="")
+    return delete
+
+
+def _apply(trial, report, competition):
+    code = str(report.get("error") or "")
     if code:
         detail = str(report.get("detail") or "") if code == "crashed" else ""
         trial.guesses, trial.error = [], (ERRORS["setup"] if code in SETUP else ERRORS.get(code, ERRORS["runner_error"])) + (f" {detail[:100]}." if detail else "")
@@ -149,7 +181,6 @@ def finish(trial, report, competition):
         trial.guesses, trial.error = _guesses(trial, report, competition)
     trial.status, trial.finished_at = Trial.DONE if trial.guesses else Trial.FAILED, timezone.now()
     trial.save()
-    return delete
 
 
 def _guesses(trial, report, competition):

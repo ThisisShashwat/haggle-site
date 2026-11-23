@@ -309,7 +309,7 @@ class Dashboard(TestCase):
 
 
 class ClientIp(TestCase):
-    """Rate limits behind a proxy: the configured header, its first address, or the direct peer when it is missing."""
+    """Rate limits behind a proxy: the configured header, its last address, or the direct peer when it is missing."""
 
     def ip(self, **meta):
         from django.test import RequestFactory
@@ -322,6 +322,11 @@ class ClientIp(TestCase):
         self.assertEqual(self.ip(HTTP_CF_CONNECTING_IP="2401:db8::1"), "2401:db8::1")
         self.assertEqual(self.ip(HTTP_CF_CONNECTING_IP="203.0.113.5, 203.0.113.5"), "203.0.113.5")
         self.assertEqual(self.ip(), "10.0.0.9")
+
+    @override_settings(RATELIMIT_IP_HEADER="HTTP_X_FORWARDED_FOR")
+    def test_a_client_can_t_pick_its_address_with_x_forwarded_for(self):
+        """The client writes the left of the list; our proxy appends the address it really saw."""
+        self.assertEqual(self.ip(HTTP_X_FORWARDED_FOR="6.6.6.6, 203.0.113.5"), "203.0.113.5")
 
     @override_settings(RATELIMIT_IP_HEADER="HTTP_CF_CONNECTING_IP", RATELIMIT_IP_META_KEY="rsvp.middleware.client_ip")
     def test_rsvp_works_without_the_header(self):
@@ -375,12 +380,31 @@ class HackatimeLink(Connecting, TestCase):
 
     def test_one_hackatime_account_per_person(self):
         RSVP.objects.create(email="bo@example.com", hca_id="ident!bo", hackatime_id="42")
-        self.me.slack_id = ""
-        self.me.save()
         self.sign_in()
-        self.connect({"id": 42, "slack_id": ""})
+        self.connect({"id": 42, "slack_id": "U0ADA"})
         self.me.refresh_from_db()
         self.assertIsNone(self.me.hackatime_id)
+
+    def test_no_slack_id_on_either_side_connects_nothing(self):
+        """Without a Slack id to compare, anyone could claim a friend's hours or squat the account so its owner can't."""
+        self.sign_in()
+        for mine, theirs in (("", "U0FRIEND"), ("", ""), ("U0ADA", "")):
+            with self.subTest(mine=mine, theirs=theirs):
+                RSVP.objects.filter(pk=self.me.pk).update(slack_id=mine)
+                self.connect({"id": 42, "slack_id": theirs})
+                self.me.refresh_from_db()
+                self.assertIsNone(self.me.hackatime_id)
+        RSVP.objects.filter(pk=self.me.pk).update(slack_id="")
+        self.connect({"id": 42, "slack_id": "U0FRIEND"})
+        self.assertContains(self.client.get("/competitions/"), "Link Slack to your Hack Club account first")
+
+    def test_the_token_is_ignored_once_the_slack_id_changes(self):
+        hackatime_link.link(self.me, {"id": 42, "slack_id": "U0ADA"}, "secret-token")
+        self.me.refresh_from_db()
+        self.assertEqual((self.me.hackatime_slack_id, hackatime_link.token_of(self.me)), ("U0ADA", "secret-token"))
+        for other in ("U0SOMEONE", ""):
+            self.me.slack_id = other
+            self.assertIsNone(hackatime_link.token_of(self.me))
 
     def test_a_declined_consent_changes_nothing(self):
         self.sign_in()
@@ -472,8 +496,8 @@ class Onboarding(Connecting, TestCase):
             page = self.client.get("/competitions/")
         self.assertContains(page, OFFER)
         self.assertContains(page, "Open #haggle")  # no bot: a link to the channel
-        RSVP.objects.filter(pk=self.me.pk).update(slack_id="", slack_offered_at=None, hackatime_id=None)
-        self.connect({"id": 43, "slack_id": ""})
+        RSVP.objects.filter(pk=self.me.pk).update(slack_id="", slack_offered_at=None, display_name="")
+        self.client.post("/name/?next=/competitions/", {"display_name": "Ada"})  # no Slack: Hackatime can't connect, the name step still offers it
         page = self.client.get("/competitions/")
         self.assertContains(page, "Join Hack Club Slack")  # no Slack on their account yet
         self.assertContains(page, "https://hackclub.com/slack/")
@@ -486,6 +510,18 @@ class Onboarding(Connecting, TestCase):
                 self.assertContains(response, problem)
         self.me.refresh_from_db()
         self.assertEqual(self.me.display_name, "")
+
+    def test_no_lookalike_and_no_one_else_s_name(self):
+        RSVP.objects.create(email="top@example.com", hca_id="ident!top", display_name="Grace Hopper")
+        for name in ("Аda", "Adа", "Ada​", "Adá", "grace  HOPPER", "Grace Hopper"):  # Cyrillic a, zero-width space
+            with self.subTest(name=name):
+                response = self.client.post("/name/?next=/competitions/", {"display_name": name})
+                self.assertEqual(response.status_code, 200)
+        self.me.refresh_from_db()
+        self.assertEqual(self.me.display_name, "")
+        self.assertContains(self.client.post("/settings/", {"display_name": "GRACE hopper"}), "Someone already has that name")
+        RSVP.objects.filter(pk=self.me.pk).update(display_name="Ada")
+        self.assertRedirects(self.client.post("/settings/", {"display_name": "ADA"}), "/settings/", fetch_redirect_response=False)  # your own, recased
 
     def test_the_name_step_only_goes_back_to_this_site(self):
         response = self.client.post("/name/?next=https://evil.example/", {"display_name": "Ada"})

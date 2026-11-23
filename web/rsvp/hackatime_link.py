@@ -48,20 +48,26 @@ def finish(request, rsvp):
 @sensitive_variables("me", "access_token")
 def link(rsvp, me, access_token):
     """Store the link after checking it is the person's own account."""
-    hackatime_id, slack_id = str(me.get("id") or ""), me.get("slack_id") or ""
+    hackatime_id, slack_id = str(me.get("id") or ""), str(me.get("slack_id") or "")
     if not hackatime_id:
         raise Refused("Hackatime didn't say which account that is. Try again.")
-    if rsvp.slack_id and slack_id != rsvp.slack_id:
+    if not rsvp.slack_id:  # with no Slack id to compare, any account could be claimed, a friend's or one to squat
+        raise Refused("Link Slack to your Hack Club account first, then sign in here again and connect Hackatime.")
+    if slack_id != rsvp.slack_id:
         raise Refused("That Hackatime account belongs to a different Slack account than yours.")
     if RSVP.objects.filter(hackatime_id=hackatime_id).exclude(pk=rsvp.pk).exists():
         raise Refused("That Hackatime account is already connected to someone else.")
     rsvp.hackatime_id, rsvp.hackatime_token, rsvp.hackatime_connected_at = hackatime_id, pii.seal(access_token), timezone.now()
+    rsvp.hackatime_slack_id = slack_id
     if "github_username" in me:
         pii.write(rsvp, {"github_username": str(me["github_username"] or "").strip()})
-    rsvp.save(update_fields=["hackatime_id", "hackatime_token", "hackatime_connected_at", "pii"])
+    rsvp.save(update_fields=["hackatime_id", "hackatime_token", "hackatime_connected_at", "hackatime_slack_id", "pii"])
 
 
 def token_of(rsvp):
-    """The person's Hackatime access token, or None when there is none or no PII_KEY key reads it. Tokens stored before
-    PII_KEY (sealed with a key from SECRET_KEY) read as None: the person connects again."""
+    """The person's Hackatime access token, or None when there is none, no PII_KEY key reads it, or their Slack id
+    is no longer the one the Hackatime account had when it was connected. Tokens stored before PII_KEY (sealed with
+    a key from SECRET_KEY), or before the Slack id was kept, read as None: the person connects again."""
+    if not rsvp.slack_id or rsvp.hackatime_slack_id != rsvp.slack_id:
+        return None
     return pii.unseal(rsvp.hackatime_token)

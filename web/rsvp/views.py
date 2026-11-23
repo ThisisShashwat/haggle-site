@@ -109,7 +109,7 @@ def _sign_in_first(request):
 
 def _name_form(request, me):
     """The leaderboard name form, bound on a POST. Returns (form, saved)."""
-    form = NameForm(request.POST or None, initial={"display_name": me.board_name})
+    form = NameForm(request.POST or None, initial={"display_name": me.board_name}, person=me)
     if request.method != "POST" or not form.is_valid():
         return form, False
     me.display_name = form.cleaned_data["display_name"]

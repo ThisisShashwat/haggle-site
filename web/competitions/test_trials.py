@@ -11,6 +11,7 @@ from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from config import haggle
+from rsvp import identity
 from rsvp.models import RSVP
 
 from . import scoring, trials
@@ -90,6 +91,13 @@ class Trials(TestCase):
             with self.assertRaisesMessage(scoring.Invalid, says):
                 trials.rows_from_upload(bad, competition())
 
+    def test_a_cell_over_csv_s_size_limit_is_a_plain_message_not_a_crash(self):
+        stray_quote = b'num_commits,lines_of_code,project_category\n3,40,"web\n' + b"x" * 140_000 + b"\n"  # under TRIAL_BYTES
+        with self.assertRaisesMessage(scoring.Invalid, "stray quote"):
+            trials.rows_from_upload(stray_quote, competition())
+        answer = self.client.post(f"/ships/{self.ship.pk}/try/", {"csv": upload(stray_quote.decode())})
+        self.assertEqual(answer.status_code, 400)
+
     def test_an_upload_keeps_quoted_commas_quotes_and_newlines(self):
         rows = trials.rows_from_upload(b'num_commits,lines_of_code,project_category\n3,40,"a, ""b""\nc"\n', competition())
         self.assertEqual(list(csv.DictReader(io.StringIO(rows)))[0]["project_category"], 'a, "b"\nc')
@@ -120,6 +128,36 @@ class Trials(TestCase):
             answer = self.client.post(f"/ships/{self.ship.pk}/try/", {"csv": upload(MINE)})
         self.assertEqual(answer.status_code, 400)
         self.assertIn("busy today", answer.json()["error"])
+
+    def try_as(self, rsvp=None, ip="203.0.113.5"):
+        """One try from a fresh browser at `ip`, signed in as `rsvp` if given."""
+        self.client.logout()
+        if rsvp:
+            session = self.client.session
+            session[identity.KEY] = rsvp.pk
+            session.save()
+        return self.client.post(f"/ships/{self.ship.pk}/try/", {"csv": upload(MINE)}, REMOTE_ADDR=ip)
+
+    def test_a_signed_in_person_s_limit_follows_them_not_their_address(self):
+        for n in range(10):
+            self.assertEqual(self.try_as(self.ada, ip=f"198.51.100.{n}").status_code, 200)
+        self.assertEqual(self.try_as(self.ada, ip="198.51.100.99").status_code, 429)  # a new address doesn't help
+        bo = RSVP.objects.create(email="bo@example.com", hca_id="ident!bo", signed_in_at=timezone.now())
+        self.assertEqual(self.try_as(bo, ip="198.51.100.1").status_code, 200)  # nor does sharing one hurt
+        cache.clear()
+        with mock.patch.object(haggle, "TRIALS_PER_PERSON", 10):
+            answer = self.try_as(self.ada)
+        self.assertIn("10 tries today", answer.json()["error"])
+
+    def test_visitors_not_signed_in_share_half_the_day_s_tries(self):
+        with mock.patch.object(haggle, "TRIALS_PER_DAY", 6):
+            for n in range(3):
+                self.assertEqual(self.try_as(ip=f"198.51.100.{n}").status_code, 200)
+            answer = self.try_as(ip="198.51.100.50")
+            self.assertEqual(answer.status_code, 400)
+            self.assertIn("Sign in to try", answer.json()["error"])
+            self.assertEqual(self.try_as(self.ada).status_code, 200)  # the other half is for people signed in
+        self.assertEqual([t.rsvp_id for t in Trial.objects.order_by("created")], [None, None, None, self.ada.pk])
 
     def test_no_try_on_a_ship_that_doesn_t_offer_it(self):
         make_ship(self.ada, status=Ship.SCORED, repo_id=7)
@@ -168,6 +206,34 @@ class Trials(TestCase):
         self.assertEqual(answer["delete"], ["snap_maybebroken01"])
         self.ship.refresh_from_db()
         self.assertEqual(self.ship.snapshot_id, "")
+
+    def test_a_late_report_changes_nothing_and_its_new_snapshot_is_deleted(self):
+        trial = trials.start(self.ship, mine())
+        self.client.post("/runner/trials/claim/", "{}", content_type="application/json", **AUTH)
+        Trial.objects.filter(pk=trial.pk).update(status=Trial.FAILED, error=trials.ERRORS["runner_error"])  # it waited too long
+        report = {"id": trial.pk, "snapshot_id": "snap_toolate00001", "predictions": "project_id,hours_spent\nrow-1,2\n"}
+        answer = self.client.post("/runner/trials/result/", report, content_type="application/json", **AUTH)
+        self.assertEqual(answer.json(), {"delete": ["snap_toolate00001"]})
+        trial.refresh_from_db()
+        self.ship.refresh_from_db()
+        self.assertEqual((trial.status, trial.guesses, self.ship.snapshot_id), (Trial.FAILED, [], ""))
+        Ship.objects.filter(pk=self.ship.pk).update(snapshot_id="snap_toolate00001")  # never one a ship holds
+        answer = self.client.post("/runner/trials/result/", report, content_type="application/json", **AUTH)
+        self.assertEqual(answer.json(), {"delete": []})
+
+    def test_two_finishes_can_t_both_keep_their_snapshot(self):
+        """The ship's row is locked and read again, so the second finish sees the first one's snapshot and deletes it."""
+        trial = trials.start(self.ship, mine())
+        trials.claim()
+        trial = Trial.objects.select_related("ship").get(pk=trial.pk)  # the ship as the view read it
+        Ship.objects.filter(pk=self.ship.pk).update(snapshot_id="snap_firstfinish1")  # another try finished meanwhile
+        report = {"id": trial.pk, "snapshot_id": "snap_secondfinish", "predictions": "project_id,hours_spent\nrow-1,2\n"}
+        with mock.patch.object(Ship.objects, "select_for_update", wraps=Ship.objects.select_for_update) as lock:
+            delete = trials.finish(trial, report, competition())
+        lock.assert_called_once_with()
+        self.assertEqual(delete, ["snap_firstfinish1"])
+        self.ship.refresh_from_db()
+        self.assertEqual(self.ship.snapshot_id, "snap_secondfinish")
 
     def test_the_runner_api_needs_the_token(self):
         self.assertEqual(self.client.post("/runner/trials/claim/", "{}", content_type="application/json").status_code, 404)

@@ -69,6 +69,13 @@ class HackatimeToken(SimpleTestCase):
         self.assertEqual(kwargs["params"], {"start": "2026-11-20T00:00:00Z", "end": "2026-11-29T23:59:00Z", "projects": "haggle"})
         self.assertEqual(kwargs["headers"], {"Authorization": "Bearer tok"})
 
+    def test_only_the_asked_for_project_counts_whatever_else_comes_back(self):
+        """An answer that ignored the projects filter must not add every other project's hours."""
+        everything = {"projects": [{"name": "Haggle", "total_seconds": 3600}, {"name": "other-game", "total_seconds": 90000}]}
+        with answer(Reply(body=everything), Reply(body={"id": 7})):
+            stats = hackatime.total("U0ADA", {"haggle": START}, END, token="tok")
+        self.assertEqual((stats.status, stats.seconds), ("ok", 3600))
+
     def test_a_token_that_fails_falls_back_to_the_public_stats(self):
         with answer(Reply(401), Reply(body={"total_seconds": 7200})) as call:
             stats = hackatime.total("U0ADA", {"haggle": START}, END, token="revoked")

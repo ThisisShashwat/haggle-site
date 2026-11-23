@@ -89,6 +89,11 @@ def _named_seconds(found):
             and not isinstance(p.get("total_seconds"), bool) and p["total_seconds"] >= 0]
 
 
+def _seconds_of(name, found):
+    """Only the asked-for project's seconds (case aside): an answer that ignored the filter must not add the rest."""
+    return sum(seconds for project, seconds in found if project.lower() == name.lower())
+
+
 def trust(token):
     """The person's Hackatime trust level from their token ("" when it didn't say)."""
     try:
@@ -105,9 +110,9 @@ def total(slack_id, windows, end, token=None):
     never in two projects). With the person's token when it answers, else the public stats by Slack id. Private,
     missing or down if any public answer was; the trust level from whichever said it."""
     if token:
-        answers = [_authed_projects(token, start, end, [name]) for name, start in windows.items()]
-        if all(answer is not None for answer in answers):
-            return Stats("ok", sum(seconds for answer in answers for _, seconds in answer), trust(token))
+        answers = {name: _authed_projects(token, start, end, [name]) for name, start in windows.items()}
+        if all(answer is not None for answer in answers.values()):
+            return Stats("ok", sum(_seconds_of(name, answer) for name, answer in answers.items()), trust(token))
     if not slack_id:
         return Stats("unavailable")
     answers = [stats(slack_id, start, end, [name]) for name, start in windows.items()]
