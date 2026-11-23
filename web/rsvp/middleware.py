@@ -17,10 +17,13 @@ def _valid(value):
 
 
 def client_ip(request):
-    """The visitor's IP for rate limits (never stored): the first address in the proxy's header, or the direct
-    peer when the request skipped that proxy (Orchard's test host does not go through Cloudflare)."""
+    """The visitor's IP for rate limits (never stored): from the proxy's header, or the direct peer when the request
+    skipped that proxy (Orchard's test host does not go through Cloudflare). In a comma-separated list (X-Forwarded-For)
+    each proxy appends the address that connected to it, so the client can write anything to the left and only the
+    last value, appended by our own proxy, is trustworthy. That assumes exactly one proxy appends in front of us
+    (docs/17-runner.md); CF-Connecting-IP is one value Cloudflare sets itself."""
     value = request.META.get(settings.RATELIMIT_IP_HEADER) or request.META["REMOTE_ADDR"]
-    return value.split(",")[0].strip()
+    return value.split(",")[-1].strip()
 
 
 def health_check(get_response):
