@@ -5,16 +5,18 @@ admin_only, which checks the allowlist on each request, and finds everything by 
 from decimal import Decimal
 
 from django.contrib import messages
-from django.http import Http404, StreamingHttpResponse
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
+from django_ratelimit.decorators import ratelimit
 
+from config import haggle
 from rsvp.models import RSVP
 from rsvp.views import admin_only
 
 from . import catalog, issues, notify, projects, reviews, ysws
-from .models import Ship, WeekReview, hours_text
+from .models import ExportLog, Ship, WeekReview, hours_text
 
 
 @admin_only
@@ -65,10 +67,17 @@ def reject(request, pk):
 
 
 @admin_only
+@require_POST
+@ratelimit(key="user", rate=haggle.RATE_LIMITS["ysws_export"], block=True)
 def export(request):
-    """The week's approved projects as a CSV for HQ. Built a line at a time and streamed, never written to disk."""
+    """The week's approved projects as a CSV for HQ, with legal names, birthdays and addresses (docs/20-pii.md). POST
+    with the CSRF token only, so no other site, link or prefetch can start a download. Every download is logged and
+    told to the staff channel before it is sent, so a stolen staff session can't take it quietly. Never on disk or cached."""
     competition = _week(request)
-    response = StreamingHttpResponse(ysws.lines(competition), content_type="text/csv; charset=utf-8")
+    table = list(ysws.rows(competition))
+    ExportLog.objects.create(competition=competition.slug, by=f"{request.user.first_name} ({request.user.username})", rows=len(table))
+    notify.exported(request.user, competition, len(table))
+    response = HttpResponse(ysws.text(table), content_type="text/csv; charset=utf-8")
     response["Content-Disposition"] = f'attachment; filename="haggle-{competition.slug}-approved.csv"'
     response["Cache-Control"] = "no-store"
     return response

@@ -295,7 +295,7 @@ class Export(Week):
         return reviews.decide(rsvp or self.ada, self.week, self.boss, status, {"7": "5", "8": "0"} if hours is None else hours, note)
 
     def table(self, competition=None):
-        return list(csv.reader(io.StringIO("".join(ysws.lines(competition or self.week)))))
+        return list(csv.reader(io.StringIO(ysws.text(ysws.rows(competition or self.week)))))
 
     def test_one_row_per_approved_project_with_hours_above_zero(self):
         self.approve()
@@ -303,15 +303,21 @@ class Export(Week):
         self.assertEqual(table[0], HEADER)
         self.assertEqual(len(table), 2)  # project 8 has no hours
         row = dict(zip(HEADER, table[1]))
+        opened, shipped = self.week.opens_at, self.last.created
         self.assertEqual(row, {
             "Code URL": "https://github.com/ada/model",
             "Playable URL": f"{haggle.SITE_URL}/ships/{self.first.pk}/",  # its best scored ship, not the latest
             "Description": "last words",  # the latest ship that isn't a draft
+            "Screenshot": f"{haggle.SITE_URL}/ships/{self.last.pk}/screenshot/",  # the latest's too
             "GitHub Username": "ada", "First Name": "Ada", "Last Name": "Lovelace", "Email": "p1@example.com", "Slack ID": "U0P1",
+            # no PII_KEY here, so nothing personal is stored: those cells stay blank, never made up
+            "Address (Line 1)": "", "Address (Line 2)": "", "City": "", "State / Province": "", "Country": "",
+            "ZIP / Postal Code": "", "Birthday": "",
             "Optional - Override Hours Spent": "5.00",
             "Optional - Override Hours Spent Justification": "Ships: 2. Hackatime hours: 1. Approved hours: 5. Well done",
-            "Justification - Hackatime Project Name(s) + Date Range(s)": f"hd-main ({self.week.opens_at.date()} to {self.week.closes_at.date()})",
-            "Justification - Submitter Hackatime ID": "U0P1",
+            "Justification - Hackatime Project Name(s) + Date Range(s)":
+                f"hd-main {opened.month}/{opened.day}/{opened.year}-{shipped.month}/{shipped.day}/{shipped.year}",
+            "Justification - Submitter Hackatime ID": "",  # Hackatime isn't connected
             "Justification - Lapse Links": "https://lapse.hackclub.com/timelapse/a https://lapse.hackclub.com/timelapse/b",
         })
 
@@ -319,7 +325,7 @@ class Export(Week):
         self.approve(hours={"7": "5", "8": "2.5"})
         table = self.table()
         self.assertEqual([r[0] for r in table[1:]], ["https://github.com/ada/model", "https://github.com/ada/second"])
-        self.assertEqual([r[8] for r in table[1:]], ["5.00", "2.50"])
+        self.assertEqual([dict(zip(HEADER, r))["Optional - Override Hours Spent"] for r in table[1:]], ["5.00", "2.50"])
         self.assertEqual(table[2][1], f"{haggle.SITE_URL}/ships/{self.second.pk}/")
 
     def test_only_approved_reviews_of_that_week_count(self):
@@ -418,8 +424,9 @@ class Gates(Pages):
 
     def test_staff_get_the_pages(self):
         ship(self.ada, repo_id=7)
-        for url in (self.queue_url, "/admin/reviews/", self.page_url, f"/admin/reviews/export.csv?week={SLUG}"):
+        for url in (self.queue_url, "/admin/reviews/", self.page_url):
             self.assertEqual(self.staff.get(url).status_code, 200, url)
+        self.assertEqual(self.staff.post(f"/admin/reviews/export.csv?week={SLUG}").status_code, 200)  # POST only (test_pii)
 
     def test_the_held_buttons_only_take_post_and_need_the_csrf_token(self):
         held = ship(self.ada, status=Ship.HELD)
@@ -447,13 +454,13 @@ class QueuePage(Pages):
         self.assertIn(f'href="{self.page_url}"', html)
         self.assertIn(f'href="/admin/reviews/{self.bo.pk}/{SLUG}/"', html)
         self.assertLess(html.index("Ada Lovelace"), html.index("Bo Peep"))  # Ada has the held ship
-        self.assertIn(f'href="/admin/reviews/export.csv?week={SLUG}"', html)
+        self.assertIn(f'action="/admin/reviews/export.csv?week={SLUG}"', html)
 
     def test_the_week_defaults_to_the_live_one_and_an_unknown_week_is_a_404(self):
         ship(self.ada)
         self.assertIn("Ada Lovelace", self.html("/admin/reviews/"))
         self.assertEqual(self.staff.get("/admin/reviews/?week=no-such-week").status_code, 404)
-        self.assertEqual(self.staff.get("/admin/reviews/export.csv?week=no-such-week").status_code, 404)
+        self.assertEqual(self.staff.post("/admin/reviews/export.csv?week=no-such-week").status_code, 404)
 
     def test_the_default_week_is_the_most_recent_when_none_is_live(self):
         ship(self.ada)
