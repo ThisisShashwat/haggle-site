@@ -14,7 +14,7 @@ from django.utils import timezone
 from config import haggle
 from rsvp.models import RSVP
 
-from . import catalog, projects, reviews, ysws
+from . import catalog, leaderboard, projects, reviews, ysws
 from .models import Ship, WeekReview
 from .test_ships import PNG, week_around_now
 
@@ -52,6 +52,25 @@ class Week(TestCase):
     def keys(self, rsvp):
         return [p.key for p in projects.for_person(rsvp, self.week)]
 
+
+
+class PodiumBar(Week):
+    """Everyone's hours on the podium bar move as people ship, and settle on approved hours after review."""
+
+    def test_tracked_hours_add_up_and_held_ships_and_drafts_don_t_count(self):
+        ship(self.ada, hackatime_seconds=3 * 3600)
+        ship(self.ada, 5, status=Ship.FAILED, hackatime_seconds=3600)
+        ship(self.bo, hackatime_seconds=2 * 3600, status=Ship.QUEUED)
+        ship(self.bo, 6, status=Ship.HELD, hackatime_seconds=50 * 3600)
+        ship(self.bo, 7, status=Ship.DRAFT, hackatime_seconds=50 * 3600)
+        self.assertEqual(leaderboard.community_hours(self.week), 6)
+
+    def test_a_reviewed_week_counts_its_approved_hours_instead(self):
+        ship(self.ada, hackatime_seconds=10 * 3600)
+        ship(self.bo, hackatime_seconds=4 * 3600)
+        WeekReview.objects.create(competition=SLUG, rsvp=self.ada, status=WeekReview.APPROVED, project_hours={"1": "6.5"})
+        WeekReview.objects.create(competition=SLUG, rsvp=self.bo, status=WeekReview.REJECTED, project_hours={})
+        self.assertEqual(leaderboard.community_hours(self.week), 6)
 
 class Grouping(Week):
     def test_ships_of_one_repo_id_are_one_project_even_after_a_rename(self):

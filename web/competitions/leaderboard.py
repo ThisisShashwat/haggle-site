@@ -1,12 +1,11 @@
-"""Standings from scored ships: each person's best live ship. Everyone's hours are still made up locally."""
+"""Standings from scored ships (each person's best live ship), and everyone's hours for the podium bar."""
 
-import random
 from dataclasses import dataclass
 from datetime import datetime
 
-from django.conf import settings
+from django.db.models import Sum
 
-from .models import Ship
+from .models import Ship, WeekReview
 
 
 @dataclass
@@ -25,10 +24,16 @@ def boards(competition):
 
 
 def community_hours(competition):
-    """Everyone's tracked hours this week. Made up in local previews; 0 on the live site until the backend sums real hours."""
-    if competition.status == "upcoming" or not settings.DEBUG:
+    """Everyone's hours this week, for the podium bar. It moves as people ship: Hackatime's hours on every ship (each
+    counts the time since that project's last ship, so they add up; held ships don't count). Once a person's week is
+    reviewed, the hours staff approved replace theirs, and a rejected week counts 0."""
+    if competition.status == "upcoming":
         return 0
-    return random.Random(f"{competition.slug}:hours").randint(450, 650)
+    decided = {r.rsvp_id: r for r in WeekReview.objects.filter(competition=competition.slug, status__in=(WeekReview.APPROVED, WeekReview.REJECTED))}
+    tracked = (Ship.objects.filter(competition=competition.slug, status__in=(Ship.QUEUED, Ship.RUNNING, Ship.SCORED, Ship.FAILED))
+               .exclude(rsvp_id__in=decided).aggregate(seconds=Sum("hackatime_seconds"))["seconds"] or 0)
+    approved = sum(r.total_hours for r in decided.values() if r.status == WeekReview.APPROVED)
+    return int(tracked / 3600 + float(approved))
 
 
 def standings(competition, board):
