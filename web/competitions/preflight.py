@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from django.db import transaction
 from django.utils import timezone
 
+from config import haggle
 from rsvp import hackatime_link
 from rsvp.models import RSVP
 
@@ -50,6 +51,7 @@ def check(ship, competition):
         findings += _against_others(ship, competition, snap)
         findings += _hours_and_work(ship, competition, snap)
         findings += _person(ship.rsvp)
+    if not issues.blocked(findings):  # the AI costs credits: not for a draft that can't ship anyway
         status, found = _ai(ship, competition, snap, findings)
         ship.ai_status = status
         findings += found
@@ -182,6 +184,7 @@ def _hours_and_work(ship, competition, snap):
     outside = _outside(ship, snap, previous, windows, previous.created if previous else competition.opens_at)
     ship.commits_since, ship.lines_changed = outside.commits, outside.lines
     found = _hackatime(ship, outside.stats, any(start > competition.opens_at for start in windows.values()))
+    found += _first_ship(ship, competition, outside.stats)
     found += _lapse(ship.rsvp, outside.lapses)
     hours = (ship.hackatime_seconds or 0) / 3600
     if hours >= 2 and outside.commits is not None and outside.commits < int(hours):
@@ -229,6 +232,14 @@ def _hackatime(ship, stats, shipped_before):
     elif stats.trust == "yellow":
         found.append(_f("hackatime_yellow"))
     return found
+
+
+def _first_ship(ship, competition, stats):
+    """A person's first ship of the week needs FIRST_SHIP_MINUTES of Hackatime time; later ships that week need none.
+    Only when Hackatime answered: when it couldn't be read, its own finding says so and nothing blocks."""
+    if stats is None or stats.status != "ok" or stats.seconds >= haggle.FIRST_SHIP_MINUTES * 60 or _earlier(ship, competition):
+        return []
+    return [_f("first_ship_short", minutes=int(stats.seconds // 60), projects=ship.hackatime_project)]
 
 
 def _lapse(rsvp, timelapses):

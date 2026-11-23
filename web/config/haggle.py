@@ -46,6 +46,10 @@ RUNNER_IMPORTS = ("numpy", "pandas", "sklearn", "scipy", "joblib", "xgboost", "l
 # Ship checks (docs/19-ship-checks.md) --------------------------------------------------------------
 
 PREFLIGHTS_PER_DAY = 20  # pre-flight checks a day per person (each reads GitHub and may call the AI); only queued ships count toward SUBMISSIONS_PER_DAY
+# Hours rules (Shashwat, 2026-11-24): a person's first ship of the week needs this much Hackatime time, later ships that
+# week need none; and a project (one GitHub repo) counts at review only with this many hours across its ships that week.
+FIRST_SHIP_MINUTES = 30
+PROJECT_MIN_HOURS = 2
 # On Hack Club AI (AI_BASE_URL): the cheapest model there that reads images and follows a JSON schema ($0.10 in, $0.50
 # out per million tokens on 2026-11-24), about a tenth of a cent a check, so about 2,500 checks in its $3 a day.
 AI_MODEL = "anthropic/claude-haiku-5.5"
