@@ -66,8 +66,8 @@ def make_ship(rsvp, **fields):
     """A shipped ship (queued unless told otherwise), numbered like go() would; a draft has no number."""
     fields = {"competition": "hour-detective", "rsvp": rsvp, "repo_url": "https://github.com/a/b", "description": "x" * 30,
               "screenshot": PNG, "screenshot_type": "image/png", "hackatime_project": "hd"} | fields
-    if fields.get("status") != Ship.DRAFT:
-        fields.setdefault("number", ships.next_number(rsvp, catalog.get(fields["competition"])))
+    if fields.get("status") != Ship.DRAFT and "number" not in fields:
+        fields["number"] = ships.next_number(rsvp, catalog.get(fields["competition"]))
     return Ship.objects.create(**fields)
 
 

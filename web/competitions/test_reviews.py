@@ -34,8 +34,8 @@ def ship(rsvp, minutes=0, **fields):
     """A ship made `minutes` after the test's start. Scored by default, with a live score of 0.8."""
     if fields.setdefault("status", Ship.SCORED) == Ship.SCORED:
         fields.setdefault("public_score", 0.8)
-    if fields["status"] != Ship.DRAFT:
-        fields.setdefault("number", ships.next_number(rsvp, catalog.get(SLUG)))
+    if fields["status"] != Ship.DRAFT and "number" not in fields:
+        fields["number"] = ships.next_number(rsvp, catalog.get(SLUG))
     return Ship.objects.create(**{
         "competition": SLUG, "rsvp": rsvp, "created": BASE + timedelta(minutes=minutes), "repo_url": "https://github.com/a/b",
         "description": "x" * 30, "screenshot": PNG, "screenshot_type": "image/png", "hackatime_project": "hd"} | fields)
@@ -846,6 +846,31 @@ class Saving(Pages):
         response = self.post(hours={"7": "1", "9": "1"})  # 9 is Bo's repo id
         self.assertContains(response, "That isn&#x27;t one of their projects this week.")
         self.assertFalse(WeekReview.objects.exists())
+
+
+class ShipNumbers(Pages):
+    """Staff read each person's own ship numbers next to their names; only the links hold the internal ids."""
+
+    def test_every_staff_page_shows_numbers_and_links_by_id(self):
+        self.story()
+        ships = [self.a1, self.a2, self.a3, self.b1]
+        self.assertEqual([s.number for s in ships], [1, 2, 3, 1])  # Bo's ship is his own #1
+        for url in (self.queue_url, f"/admin/reviews/projects/?week={SLUG}", f"/admin/ships/?week={SLUG}", self.page_url):
+            html = self.html(url)
+            for s in ships:
+                if f'href="/ships/{s.pk}/"' in html:
+                    self.assertIn(f">#{s.number}</a>", html, url)
+                self.assertNotIn(f"#{s.pk}", html, url)
+            self.assertIn(f'href="/ships/{self.a3.pk}/"', html, url)
+
+    def test_the_flags_of_a_project_name_their_ships_by_number(self):
+        self.story()
+        self.assertIn(f'<a href="/ships/{self.a2.pk}/" class="link">#2</a>', self.html(self.page_url))
+
+    def test_a_held_ship_is_announced_by_number_in_its_owners_row(self):
+        self.story()
+        html = self.html(f"/admin/reviews/projects/?week={SLUG}")
+        self.assertIn(f"""Ship <a href="/ships/{self.a3.pk}/" class="link font-bold">#3</a> hasn't run""", html)
 
 
 class Cleanup(TestCase):
