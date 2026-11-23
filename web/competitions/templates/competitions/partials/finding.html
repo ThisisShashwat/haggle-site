@@ -1,0 +1,2 @@
+{# One finding on a staff page: its level and sentence, the ship it came from, and links to the people it points at. #}
+<p class="flex items-start gap-2 py-0.5"><c-level :level="n.level" /><span>{{ n.text }}{% if n.ship %} <a href="{% url 'ship' n.ship %}" class="link text-base-content/50">#{{ n.ship }}</a>{% endif %}{% for pk, name in n.people %} <a href="{% url 'review' pk competition.slug %}" class="link">{{ name }}</a>{% endfor %}</span></p>

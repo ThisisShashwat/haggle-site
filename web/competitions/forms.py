@@ -49,36 +49,3 @@ class ShipForm(forms.Form):
             raise forms.ValidationError("One https:// link per line.")
         return "\n".join(links)
 
-
-class HoursForm(forms.Form):
-    """One week's hours claim. Hackatime splits project names on commas, so a name can't hold one."""
-
-    projects = forms.CharField(max_length=1000)
-    hours = forms.DecimalField(max_digits=5, decimal_places=2)
-    lapse = forms.CharField(widget=forms.Textarea(attrs={"rows": 2}), max_length=2000, required=False)
-
-    def __init__(self, *args, competition, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.max_hours = int((competition.closes_at - competition.opens_at).total_seconds() // 3600)  # the whole week, awake or not
-
-    def clean_projects(self):
-        names = list(dict.fromkeys(name.strip() for name in re.split(r"[,\n]", self.cleaned_data["projects"]) if name.strip()))
-        if not names:
-            raise forms.ValidationError("Name at least one Hackatime project.")
-        if len(names) > haggle.MAX_HACKATIME_PROJECTS or any(len(name) > 100 for name in names):
-            raise forms.ValidationError(f"Up to {haggle.MAX_HACKATIME_PROJECTS} projects, each up to 100 characters.")
-        return names
-
-    def clean_hours(self):
-        hours = self.cleaned_data["hours"]
-        if not haggle.MIN_CLAIM_HOURS <= hours <= self.max_hours:
-            raise forms.ValidationError(f"Between {haggle.MIN_CLAIM_HOURS} and {self.max_hours} hours.")
-        return hours
-
-    def clean_lapse(self):
-        links = list(dict.fromkeys(self.cleaned_data["lapse"].split()))
-        if any(not link.startswith("https://") or len(link) > 300 for link in links):
-            raise forms.ValidationError("One https:// link per line.")
-        if len(links) > haggle.MAX_LAPSE_LINKS:
-            raise forms.ValidationError(f"Up to {haggle.MAX_LAPSE_LINKS} links.")
-        return links

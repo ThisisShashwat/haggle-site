@@ -41,12 +41,6 @@ AI_TIMEOUT = 20  # seconds; the check goes on without the AI after this
 BIG_JUMP = 0.15  # a live score this much better than the project's last ship, with few lines changed, is flagged for staff
 BIG_JUMP_LINES = 20
 
-# Hours claims (docs/18-hours.md) ------------------------------------------------------------------
-
-MIN_CLAIM_HOURS = 1  # open question: D25 said 7 a week, Sebastian 5; the site promises a coin for every hour after the fee
-MAX_HACKATIME_PROJECTS = 10  # project names one claim may list
-MAX_LAPSE_LINKS = 5  # Lapse links one claim may carry
-
 # Links ------------------------------------------------------------------------------------------
 
 SITE_URL = "https://haggle.hackclub.com"  # canonical links, share previews (Slack, X, iMessage), sitemap

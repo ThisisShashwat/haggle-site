@@ -1,81 +1,104 @@
 {% extends "base.html" %}
 
-{% block title %}Review {{ claim.rsvp }}{% endblock %}
+{% block title %}Review {{ rsvp }}{% endblock %}
 
 {% block content %}
 <section class="flex flex-wrap items-center gap-3 pt-8">
   <div class="mr-auto min-w-0">
-    <p class="text-sm font-bold text-base-content/50">{% if week %}{{ week.round_label }} · {{ week.title }}{% else %}{{ claim.competition }}{% endif %}</p>
-    <h1 class="text-4xl font-bold tracking-tight">{{ claim.rsvp.name|default:claim.rsvp.email }}</h1>
+    <p class="text-sm font-bold text-base-content/50">{{ competition.round_label }} · {{ competition.title }}</p>
+    <h1 class="text-4xl font-bold tracking-tight">{{ rsvp.name|default:rsvp.email }}</h1>
     <p class="mt-1 text-base-content/70">
-      {% if claim.rsvp.display_name %}Shows as {{ claim.rsvp.display_name }} · {% endif %}{{ claim.rsvp.hca_email|default:claim.rsvp.email }} · {{ claim.rsvp.slack_id|default:"no Slack id" }}
+      {% if rsvp.display_name %}Shows as {{ rsvp.display_name }} · {% endif %}{{ rsvp.hca_email|default:rsvp.email }} ·
+      {% if rsvp.slack_id %}<a href="https://hackclub.slack.com/team/{{ rsvp.slack_id|urlencode }}" target="_blank" rel="noopener noreferrer" class="link">{{ rsvp.slack_id }}</a>{% else %}no Slack id{% endif %}
+    </p>
+    <p class="mt-1 text-sm text-base-content/70">
+      Hack Club: {{ rsvp.verification_status|default:"unknown" }} · {% if rsvp.ysws_eligible %}eligible{% elif rsvp.ysws_eligible is False %}not eligible{% else %}eligibility unknown{% endif %}
+    </p>
+    <p class="mt-1 text-sm font-bold tabular-nums">
+      {{ totals.projects }} project{{ totals.projects|pluralize }} · {{ totals.ships }} ship{{ totals.ships|pluralize }} · {{ totals.hours|hours }} h · {{ totals.commits }} commit{{ totals.commits|pluralize }}
     </p>
   </div>
-  <a href="{% url 'reviews' %}" class="btn btn-ghost btn-sm">All reviews</a>
+  <a href="{% url 'reviews' %}?week={{ competition.slug }}" class="btn btn-ghost btn-sm">All reviews</a>
 </section>
 
 <div class="mt-8 grid gap-10 lg:grid-cols-[1fr_340px]">
-  <div class="min-w-0 space-y-10">
-    <dl class="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[10rem_1fr]">
-      <dt class="font-bold">Hours claimed</dt>
-      <dd class="tabular-nums">{{ claim.hours|hours }} (Hackatime: {{ claim.tracked_hours|hours|default:"couldn't check" }})</dd>
-      <dt class="font-bold">Hackatime projects</dt>
-      <dd>{{ claim.hackatime_projects|join:", " }}</dd>
-      <dt class="font-bold">Lapse</dt>
-      <dd>{% for link in claim.lapse_links %}<p><a href="{{ link }}" target="_blank" rel="noopener noreferrer nofollow" class="link break-all">{{ link }}</a></p>{% empty %}None{% endfor %}</dd>
-      <dt class="font-bold">Best ship</dt>
-      <dd>
-        {% if ship %}<a href="{% url 'ship' ship.pk %}" class="link">#{{ ship.pk }}</a>, live {{ week.metric.name }} {{ ship.public_score|floatformat:4 }} ·
-        <a href="{{ ship.repo_url }}" target="_blank" rel="noopener noreferrer" class="link">{{ ship.repo_url|cut:"https://github.com/" }}</a>
-        <p class="mt-1 text-base-content/70">{{ ship.description }}</p>{% else %}None scored{% endif %}
-      </dd>
-      <dt class="font-bold">Sent</dt>
-      <dd>{{ claim.sent_at|date:"M j, H:i" }} UTC</dd>
-    </dl>
-
-    <section>
-      <h2 class="text-2xl font-bold">Checks <span class="text-base font-normal text-base-content/50">when it was sent</span></h2>
-      <div class="mt-4 overflow-x-auto rounded-box border border-base-300">
+  <div class="min-w-0 space-y-8">
+    {% for item in projects %}
+    {% with project=item.project %}
+    <section class="rounded-box border border-base-300">
+      <div class="p-5">
+        <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+          <h2 class="text-xl font-bold break-all"><a href="{{ project.repo_url }}" target="_blank" rel="noopener noreferrer" class="link">{{ project.repo_url|cut:"https://github.com/" }}</a></h2>
+          <p class="text-sm tabular-nums text-base-content/70">
+            {{ project.rows|length }} ship{{ project.rows|length|pluralize }} · {{ project.hours|hours }} h · {{ project.commits }} commit{{ project.commits|pluralize }} ·
+            best {% if project.best %}<a href="{% url 'ship' project.best.pk %}" class="link">{{ project.best.public_score|floatformat:4 }}</a>{% else %}none{% endif %}
+          </p>
+        </div>
+        {% for n in item.flags %}{% include "competitions/partials/finding.html" %}{% endfor %}
+        {% for repo in project.same_as %}<p class="py-0.5 text-sm">Looks like the same code as <a href="{{ repo }}" target="_blank" rel="noopener noreferrer" class="link break-all">{{ repo|cut:"https://github.com/" }}</a>.</p>{% endfor %}
+      </div>
+      <div class="overflow-x-auto border-t border-base-300">
         <table class="table table-sm">
+          <thead><tr><th>Ship</th><th>When</th><th>Gap</th><th>Commit</th><th class="text-right">Hours</th><th>Status</th><th class="text-right">Live {{ competition.metric.name }}</th><th>They saw</th><th>Staff</th></tr></thead>
           <tbody>
-            {% for check in claim.checks %}
-            <tr>
-              <td class="w-28"><c-level :level="check.level" /></td>
-              <td class="font-bold">{{ check.name }}</td>
-              <td>{{ check.detail }}{% for pk in check.people %} <a href="{% url 'admin:rsvp_rsvp_change' pk %}" class="link">RSVP #{{ pk }}</a>{% endfor %}</td>
+            {% for t in item.timeline %}
+            {% with ship=t.row.ship %}
+            <tr class="align-top hover:bg-base-200">
+              <td class="whitespace-nowrap"><a href="{% url 'ship' ship.pk %}" class="link font-bold">#{{ ship.pk }}</a> <a href="{% url 'admin:competitions_ship_change' ship.pk %}" class="link text-xs text-base-content/50">admin</a></td>
+              <td class="whitespace-nowrap text-base-content/70">{{ ship.created|date:"M j, H:i" }}</td>
+              <td class="whitespace-nowrap tabular-nums">{{ t.gap }}</td>
+              <td class="whitespace-nowrap">
+                {% if t.commit_url %}<a href="{{ t.commit_url }}" target="_blank" rel="noopener noreferrer" class="link font-mono text-xs">{{ ship.short_commit }}</a>{% else %}<span class="text-base-content/40">none</span>{% endif %}
+                {% if t.diff_url %}<a href="{{ t.diff_url }}" target="_blank" rel="noopener noreferrer" class="link text-xs">diff</a>{% endif %}
+                {% if ship.lines_changed is not None %}<span class="block text-xs text-base-content/60">{{ ship.lines_changed }} lines</span>{% endif %}
+              </td>
+              <td class="text-right tabular-nums">{{ t.row.hours|hours|default:"?" }}</td>
+              <td class="whitespace-nowrap">
+                <span class="badge badge-soft {% if ship.status == 'held' %}badge-warning{% elif ship.status == 'failed' %}badge-error{% elif ship.status == 'scored' %}badge-success{% endif %}">{{ ship.status }}</span>
+                {% if ship.status == "failed" and ship.error_code %}<span class="block text-xs text-base-content/60">{{ ship.error_code }}</span>{% endif %}
+              </td>
+              <td class="whitespace-nowrap text-right tabular-nums">
+                {% if ship.public_score is not None %}{{ ship.public_score|floatformat:4 }}{% else %}-{% endif %}
+                {% if t.change %}<span class="block text-xs font-bold {% if t.trend == 'better' %}text-success{% else %}text-error{% endif %}">{{ t.change }}</span>{% endif %}
+              </td>
+              <td>{% for n in t.seen %}{% include "competitions/partials/finding.html" %}{% endfor %}</td>
+              <td>{% for n in t.staff %}{% include "competitions/partials/finding.html" %}{% endfor %}</td>
             </tr>
-            {% empty %}
-            <tr><td class="text-base-content/60">Nothing was checked.</td></tr>
+            {% endwith %}
             {% endfor %}
           </tbody>
         </table>
       </div>
     </section>
+    {% endwith %}
+    {% endfor %}
   </div>
 
-  <aside class="card h-fit border border-base-300">
+  <aside class="card h-fit border border-base-300 lg:sticky lg:top-4">
     <div class="card-body gap-4 p-5">
-      <p class="text-sm text-base-content/60">{{ claim.get_status_display }}{% if claim.reviewed_at %} · {{ claim.reviewed_at|date:"M j, H:i" }} by {% firstof claim.reviewed_by.first_name claim.reviewed_by.username "someone" %}{% endif %}</p>
-      {% if claim.status == "pending" %}
+      <p class="text-sm text-base-content/60">
+        {% if saved %}{{ saved.get_status_display }} · {{ saved.reviewed_at|date:"M j, H:i" }} by {% firstof saved.reviewed_by.first_name saved.reviewed_by.username "someone" %}{% else %}Not reviewed yet{% endif %}
+      </p>
       <form method="post" class="flex flex-col gap-4">
         {% csrf_token %}
-        <input type="hidden" name="sent" value="{{ claim.sent_at.isoformat }}">
+        {% for project, value in inputs %}
         <label class="flex flex-col gap-1">
-          <span class="font-bold">Hours to approve <span class="font-normal text-base-content/50">at most {{ claim.hours|hours }}</span></span>
-          <input type="number" name="hours" value="{{ suggested|stringformat:'s' }}" min="0.01" max="{{ claim.hours|stringformat:'s' }}" step="0.01" class="input w-full">
+          <span class="break-all font-bold">{{ project.repo_url|cut:"https://github.com/" }}</span>
+          <span class="text-xs text-base-content/50">Hours to approve, 0 to {{ most }}</span>
+          <input type="number" name="hours:{{ project.key }}" value="{{ value }}" min="0" max="{{ most }}" step="0.01" inputmode="decimal" class="input w-full">
         </label>
+        {% endfor %}
+        <fieldset class="flex flex-col gap-2">
+          <label class="flex items-center gap-2"><input type="radio" name="status" value="approved" class="radio radio-sm" {% if form.status == "approved" %}checked{% endif %}> Approve</label>
+          <label class="flex items-center gap-2"><input type="radio" name="status" value="changes" class="radio radio-sm" {% if form.status == "changes" %}checked{% endif %}> Ask for changes</label>
+          <label class="flex items-center gap-2"><input type="radio" name="status" value="rejected" class="radio radio-sm" {% if form.status == "rejected" %}checked{% endif %}> Reject</label>
+        </fieldset>
         <label class="flex flex-col gap-1">
-          <span class="font-bold">Note <span class="font-normal text-base-content/50">they read it</span></span>
-          <textarea name="note" rows="3" class="textarea w-full"></textarea>
+          <span class="font-bold">Note <span class="font-normal text-base-content/50">they read it, needed unless you approve</span></span>
+          <textarea name="note" rows="3" class="textarea w-full">{{ form.note }}</textarea>
         </label>
-        <button type="submit" name="decision" value="approve" class="btn btn-success">Approve</button>
-        <button type="submit" name="decision" value="changes" class="btn btn-warning">Ask for changes</button>
-        <button type="submit" name="decision" value="reject" class="btn btn-error">Reject</button>
+        <button type="submit" class="btn btn-primary">Save</button>
       </form>
-      {% else %}
-      <p class="font-bold">{% if claim.approved_hours is not None %}{{ claim.approved_hours|hours }} hours approved, {{ claim.coins|hours }} coins{% else %}{{ claim.hours|hours }} hours claimed{% endif %}</p>
-      {% if claim.reviewer_note %}<p class="text-sm">{{ claim.reviewer_note }}</p>{% endif %}
-      {% endif %}
     </div>
   </aside>
 </div>
