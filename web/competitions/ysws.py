@@ -103,7 +103,7 @@ def _safe(value):
 def text(table):
     """The CSV file for these rows (from `rows`), header first."""
     out = io.StringIO()
-    writer = csv.writer(out)
+    writer = csv.writer(out, quoting=csv.QUOTE_ALL)
     writer.writerow(COLUMNS)
     writer.writerows([_safe(values[column]) for column in COLUMNS] for values in table)
     return out.getvalue()

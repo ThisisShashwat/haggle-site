@@ -187,10 +187,11 @@ class Scopes(TestCase):
             self.client.get(url)
         return authorize.call_args.kwargs["scope"]
 
-    def test_birthdate_and_address_only_with_the_switch_and_never_for_admins(self):
-        self.assertEqual(self.redirect_scope("/join/"), hackclub.SCOPES)
+    def test_birthdate_and_address_only_on_the_way_to_shipping_with_the_switch_never_for_admins(self):
+        self.assertEqual(self.redirect_scope("/join/?details=1"), hackclub.SCOPES)
         with self.settings(HCA_PII_SCOPES=True, PII_KEYS=[KEY]):
-            self.assertEqual(self.redirect_scope("/join/"), EVERY_SCOPE)
+            self.assertEqual(self.redirect_scope("/join/"), hackclub.SCOPES)  # a plain Join never asks for an address
+            self.assertEqual(self.redirect_scope("/join/?details=1"), EVERY_SCOPE)  # only the Ship tab's way in
             self.assertEqual(self.redirect_scope("/auth/admin/"), hackclub.SCOPES)
         self.assertNotIn("phone", EVERY_SCOPE)  # HQ's table has no phone: never asked for
 
@@ -218,3 +219,35 @@ class Admin(Signed):
                 self.assertIn("Ada", html)  # the page did render the person
                 for secret in (*SECRETS, self.me.pii[:40], self.me.hackatime_token[:40]):
                     self.assertNotIn(secret, html)
+
+
+@override_settings(DASHBOARD_ADMINS={"U0ADMIN"})
+class SharedBrowser(Signed):
+    """The security review's high finding (2026-11-24): an admin signs in, then a participant signs in on the same browser."""
+
+    def test_a_participant_never_inherits_an_admin_login(self):
+        admin = {"sub": "ident!boss", "name": "Seba Admin", "email": "boss@example.com", "slack_id": "U0ADMIN"}
+        with mock.patch("rsvp.hackclub.redirect_to_signin", return_value=TO_HACK_CLUB):
+            self.client.get("/auth/admin/")
+        with mock.patch("rsvp.hackclub.finish_signin", return_value=admin):
+            self.client.get("/auth/callback/?code=x&state=y")
+        self.assertEqual(self.client.get("/admin/reviews/").status_code, 200)
+        key = self.client.session.session_key
+        sign_in(self.client)  # a different, ordinary account
+        self.assertNotEqual(self.client.session.session_key, key)
+        self.assertNotIn("admin_ids", self.client.session)
+        self.assertNotIn("_auth_user_id", self.client.session)
+        self.assertEqual(self.client.get("/admin/reviews/").status_code, 302)
+        self.assertEqual(self.client.post(f"/admin/reviews/export.csv").status_code, 302)
+
+
+@override_settings(PII_KEYS=[KEY])
+class WrongKey(Signed):
+    def test_details_unreadable_with_the_current_key_are_never_overwritten(self):
+        me = sign_in(self.client)
+        sealed = me.pii
+        with self.settings(PII_KEYS=[NEW_KEY]):  # a wrong or changed key
+            pii.write(me, {"city": "Elsewhere"})
+        self.assertEqual(me.pii, sealed)
+        self.assertEqual(pii.read(me)["city"], STORED["city"])
+

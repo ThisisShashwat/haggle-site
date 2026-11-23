@@ -8,7 +8,7 @@
 <div role="note" class="mb-8 flex flex-wrap items-center gap-3 rounded-box border border-base-300 bg-base-200 p-4">
   {% icon "private" "size-6 text-base-content/50" %}
   <p class="flex-1"><b>{{ blocked }}</b>{% if shipping_opens %} Build your model now, ship it then.{% endif %}</p>
-  {% if not person %}<a href="{% url 'join' %}?next={{ request.get_full_path|urlencode }}" class="btn btn-primary btn-sm">Join</a>{% elif sign_in_again %}<a href="{% url 'join' %}?next={{ request.get_full_path|urlencode }}" class="btn btn-primary btn-sm">Sign in again</a>{% elif not person.hackatime_connected_at %}<a href="{% url 'hackatime_connect' %}?next={{ request.get_full_path|urlencode }}" class="btn btn-primary btn-sm">Connect Hackatime</a>{% elif not person.display_name %}<a href="{% url 'pick_name' %}?next={{ request.get_full_path|urlencode }}" class="btn btn-primary btn-sm">Pick a name</a>{% endif %}
+  {% if not person %}<a href="{% url 'join' %}?next={{ request.get_full_path|urlencode }}" class="btn btn-primary btn-sm">Join</a>{% elif sign_in_again %}<a href="{% url 'join' %}?details=1&next={{ request.get_full_path|urlencode }}" class="btn btn-primary btn-sm">Sign in again</a>{% elif not person.hackatime_connected_at %}<a href="{% url 'hackatime_connect' %}?next={{ request.get_full_path|urlencode }}" class="btn btn-primary btn-sm">Connect Hackatime</a>{% elif not person.display_name %}<a href="{% url 'pick_name' %}?next={{ request.get_full_path|urlencode }}" class="btn btn-primary btn-sm">Pick a name</a>{% endif %}
 </div>
 {% endif %}
 <div class="grid gap-10 lg:grid-cols-[1fr_340px]">

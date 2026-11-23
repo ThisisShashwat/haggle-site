@@ -57,7 +57,7 @@ def _send_for_details(me, blocked):
 
 def _to_sign_in(competition):
     """Hack Club sign-in (asking for birthday and address too), then back to the Ship tab."""
-    return redirect(f"{reverse('join')}?{urlencode({'next': reverse('submit', args=[competition.slug])})}")
+    return redirect(f"{reverse('join')}?{urlencode({'details': 1, 'next': reverse('submit', args=[competition.slug])})}")
 
 
 @ratelimit(key="ip", rate="20/m", method="POST", block=True)

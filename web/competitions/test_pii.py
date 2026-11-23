@@ -30,7 +30,7 @@ DETAILS = {"given_name": "Augusta Ada", "family_name": "King", "birthdate": "200
 SECRETS = ("Augusta", "12 Crescent Lane", "Flat 4B", "Riverton", "Westshire", "560099", "2009-04-01", "octo-ada-77")
 EXPORT = f"/admin/reviews/export.csv?week={SLUG}"
 SHIP_TAB = f"/competitions/{SLUG}/submit/"
-TO_SIGN_IN = f"/join/?next=%2Fcompetitions%2F{SLUG}%2Fsubmit%2F"
+TO_SIGN_IN = f"/join/?details=1&next=%2Fcompetitions%2F{SLUG}%2Fsubmit%2F"
 EVERY_SCOPE = f"{hackclub.SCOPES} {hackclub.PII_SCOPES}"
 
 
@@ -142,7 +142,7 @@ class Gate(Week):
             page = self.client.get(SHIP_TAB)  # back without them: the note, never a second trip
         self.assertEqual(page.status_code, 200)
         self.assertContains(page, "Add your address and birthday to your Hack Club account at auth.hackclub.com, then sign in again.")
-        self.assertContains(page, f'href="/join/?next={SHIP_TAB}"')
+        self.assertContains(page, f'href="/join/?details=1&next={SHIP_TAB}"')
         self.assertContains(page, "Sign in again")
 
     def test_pressing_ship_sends_them_too(self):
