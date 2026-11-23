@@ -169,5 +169,33 @@ class Trials(TestCase):
         self.ship.refresh_from_db()
         self.assertEqual(self.ship.snapshot_id, "")
 
+    def test_a_late_report_changes_nothing_and_its_new_snapshot_is_deleted(self):
+        trial = trials.start(self.ship, mine())
+        self.client.post("/runner/trials/claim/", "{}", content_type="application/json", **AUTH)
+        Trial.objects.filter(pk=trial.pk).update(status=Trial.FAILED, error=trials.ERRORS["runner_error"])  # it waited too long
+        report = {"id": trial.pk, "snapshot_id": "snap_toolate00001", "predictions": "project_id,hours_spent\nrow-1,2\n"}
+        answer = self.client.post("/runner/trials/result/", report, content_type="application/json", **AUTH)
+        self.assertEqual(answer.json(), {"delete": ["snap_toolate00001"]})
+        trial.refresh_from_db()
+        self.ship.refresh_from_db()
+        self.assertEqual((trial.status, trial.guesses, self.ship.snapshot_id), (Trial.FAILED, [], ""))
+        Ship.objects.filter(pk=self.ship.pk).update(snapshot_id="snap_toolate00001")  # never one a ship holds
+        answer = self.client.post("/runner/trials/result/", report, content_type="application/json", **AUTH)
+        self.assertEqual(answer.json(), {"delete": []})
+
+    def test_two_finishes_can_t_both_keep_their_snapshot(self):
+        """The ship's row is locked and read again, so the second finish sees the first one's snapshot and deletes it."""
+        trial = trials.start(self.ship, mine())
+        trials.claim()
+        trial = Trial.objects.select_related("ship").get(pk=trial.pk)  # the ship as the view read it
+        Ship.objects.filter(pk=self.ship.pk).update(snapshot_id="snap_firstfinish1")  # another try finished meanwhile
+        report = {"id": trial.pk, "snapshot_id": "snap_secondfinish", "predictions": "project_id,hours_spent\nrow-1,2\n"}
+        with mock.patch.object(Ship.objects, "select_for_update", wraps=Ship.objects.select_for_update) as lock:
+            delete = trials.finish(trial, report, competition())
+        lock.assert_called_once_with()
+        self.assertEqual(delete, ["snap_firstfinish1"])
+        self.ship.refresh_from_db()
+        self.assertEqual(self.ship.snapshot_id, "snap_secondfinish")
+
     def test_the_runner_api_needs_the_token(self):
         self.assertEqual(self.client.post("/runner/trials/claim/", "{}", content_type="application/json").status_code, 404)

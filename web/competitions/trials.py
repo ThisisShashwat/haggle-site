@@ -11,6 +11,7 @@ import re
 from datetime import timedelta
 
 from django.conf import settings
+from django.db import transaction
 from django.utils import timezone
 
 from config import haggle
@@ -131,17 +132,35 @@ def claim():
 
 
 def finish(trial, report, competition):
-    """Apply a runner's report. Returns the snapshot ids the runner should delete: a project keeps one."""
-    ship, delete = trial.ship, []
+    """Apply a runner's report. Returns the snapshot ids the runner should delete: a project keeps one. The ship's
+    row is locked while its snapshot changes, so two tries finishing at once can't both keep theirs."""
+    with transaction.atomic():
+        delete = _keep_one_snapshot(Ship.objects.select_for_update().get(pk=trial.ship_id), report)
+        _apply(trial, report, competition)
+    return delete
+
+
+def late(report):
+    """A report on a try that already ended (it waited too long): the try stays as it is, and a snapshot made for it
+    is deleted unless a ship holds it."""
     new = str(report.get("snapshot_id") or "")
+    return [new] if SNAPSHOT.fullmatch(new) and not Ship.objects.filter(snapshot_id=new).exists() else []
+
+
+def _keep_one_snapshot(ship, report):
+    delete, new = [], str(report.get("snapshot_id") or "")
     if SNAPSHOT.fullmatch(new):
         delete = [s for s in project_ships(ship).exclude(snapshot_id="").values_list("snapshot_id", flat=True) if s != new]
         project_ships(ship).exclude(pk=ship.pk).update(snapshot_id="")
         Ship.objects.filter(pk=ship.pk).update(snapshot_id=new)
-    code = str(report.get("error") or "")
-    if code == "runner_error" and not new and ship.snapshot_id:
+    if report.get("error") == "runner_error" and not new and ship.snapshot_id:
         delete.append(ship.snapshot_id)  # maybe the snapshot is what broke: the next try makes a fresh one
         Ship.objects.filter(pk=ship.pk).update(snapshot_id="")
+    return delete
+
+
+def _apply(trial, report, competition):
+    code = str(report.get("error") or "")
     if code:
         detail = str(report.get("detail") or "") if code == "crashed" else ""
         trial.guesses, trial.error = [], (ERRORS["setup"] if code in SETUP else ERRORS.get(code, ERRORS["runner_error"])) + (f" {detail[:100]}." if detail else "")
@@ -149,7 +168,6 @@ def finish(trial, report, competition):
         trial.guesses, trial.error = _guesses(trial, report, competition)
     trial.status, trial.finished_at = Trial.DONE if trial.guesses else Trial.FAILED, timezone.now()
     trial.save()
-    return delete
 
 
 def _guesses(trial, report, competition):
