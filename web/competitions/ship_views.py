@@ -1,5 +1,7 @@
 """Pages about ships: the Ship tab (form and your ships), a ship's playable page, and its screenshot."""
 
+import logging
+
 from django.contrib import messages
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -14,6 +16,9 @@ from . import catalog, issues, preflight, scoring, ships
 from .forms import ShipForm
 from .models import AnswerKey, Ship
 from .views import competition_or_404, tab_context
+
+
+log = logging.getLogger(__name__)
 
 
 def _me(request):
@@ -32,7 +37,7 @@ def _too_many_checks(request):
     return is_ratelimited(request, group="preflight", key=_person_key, rate=f"{haggle.PREFLIGHTS_PER_DAY}/d", increment=True)
 
 
-TOO_MANY_CHECKS = f"That's {haggle.PREFLIGHTS_PER_DAY} checks today. More at midnight UTC."
+TOO_MANY_CHECKS = f"That's {haggle.PREFLIGHTS_PER_DAY} checks today. Try again tomorrow."
 
 
 @ratelimit(key="ip", rate="20/m", method="POST", block=True)
@@ -44,7 +49,7 @@ def submit(request, slug):
     if request.method == "POST" and not blocked and form.is_valid():
         ship, blocked = (None, TOO_MANY_CHECKS) if _too_many_checks(request) else ships.draft(me, competition, form.cleaned_data)
         if ship:
-            return _checked(request, preflight.check(ship, competition), competition)
+            return _checked(request, ship, competition)
     mine = list(Ship.objects.filter(rsvp=me, competition=slug).exclude(status=Ship.DRAFT)
                 .defer("screenshot", "predictions", "log", "demo_log", "predict_py")[:20]) if me else []
     return render(request, "competitions/submit.html", tab_context(competition, "submit") | {
@@ -83,6 +88,7 @@ def go(request, pk):
 
 
 @require_POST
+@ratelimit(key="ip", rate="20/m", block=True)
 def check_again(request, pk):
     """Run the checks again on the draft, at the repo's newest commit (after the person pushed a fix)."""
     ship = _own_draft(request, pk)
@@ -91,13 +97,19 @@ def check_again(request, pk):
     if reason:
         messages.error(request, reason)
         return redirect("ship", pk=ship.pk)
-    for field, value in ships.FRESH_DRAFT.items():
-        setattr(ship, field, value)
-    return _checked(request, preflight.check(ship, competition), competition)
+    preflight.forget(ship)
+    return _checked(request, ship, competition)
 
 
 def _checked(request, ship, competition):
-    """After the checks: a draft with nothing to tell the person ships at once; otherwise they see the list."""
+    """Run the checks. A draft with nothing to tell the person ships at once; otherwise they see the list. A check
+    that crashes leaves the draft unchecked, which can't be shipped: the page offers Check again."""
+    try:
+        ship = preflight.check(ship, competition)
+    except Exception:
+        log.exception("Pre-flight check failed for ship %s", ship.pk)
+        messages.error(request, "We couldn't finish checking your repo. Press Check again in a minute.")
+        return redirect("ship", pk=ship.pk)
     if not issues.for_person(ship.findings):
         reason = preflight.go(ship, competition)
         if reason:
@@ -114,9 +126,13 @@ def _own_draft(request, pk):
 
 @require_GET
 def screenshot(request, pk):
-    ship = get_object_or_404(Ship.objects.only("screenshot", "screenshot_type"), pk=pk)
+    """Public once shipped. A draft's screenshot is its owner's alone and never cached: the person may still crop it."""
+    ship = get_object_or_404(Ship.objects.only("screenshot", "screenshot_type", "status", "rsvp_id"), pk=pk)
+    draft = ship.status == Ship.DRAFT
+    if draft and getattr(_me(request), "pk", None) != ship.rsvp_id:
+        raise Http404("No such ship")
     response = HttpResponse(bytes(ship.screenshot), content_type=ship.screenshot_type)
-    response["Cache-Control"] = "public, max-age=86400"
+    response["Cache-Control"] = "private, no-store" if draft else "public, max-age=86400"
     response["Content-Security-Policy"] = "default-src 'none'"
     return response
 

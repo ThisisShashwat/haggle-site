@@ -125,10 +125,9 @@ AI_REVIEW_CODES = (
     "readme_thin", "description_unrelated", "screenshot_unrelated", "screenshot_private", "unrelated_repo",
     "text_for_ai", "suspicious_code", "lookup_cheat", "not_a_model",
 )
-AI_EXPLAIN_CODES = (
-    "crash_missing_file", "crash_missing_column", "crash_missing_module", "fixed_path", "label_features",
-    "unseen_categories", "missing_values", "wrong_output", "trains_in_predict", "pip_no_package", "pip_no_version",
-    "pip_build_failed", "pip_conflict",
+AI_EXPLAIN_CODES = (  # never codes whose sentence needs a value only a rule can fill (a path, a package name)
+    "crash_missing_file", "crash_missing_column", "crash_missing_module", "label_features",
+    "unseen_categories", "missing_values", "wrong_output", "trains_in_predict", "pip_conflict",
 )
 # Kinds of suspicious code the AI may name. Only these, said with certainty, hold a ship for a person.
 SUSPICIOUS_KINDS = {

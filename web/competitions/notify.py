@@ -56,11 +56,12 @@ def _held(ship):
 
 
 def _who(ship):
-    return f"<{_url(reverse('ship', args=[ship.pk]))}|ship #{ship.pk}> by {slack.escape(ship.rsvp.name or ship.rsvp.board_name)}"
+    return f"<{_url(reverse('ship', args=[ship.pk]))}|ship #{ship.pk}> by {slack.code(ship.rsvp.name or ship.rsvp.board_name)}"
 
 
 def _texts(findings):
-    return " ".join(slack.escape(issues.text(f)) for f in findings)
+    """Each finding's sentence as a code span: it may carry a file name or path from the participant's repo."""
+    return " ".join(slack.code(issues.text(f)) for f in findings)
 
 
 def _url(path):

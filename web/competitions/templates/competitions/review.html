@@ -52,7 +52,7 @@
                 {% if t.diff_url %}<a href="{{ t.diff_url }}" target="_blank" rel="noopener noreferrer" class="link text-xs">diff</a>{% endif %}
                 {% if ship.lines_changed is not None %}<span class="block text-xs text-base-content/60">{{ ship.lines_changed }} lines</span>{% endif %}
               </td>
-              <td class="text-right tabular-nums">{{ t.row.hours|hours|default:"?" }}</td>
+              <td class="text-right tabular-nums">{{ t.row.hours|hours|default:"?" }}<span class="block text-xs text-base-content/60 wrap-anywhere">{{ ship.hackatime_project }}</span></td>
               <td class="whitespace-nowrap">
                 <span class="badge badge-soft {% if ship.status == 'held' %}badge-warning{% elif ship.status == 'failed' %}badge-error{% elif ship.status == 'scored' %}badge-success{% endif %}">{{ ship.status }}</span>
                 {% if ship.status == "failed" and ship.error_code %}<span class="block text-xs text-base-content/60">{{ ship.error_code }}</span>{% endif %}

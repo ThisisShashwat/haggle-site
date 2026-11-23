@@ -52,12 +52,15 @@ class ShipAdmin(admin.ModelAdmin):
     search_fields = ("repo_url", "rsvp__name", "rsvp__display_name", "rsvp__email")
     exclude = ("screenshot", "predictions")
     readonly_fields = ("rsvp", "competition", "created", "status", "attempts", "worker", "claimed_at", "finished_at",
-                       "seconds", "commit", "error_code", "error", "install_log", "log", "public_score", "private_score", "demo")
+                       "seconds", "commit", "error_code", "error", "install_log", "log", "public_score", "private_score", "demo",
+                       "demo_log", "repo_id", "root_commit", "predict_sha", "predict_py", "findings", "ai_status", "checked_at",
+                       "hackatime_seconds", "commits_since", "lines_changed", "notified_at")
     actions = ["requeue", "rescore"]
 
     @admin.action(description="Run again (back in the queue)")
     def requeue(self, request, queryset):
-        count = queryset.exclude(status=Ship.RUNNING).update(status=Ship.QUEUED, error_code="", error="", attempts=0)
+        """Only finished ships: a draft hasn't passed its checks, and a held ship is released on the review page."""
+        count = queryset.filter(status__in=[Ship.SCORED, Ship.FAILED]).update(status=Ship.QUEUED, error_code="", error="", attempts=0, notified_at=None)
         messages.info(request, f"{count} ships back in the queue.")
 
     @admin.action(description="Rescore stored predictions against the current hidden rows")

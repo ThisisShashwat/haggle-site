@@ -145,7 +145,9 @@ def finish(ship, report, competition):
     what the result tells us (results.py) and tell the person on Slack (notify.py)."""
     code = report.get("error") or ""
     commit = str(report.get("commit", ""))
-    ship.commit = commit if COMMIT.fullmatch(commit) else ship.commit
+    if ship.commit and COMMIT.fullmatch(commit) and commit != ship.commit:
+        code = "runner_error"  # it ran other code than the pre-flight checked: run it again on the pinned commit
+    ship.commit = ship.commit or (commit if COMMIT.fullmatch(commit) else "")
     ship.seconds = _number(report.get("seconds"))
     ship.install_log = _text(report.get("install_log"))
     ship.log = _text(report.get("log"))
@@ -164,8 +166,8 @@ def finish(ship, report, competition):
         else:
             ship.predictions = gzip.compress(str(report.get("predictions", "")).encode())
             rescore(ship, competition, save=False)
-    new = results.after_run(ship, report, competition)
-    ship.findings = [*ship.findings, *new]
+    new = [{**f, "after": True} for f in results.after_run(ship, report, competition)]
+    ship.findings = [*(f for f in ship.findings if not f.get("after")), *new]  # a rerun replaces the last run's
     ship.save()
     notify.finished(ship, new)
 

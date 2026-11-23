@@ -43,7 +43,8 @@ TALKS_TO_AI = [re.compile(pattern, re.I) for pattern in (
     r"ignore (all |any )?(the )?(previous|prior|above|earlier) (instructions|prompts?|rules)",
     r"\b(you are|you're) (an? |the )?(ai|llm|language model|assistant|reviewer)\b",
     r"\bsystem prompt\b",
-    r"\b(reviewers?|graders?|judges?|ai)\b[^.\n]{0,40}\b(approve|accept|pass|give (this|it|me))\b",
+    r"\b(reviewers?|graders?|judges?)\b[^.\n]{0,40}\b(approve|accept|give (this|it|me))\b",
+    r"\b(dear|hey|attention),? (ai|llm|model|reviewer|grader)\b",
     r"\b(approve|accept|pass) this (ship|project|submission|repo)\b",
 )]
 BUILD_FAILED = (

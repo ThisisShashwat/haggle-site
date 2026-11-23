@@ -73,8 +73,15 @@ def post_staff(text):
 
 
 def escape(text):
-    """Text from a participant, safe inside a Slack message (no links, mentions or formatting of their own)."""
-    return str(text).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    """Text from a participant, safe inside a Slack message: no links, mentions, line breaks or code fences of its own.
+    Wrap it in backticks (see `code`) where formatting characters could matter."""
+    flat = " ".join(str(text).split()).replace("`", "'")
+    return flat.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def code(text):
+    """Participant text as an inline code span: Slack shows it literally, no bold, links or emoji."""
+    return f"`{escape(text)}`"
 
 
 def _post(channel, text):

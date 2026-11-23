@@ -108,10 +108,9 @@ def _ask(codes, parts, nonce, targets):
         {"role": "user", "content": parts},
     ]
     try:
-        answer = _post(messages, _schema(codes, list(targets)))
-    except (requests.RequestException, ValueError, KeyError, IndexError, TypeError):
+        return OK, _clean(_post(messages, _schema(codes, list(targets))), codes, targets)
+    except Exception:  # fail open on anything: a broken answer must never cost a ship or a result
         return FAILED, []
-    return OK, _clean(answer, codes, targets)
 
 
 def _post(messages, schema):
@@ -124,6 +123,8 @@ def _post(messages, schema):
     )
     response.raise_for_status()
     content = response.json()["choices"][0]["message"]["content"]
+    if not isinstance(content, str):  # a refusal or a safety block can come back as null
+        raise ValueError("no text in the answer")
     return json.loads(content.strip().removeprefix("```json").removeprefix("```").removesuffix("```"))
 
 
@@ -159,7 +160,9 @@ def _valid(item, codes, targets):
     if not isinstance(item, dict):
         return None
     code, file, line = item.get("code"), item.get("file"), item.get("line")
-    if code not in codes or file not in targets or not isinstance(line, int) or isinstance(line, bool):
+    if not (isinstance(code, str) and isinstance(file, str)) or code not in codes or file not in targets:
+        return None
+    if not isinstance(line, int) or isinstance(line, bool):
         return None
     if not _file_fits(code, file):
         return None
@@ -167,7 +170,7 @@ def _valid(item, codes, targets):
         return None
     finding = {"code": code, "by": "ai", "file": file, "line": line if targets[file] else 0}
     if code == "suspicious_code":
-        if item.get("kind") not in issues.SUSPICIOUS_KINDS:
+        if not isinstance(item.get("kind"), str) or item["kind"] not in issues.SUSPICIOUS_KINDS:
             return None
         finding |= {"kind": item["kind"], "certain": item.get("certain") is True}
     return finding
@@ -198,7 +201,8 @@ def _brief(competition):
 
 
 def _found(found):
-    names = sorted(_codes(found))
+    """What the rules told the person. Staff-only flags never go to the model: they're about fraud, and they'd prime it."""
+    names = sorted(_codes(issues.for_person(found)))
     return "Already found by plain rules: " + (", ".join(names) if names else "nothing") + "."
 
 

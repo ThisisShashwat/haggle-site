@@ -489,8 +489,8 @@ class PersonPage(Pages):
         self.assertIn(f'href="https://github.com/a/b/compare/{"a" * 40}...{"b" * 40}"', html)
         self.assertEqual(html.count("/compare/"), 1)  # the first ship has nothing to compare with; the held one has no commit
         self.assertIn("42 lines", html)
-        self.assertIn('tabular-nums">1</td>', html)  # an hour for the first ship
-        self.assertIn('tabular-nums">0.5</td>', html)
+        self.assertIn('tabular-nums">1<span', html)  # an hour for the first ship, its Hackatime project under it
+        self.assertIn('tabular-nums">0.5<span', html)
         self.assertIn("-0.1000", html)
         self.assertIn("text-success", html)  # lower RMSLE is better
         self.assertIn("held", html)

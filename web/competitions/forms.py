@@ -43,6 +43,13 @@ class ShipForm(forms.Form):
             raise forms.ValidationError("The screenshot must be a PNG, JPEG or WebP image.")
         return data, kind
 
+    def clean_hackatime_project(self):
+        """One project: its hours are counted once, from its last ship."""
+        name = self.cleaned_data["hackatime_project"].strip()
+        if "," in name:
+            raise forms.ValidationError("One Hackatime project name, no commas.")
+        return name
+
     def clean_lapse(self):
         links = [line.strip() for line in self.cleaned_data["lapse"].splitlines() if line.strip()]
         if any(not link.startswith("https://") for link in links):

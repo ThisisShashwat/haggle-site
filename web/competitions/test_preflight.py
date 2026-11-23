@@ -12,7 +12,7 @@ from config import haggle
 from rsvp import identity, slack
 from rsvp.models import RSVP
 
-from . import ai, testing
+from . import ai, catalog, testing
 from .models import Ship
 from .test_ships import AUTH, DEMO, PNG, TOKEN, make_key, make_ship, predictions, week_around_now
 
@@ -242,7 +242,7 @@ class AfterTheRun(TestCase):
     def test_pip_failures_are_read_by_rule(self):
         log = "ERROR: Could not find a version that satisfies the requirement sklearn (from versions: none)\nERROR: No matching distribution found for sklearn\n"
         ship = self.run_ship({"error": "install_failed", "install_log": log})
-        self.assertEqual(ship.findings, [{"code": "pip_no_package", "by": "rule", "package": "sklearn"}])
+        self.assertEqual(ship.findings, [{"code": "pip_no_package", "by": "rule", "package": "sklearn", "after": True}])
 
     def test_scores_worse_than_a_plain_guess_and_copied_guesses_are_flagged(self):
         other = RSVP.objects.create(email="b@example.com", name="Bo", hca_id="ident!b")
@@ -251,5 +251,111 @@ class AfterTheRun(TestCase):
         self.assertIn("worse_than_guess", [f["code"] for f in ship.findings])
         Ship.objects.filter(pk=first.pk).update(demo=ship.demo)
         again = self.run_ship(self.good(guess=500.0))
-        self.assertIn({"code": "same_guesses_other", "by": "rule", "others": [other.pk]}, again.findings)
+        self.assertIn({"code": "same_guesses_other", "by": "rule", "others": [other.pk], "after": True}, again.findings)
         self.assertIn("same demo guesses", self.staff.call_args.args[0])
+
+
+@override_settings(RUNNER_TOKEN=TOKEN, AI_API_KEY="")
+class ReviewFixes(PressShip):
+    """Regression tests for the independent review of the ship checks (2026-11-24)."""
+
+    def test_an_unchecked_draft_cant_ship(self):
+        testing.offline(self)
+        ship = make_ship(self.rsvp, status=Ship.DRAFT)  # a draft whose check never finished
+        self.client.post(f"/ships/{ship.pk}/go/")
+        self.assertEqual(Ship.objects.get(pk=ship.pk).status, Ship.DRAFT)
+        self.assertContains(self.client.get(f"/ships/{ship.pk}/"), "finished checking")
+
+    def test_a_check_never_overwrites_a_ship_that_moved_on(self):
+        from . import preflight
+        testing.offline(self)
+        ship = make_ship(self.rsvp, status=Ship.DRAFT)
+        Ship.objects.filter(pk=ship.pk).update(status=Ship.RUNNING, worker="w1")
+        preflight.check(ship, catalog.get("hour-detective"))
+        self.assertEqual(Ship.objects.filter(pk=ship.pk).values_list("status", "worker").get(), (Ship.RUNNING, "w1"))
+
+    def test_a_crashing_check_leaves_an_unshippable_draft(self):
+        testing.offline(self)
+        with mock.patch("competitions.preflight._rules", side_effect=RuntimeError("boom")), self.assertLogs("competitions.ship_views", "ERROR"):
+            ship = self.ship()
+        self.assertEqual((ship.status, ship.checked_at), (Ship.DRAFT, None))
+        self.client.post(f"/ships/{ship.pk}/go/")
+        self.assertEqual(Ship.objects.get(pk=ship.pk).status, Ship.DRAFT)
+
+    def test_github_failing_after_the_commit_is_no_false_blocker(self):
+        testing.offline(self, snap=testing.snapshot(status="unavailable", tree=[], files={}))
+        ship = self.ship()
+        self.assertEqual(self.codes(ship)[:1], ["github_down"])
+        self.assertNotIn("no_predict", self.codes(ship))
+
+    def test_a_bom_or_utf16_predict_is_read_like_python_reads_it(self):
+        for data in (b"\xef\xbb\xbf" + testing.PREDICT, testing.PREDICT.decode().encode("utf-16")):
+            Ship.objects.all().delete()
+            testing.offline(self, snap=testing.snapshot(files={"predict.py": data, "README.md": testing.README, "requirements.txt": b""}))
+            self.assertNotIn("predict_syntax", self.codes(self.ship()))
+
+    def test_a_cut_predict_is_not_called_broken(self):
+        big = testing.PREDICT + b"x = '" + b"a" * 10 + b"\n"  # unterminated: what a cut file looks like
+        testing.offline(self, snap=testing.snapshot(files={"predict.py": big, "README.md": testing.README}, cut={"predict.py"}))
+        self.assertNotIn("predict_syntax", self.codes(self.ship()))
+
+    def test_nul_bytes_never_reach_the_database(self):
+        nul = testing.PREDICT + b'_ = "/content/\x00"\n'
+        testing.offline(self, snap=testing.snapshot(files={"predict.py": nul, "README.md": testing.README}))
+        ship = self.ship()
+        self.assertNotIn("\x00", json.dumps(ship.findings) + ship.predict_py)
+
+    def test_hours_are_counted_from_the_last_ship_on_the_same_hackatime_project(self):
+        fakes = testing.offline(self)
+        earlier = make_ship(self.rsvp, status=Ship.SCORED, repo_id=555, public_score=0.8)
+        Ship.objects.filter(pk=earlier.pk).update(hackatime_project="Hour-Detective")
+        self.ship()  # a different repo (101), same Hackatime project
+        self.assertEqual(fakes["stats"].call_args.args[1], Ship.objects.get(pk=earlier.pk).created)
+
+    def test_commas_in_the_hackatime_project_are_refused(self):
+        testing.offline(self)
+        response = self.client.post(URL, self.form(hackatime_project="haggle,school-site"))
+        self.assertContains(response, "no commas")
+
+    def test_a_draft_screenshot_is_private(self):
+        testing.offline(self, snap=testing.snapshot(status="missing", commit="", tree=[], files={}))
+        ship = self.ship()
+        mine = self.client.get(f"/ships/{ship.pk}/screenshot/")
+        self.assertEqual((mine.status_code, mine["Cache-Control"]), (200, "private, no-store"))
+        self.client.logout()
+        self.assertEqual(self.client.get(f"/ships/{ship.pk}/screenshot/").status_code, 404)
+
+    def test_copying_someone_flags_the_copier_not_the_author(self):
+        testing.offline(self)
+        author_first = self.ship()
+        copier = RSVP.objects.create(email="c@example.com", name="Cop", hca_id="ident!c")
+        make_ship(copier, status=Ship.SCORED, repo_id=101, public_score=0.6)
+        Ship.objects.filter(pk=author_first.pk).update(status=Ship.SCORED, public_score=0.7)
+        testing.offline(self, snap=testing.snapshot(commit="e" * 40))
+        again = self.ship()
+        self.assertNotIn("same_repo_other", self.codes(again))
+
+    def test_slack_alerts_show_participant_text_literally(self):
+        testing.offline(self)
+        RSVP.objects.filter(pk=self.rsvp.pk).update(name="*Ada*\n<!channel> `x`")
+        other = RSVP.objects.create(email="b@example.com", name="Bo", hca_id="ident!b")
+        make_ship(other, status=Ship.SCORED, repo_id=101, public_score=0.7)
+        self.ship()
+        text = self.staff.call_args.args[0]
+        self.assertIn("`*Ada* &lt;!channel&gt; 'x'`", text)
+        self.assertNotIn("\n", text)
+
+
+@override_settings(RUNNER_TOKEN=TOKEN, AI_API_KEY="")
+class RunFixes(AfterTheRun):
+    def test_a_rerun_replaces_the_last_runs_findings(self):
+        ship = self.run_ship({"error": "crashed", "run": "demo", "detail": "KeyError", "demo_log": "x"})
+        Ship.objects.filter(pk=ship.pk).update(status=Ship.QUEUED)
+        self.client.post("/runner/claim/", **AUTH)
+        self.client.post("/runner/result/", json.dumps({"id": ship.pk, "commit": "d" * 40} | self.good()), content_type="application/json", **AUTH)
+        ship.refresh_from_db()
+        self.assertNotIn("crash_missing_column", [f["code"] for f in ship.findings])
+
+    def test_running_other_code_than_was_checked_is_our_error(self):
+        ship = self.run_ship(self.good() | {"commit": "f" * 40}, commit="d" * 40)
+        self.assertEqual((ship.status, ship.commit), (Ship.QUEUED, "d" * 40))

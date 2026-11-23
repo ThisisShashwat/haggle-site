@@ -110,8 +110,26 @@ class Explain(SimpleTestCase):
         self.assertIn("demo run output", sent)
         self.assertNotIn("hidden run", sent)
 
-    def test_pip_codes_must_point_at_pip_output(self):
-        answer = [_item("pip_no_package", file="predict.py", line=1), _item("pip_conflict", file="pip output", line=1)]
+    def test_pip_codes_must_point_at_pip_output_and_need_no_blanks(self):
+        answer = [_item("pip_no_package", file="pip output", line=1), _item("pip_conflict", file="predict.py", line=1),
+                  _item("pip_conflict", file="pip output", line=1)]
         with mock.patch.object(ai.requests, "post", return_value=_answer(answer)):
             _, found = ai.explain(WEEK, PREDICT, "", "ERROR: ResolutionImpossible\n", "install_failed", [])
-        self.assertEqual([f["code"] for f in found], ["pip_conflict"])
+        self.assertEqual([f["code"] for f in found], ["pip_conflict"])  # pip_no_package needs a name: rules only
+
+    def test_odd_shapes_fail_open(self):
+        for item in ({"code": ["x"], "file": "predict.py", "line": 1}, {"code": "not_a_model", "file": ["predict.py"], "line": 1},
+                     {"code": "suspicious_code", "file": "predict.py", "line": 1, "kind": ["mining"], "certain": True}):
+            with mock.patch.object(ai.requests, "post", return_value=_answer([item])):
+                self.assertEqual(_review()[0], "ok")
+        null = _answer([])
+        null.json.return_value = {"choices": [{"message": {"content": None}}]}
+        with mock.patch.object(ai.requests, "post", return_value=null):
+            self.assertEqual(_review(), ("failed", []))
+
+    def test_staff_flags_are_never_sent(self):
+        with mock.patch.object(ai.requests, "post", return_value=_answer([])) as post:
+            _review(found=[{"code": "same_repo_other", "by": "rule", "others": [3]}, {"code": "one_commit", "by": "rule"}])
+        sent = json.dumps(post.call_args.kwargs["json"])
+        self.assertNotIn("same_repo_other", sent)
+        self.assertIn("one_commit", sent)

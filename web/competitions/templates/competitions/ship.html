@@ -13,7 +13,13 @@
   <p class="mt-2 text-lg text-base-content/70">Ship #{{ ship.pk }}, {{ ship.created|date:"M j" }}. {{ competition.subtitle }}</p>
 </header>
 
-{% if ship.status == "draft" %}
+{% if ship.status == "draft" and not ship.checked_at %}
+<section class="mt-6 max-w-3xl">
+  <h2 class="text-xl font-bold">We haven't finished checking your repo</h2>
+  <form method="post" action="{% url 'ship_check' ship.pk %}" class="mt-4">{% csrf_token %}<button class="btn btn-primary">Check again</button></form>
+</section>
+
+{% elif ship.status == "draft" %}
 <section class="mt-6 max-w-3xl">
   <h2 class="text-xl font-bold">{% if blocked %}Fix these before you can ship{% else %}Before you ship{% endif %}</h2>
   <p class="mt-1 text-sm text-base-content/60">
