@@ -69,11 +69,14 @@ class RSVP(models.Model):
     signed_in_at = models.DateTimeField(null=True, blank=True)
     slack_joined_at = models.DateTimeField(null=True, blank=True)
     display_name = models.CharField(max_length=30, blank=True, help_text="Their name on the leaderboard, picked when they ship.")
-    # Filled in when they connect Hackatime (rsvp/hackatime_link.py). The token is encrypted: any Hackatime token
-    # can also read the person's Hackatime API key.
+    # Filled in when they connect Hackatime (rsvp/hackatime_link.py). The token is encrypted with PII_KEY: any
+    # Hackatime token can also read the person's Hackatime API key.
     hackatime_id = models.CharField(max_length=32, unique=True, null=True, blank=True)
     hackatime_token = models.TextField(blank=True, editable=False)
     hackatime_connected_at = models.DateTimeField(null=True, blank=True)
+    # Legal name, birthday, address and GitHub username for Hack Club HQ, encrypted with PII_KEY (rsvp/pii.py). Never
+    # shown, never in the admin; only the YSWS export decrypts it.
+    pii = models.TextField(blank=True, editable=False)
 
     class Meta:
         verbose_name = "RSVP"
