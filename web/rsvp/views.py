@@ -18,7 +18,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 from django_ratelimit.decorators import ratelimit
 
-from . import hackatime_link, hackclub, identity, slack, tracking
+from . import hackatime_link, hackclub, identity, pii, slack, tracking
 from .forms import NameForm
 from .models import COUNT_KEY, RSVP
 
@@ -172,7 +172,7 @@ def _signin(request, purpose):
     request.session["signin_for"] = purpose
     if purpose == "rsvp":
         tracking.track(request, "auth_start")
-    return hackclub.redirect_to_signin(request)
+    return hackclub.redirect_to_signin(request, purpose)
 
 
 @ratelimit(key="ip", rate=haggle.RATE_LIMITS["sign_in"], block=True)
@@ -224,6 +224,7 @@ def _rsvp_signed_in(request, person):
     rsvp.hca_id, rsvp.name = person["sub"], person.get("name") or ""
     rsvp.hca_email, rsvp.slack_id = person.get("email") or "", person.get("slack_id") or ""
     rsvp.verification_status, rsvp.ysws_eligible = person.get("verification_status") or "", person.get("ysws_eligible")
+    pii.write(rsvp, pii.from_claims(person))  # first and last name, birthday, address: encrypted, or not kept without PII_KEY
     rsvp.visitor = rsvp.visitor or browser
     rsvp.signed_in_at = rsvp.signed_in_at or timezone.now()
     rsvp.save()

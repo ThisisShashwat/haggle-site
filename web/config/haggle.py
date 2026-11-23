@@ -182,11 +182,12 @@ RESOURCES = (  # "New to ML?" on the Guides page, in order: (stage, ((title, lin
 
 ADMIN_SESSION_HOURS = 8  # admins sign in again after this
 RSVP_SESSION_DAYS = 90  # people who RSVP'd stay signed in on that browser this long
-RATE_LIMITS = {  # per visitor IP (never stored)
+RATE_LIMITS = {  # per visitor IP (never stored), except the YSWS export: per staff account
     "tracker": "600/m",
     "rsvp": "30/m",
     "sign_in": "30/m",
     "slack_button": "10/m",
+    "ysws_export": "20/h",
 }
 VISITOR_COOKIE_DAYS = 730  # how long a browser is recognised as the same visitor
 SESSION_MINUTES = 30  # a visit ends after this long without activity

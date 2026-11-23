@@ -6,6 +6,8 @@ from django.urls import reverse
 
 # All five must also be ticked on the app at auth.hackclub.com/developer/apps. `profile` carries the name.
 SCOPES = "openid profile email slack_id verification_status"
+# Only apps HQ made "HQ official" may ask for these; for any other app every sign-in fails. So only with HCA_PII_SCOPES.
+PII_SCOPES = "birthdate address"
 
 oauth = OAuth()
 oauth.register(  # client id and secret come from AUTHLIB_OAUTH_CLIENTS in settings
@@ -19,18 +21,25 @@ class SignInFailed(Exception):
     pass
 
 
-def redirect_to_signin(request):
-    return oauth.hackclub.authorize_redirect(request, request.build_absolute_uri(reverse("signin_callback")))
+def scopes(purpose):
+    """What a sign-in asks for. Birthday and address only from participants (an admin sign-in keeps nothing of them),
+    and only when HCA_PII_SCOPES is on."""
+    return f"{SCOPES} {PII_SCOPES}" if settings.HCA_PII_SCOPES and purpose == "rsvp" else SCOPES
+
+
+def redirect_to_signin(request, purpose="rsvp"):
+    return oauth.hackclub.authorize_redirect(request, request.build_absolute_uri(reverse("signin_callback")), scope=scopes(purpose))
 
 
 def finish_signin(request):
-    """The signed-in person's claims, read from the verified ID token: sub, name, email, slack_id,
-    verification_status, ysws_eligible. Empty claims are left out, so slack_id can be missing."""
+    """The signed-in person's claims, read from the verified ID token: sub, name, given_name, family_name, email,
+    slack_id, verification_status, ysws_eligible, and birthdate and address when asked for. Empty claims are left out,
+    so slack_id can be missing. Plus `scope`, the scopes the person granted, from the token response (rsvp/pii.py)."""
     if "error" in request.GET:
         raise SignInFailed(request.GET["error"])
     try:
         token = oauth.hackclub.authorize_access_token(request)
-        return dict(token["userinfo"])
+        return dict(token["userinfo"]) | {"scope": token.get("scope") or ""}
     except OAuthError as error:
         raise SignInFailed(error.error) from error
 

@@ -2,7 +2,7 @@ from django import forms
 from django.contrib import admin, messages
 
 from . import catalog, keys, scoring, ships
-from .models import AnswerKey, Ship
+from .models import AnswerKey, ExportLog, Ship
 
 
 class AnswerKeyForm(forms.ModelForm):
@@ -43,6 +43,22 @@ class AnswerKeyAdmin(admin.ModelAdmin):
     def save_model(self, request, obj, form, change):
         keys.fill(obj, form.built)
         super().save_model(request, obj, form, change)
+
+
+@admin.register(ExportLog)
+class ExportLogAdmin(admin.ModelAdmin):
+    """Every download of the CSV for HQ. An audit trail, so nobody can add, change or delete a line here."""
+
+    list_display = ("at", "by", "competition", "rows")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(Ship)

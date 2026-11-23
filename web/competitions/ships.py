@@ -15,12 +15,16 @@ from django.db.models import F
 from django.utils import timezone
 
 from config import haggle
+from rsvp import pii
 from rsvp.models import RSVP
 
 from . import notify, results, scoring
 from .models import AnswerKey, Ship
 
 MAX_ATTEMPTS = 3  # a ship the runner loses this many times fails instead of going back in the queue
+# Only with HCA_PII_SCOPES on: Unified can't take a project without the details in pii.REQUIRED. The Ship tab first sends
+# the person to Hack Club sign-in once, with no message (ship_views.py); this note is for when that sign-in didn't bring them.
+DETAILS_MISSING = "Add your address and birthday to your Hack Club account at auth.hackclub.com, then sign in again."
 LOG_CHARS = 20_000
 
 MESSAGES = {
@@ -73,6 +77,8 @@ def why_not(rsvp, competition):
         return "Your last ship is still being scored. Ship again once it's done."
     if ships_today(rsvp, competition) >= haggle.SUBMISSIONS_PER_DAY:
         return f"That's your {haggle.SUBMISSIONS_PER_DAY} ships for today. More at midnight UTC."
+    if settings.HCA_PII_SCOPES and not pii.complete(rsvp):
+        return DETAILS_MISSING
     return None
 
 

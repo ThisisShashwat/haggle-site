@@ -3,6 +3,7 @@ import sys
 from pathlib import Path
 
 import dj_database_url
+from cryptography.fernet import Fernet
 from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
@@ -137,6 +138,25 @@ AUTHLIB_OAUTH_CLIENTS = {
         "client_secret": os.environ.get("HACKATIME_CLIENT_SECRET", ""),
     },
 }
+# Personal data for Hack Club HQ's YSWS database (rsvp/pii.py, docs/20-pii.md). PII_KEY: one or more Fernet keys, comma
+# separated, newest first; only in the server's environment, never derived from SECRET_KEY, so a database dump or a
+# leaked SECRET_KEY reveals nothing. Unset: no personal data and no Hackatime token is stored at all.
+def _fernet_keys(value):
+    """The keys in a comma-separated value. A typo stops the server instead of quietly storing nothing."""
+    keys = [key.strip() for key in value.split(",") if key.strip()]
+    try:
+        [Fernet(key) for key in keys]
+    except ValueError:
+        raise ImproperlyConfigured("PII_KEY holds something that isn't a Fernet key (docs/20-pii.md).") from None
+    return keys
+
+
+PII_KEYS = _fernet_keys(os.environ.get("PII_KEY", ""))
+# HCA_PII_SCOPES=1 also asks Hack Club Auth for birthdate and address. Only an app HQ made "HQ official" may ask: for any
+# other app every sign-in fails. On, it also blocks shipping until a person's address and birthday are stored.
+HCA_PII_SCOPES = os.environ.get("HCA_PII_SCOPES") == "1"
+if HCA_PII_SCOPES and not PII_KEYS:
+    raise ImproperlyConfigured("HCA_PII_SCOPES=1 needs PII_KEY: addresses and birthdays would have nowhere safe to go.")
 LOGIN_URL = "admin_signin"
 # Who may open /admin/: Hack Club ids (ident!...), Slack ids or emails, comma separated. Empty means nobody.
 # Hack Club ids and Slack ids must match exactly; emails ignore case. The Hack Club id is the safest: it never changes.
