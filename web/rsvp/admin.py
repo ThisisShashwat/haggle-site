@@ -16,9 +16,10 @@ class RSVPAdmin(admin.ModelAdmin):
     search_fields = ("name", "email", "hca_email", "slack_id", "hca_id")
     actions = ["forget_pii"]
 
-    @admin.action(description="Delete their personal data (legal name, birthday, address, GitHub username, Hackatime token)")
+    @admin.action(description="Delete their encrypted details for HQ (birthday, address, names, GitHub username, Hackatime token)")
     def forget_pii(self, request, queryset):
-        """For a deletion request. With HCA_PII_SCOPES on, they can't ship again until they sign in again."""
+        """For a deletion request (docs/20-pii.md). The account itself stays; deleting the RSVP removes everything. With
+        HCA_PII_SCOPES on, they can't ship again until they sign in again."""
         messages.info(request, f"Deleted the personal data of {pii.forget(queryset)} people.")
 
 

@@ -70,7 +70,7 @@ def reject(request, pk):
 @require_POST
 @ratelimit(key="user", rate=haggle.RATE_LIMITS["ysws_export"], block=True)
 def export(request):
-    """The week's approved projects as a CSV for HQ, with legal names, birthdays and addresses (docs/20-pii.md). POST
+    """The week's approved projects as a CSV for HQ, with names, birthdays and addresses (docs/20-pii.md). POST
     with the CSRF token only, so no other site, link or prefetch can start a download. Every download is logged and
     told to the staff channel before it is sent, so a stolen staff session can't take it quietly. Never on disk or cached."""
     competition = _week(request)

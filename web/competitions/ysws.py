@@ -1,6 +1,6 @@
 """Approved weeks as rows for Hack Club HQ's "YSWS Project Submission" table in Unified, for the staff CSV download: one
 row per approved project, because each project is its own YSWS submission. The columns are that table's own (checked
-2026-11-24, docs/20-pii.md), then Slack ID for haggle's own Airtable. The rows carry legal names, birthdays and
+2026-11-24, docs/20-pii.md), then Slack ID for haggle's own Airtable. The rows carry names, birthdays and
 addresses, decrypted here and nowhere else (rsvp/pii.py), so only the staff export view may call this. Nothing is
 written to disk."""
 

@@ -74,8 +74,8 @@ class RSVP(models.Model):
     hackatime_id = models.CharField(max_length=32, unique=True, null=True, blank=True)
     hackatime_token = models.TextField(blank=True, editable=False)
     hackatime_connected_at = models.DateTimeField(null=True, blank=True)
-    # Legal name, birthday, address and GitHub username for Hack Club HQ, encrypted with PII_KEY (rsvp/pii.py). Never
-    # shown, never in the admin; only the YSWS export decrypts it.
+    # First and last name, birthday, address and GitHub username for Hack Club HQ, encrypted with PII_KEY
+    # (rsvp/pii.py). Never shown, never in the admin; only the YSWS export decrypts it.
     pii = models.TextField(blank=True, editable=False)
 
     class Meta:

@@ -36,7 +36,7 @@ def exported(user, competition, rows):
     """Every download of the CSV for HQ, in the staff channel: if a staff account is ever taken over, the others see it.
     Only who, which week and how many rows; never what is in it."""
     slack.post_staff(f"{_test()}:inbox_tray: {slack.code(user.first_name or user.username)} downloaded the CSV for HQ of "
-                     f"{competition.title}: {rows} rows with legal names, birthdays and addresses.")
+                     f"{competition.title}: {rows} rows with names, birthdays and addresses.")
 
 
 def _result(ship):

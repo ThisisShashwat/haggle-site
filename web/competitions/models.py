@@ -173,7 +173,7 @@ class WeekReview(models.Model):
 
 
 class ExportLog(models.Model):
-    """One download of the YSWS CSV for HQ, which holds legal names, birthdays and addresses (ysws.py): who, when, which
+    """One download of the YSWS CSV for HQ, which holds names, birthdays and addresses (ysws.py): who, when, which
     week, how many rows. Written before the file is sent; the site never edits or deletes it. Retention reads it to know
     what HQ already has (forget_pii)."""
 

@@ -1,10 +1,10 @@
-"""Delete people's personal data (rsvp/pii.py: legal name, birthday, address, GitHub username, and the Hackatime token)
+"""Delete people's personal data (rsvp/pii.py: first and last name, birthday, address, GitHub username, and the Hackatime token)
 once Hack Club HQ has what it needs. docs/20-pii.md, "Retention", says when to run which:
 
     manage.py forget_pii --days 30    every day: everyone nothing needs any more (see `done_with`)
     manage.py forget_pii --everyone   at the season's end, once HQ has the last week
 
-One person, on request: the "Delete their personal data" action on RSVPs in /admin/db/."""
+One person, on request: the "Delete their encrypted details for HQ" action on RSVPs in /admin/db/."""
 
 from datetime import timedelta
 

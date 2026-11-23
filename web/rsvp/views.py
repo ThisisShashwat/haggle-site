@@ -172,7 +172,7 @@ def _rsvp_signed_in(request, person):
     rsvp.hca_id, rsvp.name = person["sub"], person.get("name") or ""
     rsvp.hca_email, rsvp.slack_id = person.get("email") or "", person.get("slack_id") or ""
     rsvp.verification_status, rsvp.ysws_eligible = person.get("verification_status") or "", person.get("ysws_eligible")
-    pii.write(rsvp, pii.from_claims(person))  # legal name, birthday, address: encrypted, or not kept without PII_KEY
+    pii.write(rsvp, pii.from_claims(person))  # first and last name, birthday, address: encrypted, or not kept without PII_KEY
     rsvp.visitor = rsvp.visitor or browser
     rsvp.signed_in_at = rsvp.signed_in_at or timezone.now()
     rsvp.save()

@@ -1,5 +1,6 @@
-"""Personal data Hack Club HQ needs for its YSWS database (docs/20-pii.md): legal name, birthday and address from Hack Club
-sign-in, and the GitHub username Hackatime knows. All of it sits in one field, RSVP.pii, as a Fernet token of a small JSON.
+"""Personal data Hack Club HQ needs for its YSWS database (docs/20-pii.md): first and last name (the ones on the Hack Club
+account; its legal name is out of reach), birthday and address from Hack Club sign-in, and the GitHub username Hackatime
+knows. All of it sits in one field, RSVP.pii, as a Fernet token of a small JSON.
 The keys come only from PII_KEY in the server's environment, never from SECRET_KEY, so a database dump or a leaked
 SECRET_KEY reveals none of it. Without PII_KEY nothing is stored, never plain text. The Hackatime token uses the same keys.
 
