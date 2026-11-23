@@ -1,0 +1,71 @@
+{# One project on a staff page: its header and flags, then each ship's timeline row. `item` comes from review_views._shown; with `fold` the ships sit behind a toggle and the owner's line shows on top. #}
+{% with project=item.project %}
+<section class="rounded-box border border-base-300">
+  {% if fold %}
+  <div class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-base-300 px-5 py-3 text-sm">
+    <a href="{% url 'review' project.owner.pk competition.slug %}" class="link font-bold">{{ project.owner.name|default:project.owner.email }}</a>
+    <span class="text-base-content/60">{{ project.owner.slack_id|default:"no Slack id" }}</span>
+    <span class="ml-auto text-base-content/60">{% if item.review %}{{ item.review.get_status_display }}{% else %}Not reviewed{% endif %}</span>
+    <a href="{% url 'review' project.owner.pk competition.slug %}" class="btn btn-sm {% if item.review %}btn-ghost{% else %}btn-primary{% endif %}">Review</a>
+  </div>
+  {% for ship in item.held %}
+  <div class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-base-300 bg-warning/10 px-5 py-2 text-sm">
+    <span class="badge badge-soft badge-warning">held</span>
+    <span>Ship <a href="{% url 'ship' ship.pk %}" class="link font-bold">#{{ ship.pk }}</a> hasn't run. They see "queued".</span>
+    <span class="ml-auto">{% include "competitions/partials/held_buttons.html" %}</span>
+  </div>
+  {% endfor %}
+  {% endif %}
+  <div class="p-5">
+    <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+      <h2 class="text-xl font-bold wrap-anywhere"><a href="{{ project.repo_url }}" target="_blank" rel="noopener noreferrer" class="link">{{ project.repo_url|cut:"https://github.com/" }}</a></h2>
+      <p class="text-sm tabular-nums text-base-content/70">
+        {{ project.rows|length }} ship{{ project.rows|length|pluralize }} · {{ project.hours|hours }} h · {{ project.commits }} commit{{ project.commits|pluralize }} ·
+        best {% if project.best %}<a href="{% url 'ship' project.best.pk %}" class="link">{{ project.best.public_score|floatformat:4 }}</a>{% else %}none{% endif %}
+      </p>
+    </div>
+    {% for n in item.flags %}{% include "competitions/partials/finding.html" %}{% endfor %}
+    {% for repo in project.same_as %}<p class="py-0.5 text-sm">Looks like the same code as <a href="{{ repo }}" target="_blank" rel="noopener noreferrer" class="link break-all">{{ repo|cut:"https://github.com/" }}</a>.</p>{% endfor %}
+  </div>
+  {% if fold %}<details class="border-t border-base-300"><summary class="cursor-pointer px-5 py-3 text-sm font-bold">Ships</summary>{% endif %}
+  <div class="overflow-x-auto {% if not fold %}border-t border-base-300{% endif %}">
+    <table class="table table-sm">
+      <thead><tr><th>Ship</th><th>When</th><th>Gap</th><th>Commit</th><th class="text-right">Hours</th><th>Status</th><th class="text-right">Live {{ competition.metric.name }}</th></tr></thead>
+      <tbody>
+        {% for t in item.timeline %}
+        {% with ship=t.row.ship %}
+        <tr class="align-top hover:bg-base-200">
+          <td class="whitespace-nowrap"><a href="{% url 'ship' ship.pk %}" class="link font-bold">#{{ ship.pk }}</a> <a href="{% url 'admin:competitions_ship_change' ship.pk %}" class="link text-xs text-base-content/50">admin</a></td>
+          <td class="whitespace-nowrap text-base-content/70">{{ ship.created|date:"M j, H:i" }}</td>
+          <td class="whitespace-nowrap tabular-nums">{{ t.gap }}</td>
+          <td class="whitespace-nowrap">
+            {% if t.commit_url %}<a href="{{ t.commit_url }}" target="_blank" rel="noopener noreferrer" class="link font-mono text-xs">{{ ship.short_commit }}</a>{% else %}<span class="text-base-content/40">none</span>{% endif %}
+            {% if t.diff_url %}<a href="{{ t.diff_url }}" target="_blank" rel="noopener noreferrer" class="link text-xs">diff</a>{% endif %}
+            {% if ship.lines_changed is not None %}<span class="block text-xs text-base-content/60">{{ ship.lines_changed }} lines</span>{% endif %}
+          </td>
+          <td class="text-right tabular-nums">{{ t.row.hours|hours|default:"?" }}<span class="block text-xs text-base-content/60 wrap-anywhere">{{ ship.hackatime_project }}</span></td>
+          <td class="whitespace-nowrap">
+            <c-staff-status :ship="ship" />
+            {% if ship.status == "held" %}{% include "competitions/partials/held_buttons.html" %}{% endif %}
+          </td>
+          <td class="whitespace-nowrap text-right tabular-nums">
+            {% if ship.public_score is not None %}{{ ship.public_score|floatformat:4 }}{% else %}-{% endif %}
+            {% if t.change %}<span class="block text-xs font-bold {% if t.trend == 'better' %}text-success{% else %}text-error{% endif %}">{{ t.change }}</span>{% endif %}
+          </td>
+        </tr>
+        {% if t.seen or t.staff %}
+        <tr class="border-b border-base-300">
+          <td colspan="7" class="pt-0 text-sm">
+            {% for n in t.seen %}{% include "competitions/partials/finding.html" %}{% endfor %}
+            {% for n in t.staff %}{% include "competitions/partials/finding.html" %}{% endfor %}
+          </td>
+        </tr>
+        {% endif %}
+        {% endwith %}
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if fold %}</details>{% endif %}
+</section>
+{% endwith %}

@@ -1,0 +1,10 @@
+{# The top of a staff page about one week: which week, the other weeks, and (with `export`) the CSV for HQ. #}
+<section class="flex flex-wrap items-center gap-3">
+  <p class="mr-auto text-sm font-bold text-base-content/50">{{ competition.round_label }} · {{ competition.title }}</p>
+  {% if weeks|length > 1 %}
+  <div class="join">
+    {% for w in weeks %}<a href="?week={{ w.slug }}" class="btn join-item btn-sm {% if w == competition %}btn-primary{% endif %}">{{ w.round_label }}</a>{% endfor %}
+  </div>
+  {% endif %}
+  {% if export %}<a href="{% url 'reviews_export' %}?week={{ competition.slug }}" class="btn btn-ghost btn-sm">{% icon "download" "size-4" %} Approved projects (CSV)</a>{% endif %}
+</section>
