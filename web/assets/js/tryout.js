@@ -1,4 +1,4 @@
-// Live predictions on a ship's page: send a CSV (chosen, the sample, or edited here), then poll until a fresh machine has run the model.
+// Live predictions on a ship's page: send a CSV (chosen, the sample, or edited here), then poll until the model has run.
 (() => {
   const section = document.getElementById("tryout");
   if (!section) return;
@@ -69,14 +69,14 @@
     const trial = await fetch(url, { headers: { Accept: "application/json" } }).then((r) => r.json());
     if (trial.status === "done") return show(trial.guesses);
     if (trial.status === "failed") return say(trial.error, "text-error");
-    say(trial.status === "running" ? "Running the model" : "Waiting for a machine", "text-base-content/70", true);
+    say(trial.status === "running" ? "Running the model" : "Predicting the hours", "text-base-content/70", true);
     await new Promise((done) => setTimeout(done, 2000));
     return poll(url);
   }
 
   async function predict(body) {
     fieldset.disabled = true;
-    say("Starting a machine", "text-base-content/70", true);
+    say("Predicting the hours", "text-base-content/70", true);
     try {
       const response = await fetch(section.dataset.url, {
         method: "POST", body, headers: { "X-CSRFToken": token, Accept: "application/json" },

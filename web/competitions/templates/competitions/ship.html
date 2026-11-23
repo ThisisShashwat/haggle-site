@@ -95,17 +95,17 @@
 {% if tryout %}
 <section id="tryout" class="mt-12 max-w-3xl" data-url="{% url 'ship_try' ship.pk %}" data-rows="{{ tryout.rows }}" data-bytes="{{ tryout.bytes }}">
   <h2 class="text-2xl font-bold">Try your own project</h2>
-  <p class="mt-1 text-base-content/70">Upload a CSV and press Predict. A fresh machine runs this model on it: about 20 seconds, a minute the first time.</p>
+  <p class="mt-1 text-base-content/70">Upload a CSV and press Predict. It takes 20 to 30 seconds, depending on the model.</p>
   <fieldset class="mt-4 min-w-0 space-y-4">
-    <form class="flex flex-wrap items-end gap-3" data-upload>
+    <form class="space-y-2" data-upload>
       {% csrf_token %}
-      <label class="block w-full sm:w-auto">
-        <span class="text-sm font-bold">Upload a CSV</span>
-        <input type="file" name="csv" accept=".csv,text/csv" class="file-input mt-1 w-full sm:w-80" required>
-      </label>
-      <button class="btn btn-primary">{% icon "cloud-upload" "size-5" %} Predict</button>
-      <button type="button" class="btn" data-edit-file hidden>Edit</button>
-      <p class="w-full text-sm text-base-content/60">Up to {{ tryout.rows }} rows with test.csv's columns. The project_id column is optional.</p>
+      <label for="tryout-file" class="block text-sm font-bold">Upload a CSV</label>
+      <div class="flex flex-wrap items-center gap-3">
+        <input id="tryout-file" type="file" name="csv" accept=".csv,text/csv" class="file-input w-full sm:w-80" required>
+        <button class="btn btn-primary">{% icon "cloud-upload" "size-5" %} Predict</button>
+        <button type="button" class="btn" data-edit-file hidden>Edit</button>
+      </div>
+      <p class="text-sm text-base-content/60">Up to {{ tryout.rows }} rows with test.csv's columns. The project_id column is optional.</p>
     </form>
     <div class="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-box border border-base-300 p-4">
       <p class="font-bold">Don't have a CSV yet? Here's one.</p>

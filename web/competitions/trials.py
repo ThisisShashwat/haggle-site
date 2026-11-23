@@ -31,7 +31,7 @@ ERRORS = {  # what the visitor reads when a try fails: our words, never anything
     "not_text": "This model didn't write predictions for your rows.",
     "too_big": "This model's predictions were far too big.",
     "setup": "This model couldn't be set up for live predictions.",
-    "waited": "No machine was free. Try again in a minute.",
+    "waited": "Too many predictions right now. Try again in a minute.",
     "runner_error": "Something broke on our side. Try again.",
 }
 
