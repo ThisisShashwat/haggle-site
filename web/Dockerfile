@@ -17,4 +17,4 @@ RUN useradd --system --create-home haggle
 USER haggle
 EXPOSE 8000
 # No access log on purpose: it would store visitors' IP addresses.
-CMD ["sh", "-c", ": \"${DATABASE_URL:?set DATABASE_URL to the Postgres database}\" && python manage.py migrate --noinput && exec gunicorn config.wsgi --bind 0.0.0.0:${PORT:-8000} --workers ${WEB_CONCURRENCY:-3}"]
+CMD ["sh", "-c", ": \"${DATABASE_URL:?set DATABASE_URL to the Postgres database}\" && python manage.py migrate --noinput && exec gunicorn config.wsgi --bind 0.0.0.0:${PORT:-8000} --workers ${WEB_CONCURRENCY:-3} --threads ${WEB_THREADS:-4}"]
