@@ -82,7 +82,7 @@ def go(ship, competition):
             return reason or "Fix the problems marked as blockers first."
         ship.status = Ship.HELD if hold(ship.findings) else Ship.QUEUED
         ship.created = timezone.now()  # the queue and the daily count go by when it was shipped, not checked
-        ship.number = ships.next_number(ship)  # a held ship was shipped too
+        ship.number = ships.next_number(ship.rsvp, competition)  # a held ship was shipped too
         ship.save(update_fields=["status", "created", "number"])
     notify.shipped(ship)
     return None

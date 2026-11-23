@@ -101,10 +101,10 @@ def draft(rsvp, competition, data):
         return ship, None
 
 
-def next_number(ship):
-    """The number for a ship being shipped: its owner's shipped ships this week, plus one. Call it holding the lock on
-    the owner's row (preflight.go), so two ships never get the same number."""
-    return Ship.objects.filter(rsvp=ship.rsvp_id, competition=ship.competition).exclude(status=Ship.DRAFT).count() + 1
+def next_number(rsvp, competition):
+    """The number for this person's next ship of the week: the ships they have shipped, plus one. Call it holding the
+    lock on their row (preflight.go), so two ships never get the same number."""
+    return Ship.objects.filter(rsvp=rsvp, competition=competition.slug).exclude(status=Ship.DRAFT).count() + 1
 
 
 # A draft's pre-flight results, emptied whenever it is checked from a new form.
