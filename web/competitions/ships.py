@@ -11,7 +11,7 @@ from datetime import timezone as dt_timezone
 
 from django.conf import settings
 from django.db import transaction
-from django.db.models import F
+from django.db.models import F, Max
 from django.utils import timezone
 
 from config import haggle
@@ -102,9 +102,11 @@ def draft(rsvp, competition, data):
 
 
 def next_number(rsvp, competition):
-    """The number for this person's next ship of the week: the ships they have shipped, plus one. Call it holding the
-    lock on their row (preflight.go), so two ships never get the same number."""
-    return Ship.objects.filter(rsvp=rsvp, competition=competition.slug).exclude(status=Ship.DRAFT).count() + 1
+    """The number for this person's next ship of the week: one more than their highest, so a ship deleted in the
+    admin never makes a number repeat. Call it holding the lock on their row (preflight.go), so two ships never get
+    the same number."""
+    highest = Ship.objects.filter(rsvp=rsvp, competition=competition.slug).aggregate(Max("number"))["number__max"]
+    return (highest or 0) + 1
 
 
 # A draft's pre-flight results, emptied whenever it is checked from a new form.

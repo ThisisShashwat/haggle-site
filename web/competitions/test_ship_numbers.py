@@ -74,6 +74,11 @@ class Numbering(Pressing):
         self.assertEqual(ships.next_number(self.rsvp, WEEK), 1)
         self.assertEqual(ships.next_number(self.rsvp, SimpleNamespace(slug="another-week")), 3)
 
+    def test_a_ship_deleted_in_the_admin_never_makes_a_number_repeat(self):
+        first, second = make_ship(self.rsvp, status=Ship.SCORED), make_ship(self.rsvp)
+        first.delete()
+        self.assertEqual((second.number, ships.next_number(self.rsvp, WEEK)), (2, 3))
+
     def test_same_commit_names_the_earlier_ship_by_its_number_not_its_id(self):
         testing.offline(self)
         make_ship(self.rsvp, status=Ship.SCORED, public_score=0.7)
