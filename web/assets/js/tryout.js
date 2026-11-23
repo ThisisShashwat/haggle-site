@@ -114,6 +114,8 @@
   }
 
   function open(text, name) {
+    editor.hidden = true;
+    result.replaceChildren();
     const [head, ...rows] = parseCsv(text);
     if (!head) return say("That file is empty.", "text-error");
     if (rows.length > limit) return say(`Up to ${limit} rows at a time.`, "text-error");
