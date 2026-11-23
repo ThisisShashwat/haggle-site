@@ -14,7 +14,7 @@
       <p class="opacity-80">You're #{{ me.number }} · {% if launched %}Week 1 is live.{% else %}We'll DM you on Slack when we launch.{% endif %}</p>
       <div class="mt-4 flex flex-wrap gap-2">
         {% if launched %}{% with weeks|first as c %}<a href="{% url 'overview' c.slug %}" class="btn border-0 bg-white text-primary hover:bg-white/90" data-track="open-week-hero">Open {{ c.round_label }} {% icon "right-caret" "size-4" %}</a>{% endwith %}{% endif %}
-        <a href="{{ slack_channel_url }}" target="_blank" rel="noopener" class="btn {% if launched %}btn-ghost border border-white/40 text-white hover:bg-white/10{% else %}border-0 bg-white text-primary hover:bg-white/90{% endif %}" data-track="open-haggle-channel-hero">{% icon "slack" "size-5" %} Open #haggle</a>
+        <c-slack-join :way="slack_way" track="open-haggle-channel-hero" look="btn {% if launched %}btn-ghost border border-white/40 text-white hover:bg-white/10{% else %}border-0 bg-white text-primary hover:bg-white/90{% endif %}" />
       </div>
     </div>
     {% else %}
@@ -83,7 +83,7 @@
   {% with weeks|first as c %}<a href="{% url 'data' c.slug %}" class="btn btn-primary btn-lg" data-track="get-data-closing">Get the data</a>{% endwith %}
   {% elif me %}
   <p class="text-3xl font-bold">You're in. See you at launch.</p>
-  <a href="{{ slack_channel_url }}" target="_blank" rel="noopener" class="btn btn-primary btn-lg" data-track="open-haggle-channel-closing">Open #haggle</a>
+  <c-slack-join :way="slack_way" track="open-haggle-channel-closing" look="btn btn-primary btn-lg" />
   {% else %}
   <p class="text-3xl font-bold">{% if launched %}Start building.{% else %}Grab your spot.{% endif %}</p>
   <a href="{% url 'join' %}?next={{ request.get_full_path|urlencode }}" class="btn btn-primary btn-lg" data-track="rsvp-closing">Join</a>
@@ -96,6 +96,6 @@
     <p class="text-xl font-bold">Hang out in #haggle</p>
     <p class="text-sm text-base-content/60">Not on Hack Club Slack yet? <a href="https://hackclub.com/slack/" class="link" data-track="join-hack-club-slack-home">Join here</a>.</p>
   </div>
-  <a href="{{ slack_channel_url }}" target="_blank" rel="noopener" class="btn sm:ml-auto" data-track="open-haggle-channel">{% icon "slack" "size-5" %} Open #haggle</a>
+  <div class="sm:ml-auto"><c-slack-join :way="slack_way" track="open-haggle-channel" look="btn" /></div>
 </section>
 {% endblock %}

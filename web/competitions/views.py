@@ -4,6 +4,7 @@ from django.http import Http404
 from django.shortcuts import redirect, render
 
 from config import haggle
+from rsvp import identity, slack
 from rsvp.models import signed_up_count
 
 from . import catalog, leaderboard
@@ -43,9 +44,11 @@ def _prize_kinds():
 
 
 def home(request):
+    person = identity.signed_in(request)
     return render(request, "competitions/home.html", {
         "nav": "home",
         "rsvp": _rsvp(),
+        "slack_way": slack.way_in(person) if person else "channel",  # signed in: the bot adds them to #haggle and #haggle-help
         "steps": haggle.STEPS,
         "weeks": catalog.all_competitions(),
         "faq": haggle.FAQ,

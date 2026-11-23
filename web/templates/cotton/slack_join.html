@@ -1,13 +1,13 @@
-{# A Join Slack button, by slack.way_in: the bot adds them, a link to #haggle, or join Hack Club Slack first. #}
-<c-vars way track />
+{# A Join Slack button, by slack.way_in: the bot adds them to #haggle and #haggle-help, a link to #haggle, or join Hack Club Slack first. `look` is the button's classes. #}
+<c-vars way track look="btn btn-primary" />
 {% if way == "invite" %}
 <form method="post" action="{% url 'rsvp_slack' %}">
   {% csrf_token %}
   <input type="hidden" name="next" value="{{ request.get_full_path }}">
-  <button class="btn btn-primary" data-track="{{ track }}">{% icon "slack" "size-5" %} Join #haggle</button>
+  <button class="{{ look }}" data-track="{{ track }}">{% icon "slack" "size-5" %} Join #haggle</button>
 </form>
 {% elif way == "channel" %}
-<a href="{{ slack_channel_url }}" target="_blank" rel="noopener" class="btn btn-primary" data-track="{{ track }}">{% icon "slack" "size-5" %} Open #haggle</a>
+<a href="{{ slack_channel_url }}" target="_blank" rel="noopener" class="{{ look }}" data-track="{{ track }}">{% icon "slack" "size-5" %} Open #haggle</a>
 {% else %}
-<a href="https://hackclub.com/slack/" target="_blank" rel="noopener" class="btn btn-primary" data-track="{{ track }}">{% icon "slack" "size-5" %} Join Hack Club Slack</a>
+<a href="https://hackclub.com/slack/" target="_blank" rel="noopener" class="{{ look }}" data-track="{{ track }}">{% icon "slack" "size-5" %} Join Hack Club Slack</a>
 {% endif %}
