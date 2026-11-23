@@ -22,14 +22,14 @@
       <tr class="align-top hover:bg-base-200">
         <td class="whitespace-nowrap"><a href="{% url 'ship' ship.pk %}" class="link font-bold">#{{ ship.pk }}</a> <a href="{% url 'admin:competitions_ship_change' ship.pk %}" class="link text-xs text-base-content/50">admin</a></td>
         <td>{% include "competitions/partials/person.html" with rsvp=ship.rsvp %}</td>
-        <td><a href="{{ ship.repo_url }}" target="_blank" rel="noopener noreferrer" class="link break-all">{{ ship.repo_url|cut:"https://github.com/" }}</a></td>
+        <td class="min-w-48"><a href="{{ ship.repo_url }}" target="_blank" rel="noopener noreferrer" class="link break-all">{{ ship.repo_url|cut:"https://github.com/" }}</a></td>
         <td class="whitespace-nowrap text-base-content/60">{{ ship.created|date:"M j, H:i" }}</td>
         <td class="whitespace-nowrap">
           <c-staff-status :ship="ship" />
           {% if ship.status == "held" %}{% include "competitions/partials/held_buttons.html" %}{% endif %}
         </td>
         <td class="whitespace-nowrap text-right tabular-nums">{% if ship.public_score is not None %}{{ ship.public_score|floatformat:4 }}{% else %}-{% endif %}</td>
-        <td>{% for n in row.flags %}<p class="flex items-start gap-2 py-0.5"><c-level :level="n.level" /><span>{{ n.text }}</span></p>{% empty %}<span class="text-base-content/40">-</span>{% endfor %}</td>
+        <td class="min-w-60">{% for n in row.flags %}<p class="flex items-start gap-2 py-0.5"><c-level :level="n.level" /><span>{{ n.text }}</span></p>{% empty %}<span class="text-base-content/40">-</span>{% endfor %}</td>
         <td class="text-right"><a href="{% url 'review' ship.rsvp_id competition.slug %}" class="btn btn-sm btn-ghost">Review</a></td>
       </tr>
       {% endwith %}
