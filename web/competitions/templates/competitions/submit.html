@@ -8,7 +8,7 @@
 <div role="note" class="mb-8 flex flex-wrap items-center gap-3 rounded-box border border-base-300 bg-base-200 p-4">
   {% icon "private" "size-6 text-base-content/50" %}
   <p class="flex-1"><b>{{ blocked }}</b>{% if shipping_opens %} Build your model now, ship it then.{% endif %}</p>
-  {% if not me %}<a href="{% url 'join' %}?next={{ request.get_full_path|urlencode }}" class="btn btn-primary btn-sm">Join</a>{% elif not me.hackatime_connected_at %}<a href="{% url 'hackatime_connect' %}?next={{ request.get_full_path|urlencode }}" class="btn btn-primary btn-sm">Connect Hackatime</a>{% endif %}
+  {% if not person %}<a href="{% url 'join' %}?next={{ request.get_full_path|urlencode }}" class="btn btn-primary btn-sm">Join</a>{% elif not person.hackatime_connected_at %}<a href="{% url 'hackatime_connect' %}?next={{ request.get_full_path|urlencode }}" class="btn btn-primary btn-sm">Connect Hackatime</a>{% elif not person.display_name %}<a href="{% url 'pick_name' %}?next={{ request.get_full_path|urlencode }}" class="btn btn-primary btn-sm">Pick a name</a>{% endif %}
 </div>
 {% endif %}
 <div class="grid gap-10 lg:grid-cols-[1fr_340px]">
@@ -21,11 +21,6 @@
         <span class="input mt-2 w-full {% if form.repo_url.errors %}input-error{% endif %}">{% icon "github" "size-5 opacity-50" %}<input type="url" name="repo_url" value="{{ form.repo_url.value|default:'' }}" placeholder="https://github.com/you/hour-detective" required></span>
         {% for e in form.repo_url.errors %}<span class="mt-1 block text-sm text-error">{{ e }}</span>{% endfor %}
         <span class="mt-1 block text-sm text-base-content/60">Public, with a <code>predict.py</code> at the top, and a commit at least every 60 minutes of coding.</span>
-      </label>
-      <label class="block">
-        <span class="font-bold">Your name on the leaderboard</span>
-        <input type="text" name="display_name" value="{{ form.display_name.value|default:'' }}" maxlength="30" class="input mt-2 w-full {% if form.display_name.errors %}input-error{% endif %}" required>
-        {% for e in form.display_name.errors %}<span class="mt-1 block text-sm text-error">{{ e }}</span>{% endfor %}
       </label>
       <label class="block">
         <span class="font-bold">Description</span>

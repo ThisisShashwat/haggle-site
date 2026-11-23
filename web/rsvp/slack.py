@@ -15,6 +15,14 @@ def ready():
     return bool(settings.SLACK_BOT_TOKEN and settings.SLACK_CHANNELS)
 
 
+def way_in(rsvp):
+    """How someone joins from a Join Slack button: "invite" (the bot adds them to the channels), "channel" (a link to
+    #haggle, when the bot isn't set up) or "signup" (their Hack Club account has no Slack yet: join Slack first)."""
+    if not rsvp.slack_id:
+        return "signup"
+    return "invite" if ready() else "channel"
+
+
 def _client():
     return WebClient(token=settings.SLACK_BOT_TOKEN, timeout=5) if settings.SLACK_BOT_TOKEN else None
 

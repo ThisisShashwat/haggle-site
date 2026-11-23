@@ -1,0 +1,7 @@
+{# The leaderboard name box with its Save button (rsvp.forms.NameForm), on the name step and the settings page. #}
+<c-vars field />
+<div class="flex gap-2">
+  <input type="text" id="{{ field.id_for_label }}" name="{{ field.html_name }}" value="{{ field.value|default:'' }}" maxlength="30" autocomplete="nickname" class="input min-w-0 flex-1 {% if field.errors %}input-error{% endif %}" required>
+  <button class="btn btn-primary" data-track="save-name">Save</button>
+</div>
+{% for e in field.errors %}<p class="mt-1 text-sm text-error">{{ e }}</p>{% endfor %}

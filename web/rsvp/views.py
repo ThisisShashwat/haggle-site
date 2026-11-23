@@ -19,6 +19,7 @@ from django.views.decorators.http import require_POST
 from django_ratelimit.decorators import ratelimit
 
 from . import hackatime_link, hackclub, identity, slack, tracking
+from .forms import NameForm
 from .models import COUNT_KEY, RSVP
 
 
@@ -82,9 +83,61 @@ def hackatime_callback(request):
         hackatime_link.finish(request, me)
     except hackatime_link.Refused as refused:
         messages.error(request, str(refused))
-    else:
-        messages.success(request, "Hackatime connected.")
+        return redirect(back)
+    messages.success(request, "Hackatime connected.")
+    if not me.display_name:  # first their name on the leaderboard (pick_name), then the Slack pop-up, then back
+        return redirect(f"{reverse('pick_name')}?{urlencode({'next': back})}")
+    _offer_slack(request, me)
     return redirect(back)
+
+
+def _offer_slack(request, rsvp):
+    """The one-time "Join the Hack Club Slack?" pop-up, on the next page they see (partials/slack_offer.html).
+    Once per person, ever, and never to someone already in the channels. The message's text is slack.way_in."""
+    if rsvp.slack_offered_at or rsvp.slack_joined_at:
+        return
+    rsvp.slack_offered_at = timezone.now()
+    rsvp.save(update_fields=["slack_offered_at"])
+    messages.info(request, slack.way_in(rsvp), extra_tags="offer-slack")
+
+
+def _sign_in_first(request):
+    return redirect(f"{reverse('join')}?{urlencode({'next': request.get_full_path()})}")
+
+
+def _name_form(request, me):
+    """The leaderboard name form, bound on a POST. Returns (form, saved)."""
+    form = NameForm(request.POST or None, initial={"display_name": me.board_name})
+    if request.method != "POST" or not form.is_valid():
+        return form, False
+    me.display_name = form.cleaned_data["display_name"]
+    me.save(update_fields=["display_name"])
+    return form, True
+
+
+def pick_name(request):
+    """The step right after Hackatime connects, for someone with no leaderboard name yet: pick one, see the Slack
+    pop-up, go back to where they were. The Ship tab links here too when a name is all that's missing."""
+    me = identity.signed_in(request)
+    if me is None:
+        return _sign_in_first(request)
+    form, saved = _name_form(request, me)
+    if not saved:
+        return render(request, "rsvp/name.html", {"form": form})
+    _offer_slack(request, me)
+    return redirect(_back_to(request, request.GET.get("next")) or "/")
+
+
+def settings_page(request):
+    """A signed-in person's settings: their leaderboard name, Hackatime and Slack."""
+    me = identity.signed_in(request)
+    if me is None:
+        return _sign_in_first(request)
+    form, saved = _name_form(request, me)
+    if saved:
+        messages.success(request, "Saved.")
+        return redirect("settings")
+    return render(request, "rsvp/settings.html", {"nav": "settings", "form": form, "person": me, "slack_way": slack.way_in(me)})
 
 
 @require_POST

@@ -49,7 +49,7 @@ def submit(request, slug):
     competition = competition_or_404(slug)
     me = _me(request)
     blocked = ships.why_not(me, competition)
-    form = ShipForm(request.POST or None, request.FILES or None, initial={"display_name": me.board_name if me else ""})
+    form = ShipForm(request.POST or None, request.FILES or None)
     if request.method == "POST" and not blocked and form.is_valid():
         ship, blocked = (None, TOO_MANY_CHECKS) if _too_many_checks(request) else ships.draft(me, competition, form.cleaned_data)
         if ship:
@@ -57,7 +57,7 @@ def submit(request, slug):
     mine = list(Ship.objects.filter(rsvp=me, competition=slug).exclude(status=Ship.DRAFT)
                 .defer("screenshot", "predictions", "log", "demo_log", "predict_py")[:20]) if me else []
     return render(request, "competitions/submit.html", tab_context(competition, "submit") | {
-        "form": form, "blocked": blocked, "mine": mine,
+        "form": form, "blocked": blocked, "mine": mine, "person": me,
         "left_today": me and max(0, haggle.SUBMISSIONS_PER_DAY - ships.ships_today(me, competition)),
         "tracked": _tracked(me, competition) if me else None,
         "runner": {"python": haggle.RUNNER_PYTHON, "packages": haggle.RUNNER_PACKAGES, "minutes": haggle.RUN_MINUTES,

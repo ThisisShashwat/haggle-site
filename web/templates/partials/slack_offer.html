@@ -1,0 +1,13 @@
+{# The one-time pop-up after connecting Hackatime (rsvp.views._offer_slack). The message's text is slack.way_in. #}
+<dialog class="modal modal-bottom sm:modal-middle" aria-labelledby="slack-offer-title">
+  <div class="modal-box">
+    <h2 id="slack-offer-title" class="flex items-center gap-2 text-2xl font-bold">{% icon "slack" "size-7 text-primary" %} Join the Hack Club Slack?</h2>
+    <p class="mt-2 text-base-content/70">Get help and meet everyone in #haggle.</p>
+    <div class="modal-action">
+      <form method="dialog"><button class="btn" data-track="slack-offer-not-now">Not now</button></form>
+      <c-slack-join way="{{ message.message }}" track="join-slack-offer" />
+    </div>
+  </div>
+  <form method="dialog" class="modal-backdrop"><button>Close</button></form>
+</dialog>
+<script>document.currentScript.previousElementSibling.showModal()</script>

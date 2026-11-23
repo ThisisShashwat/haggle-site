@@ -27,7 +27,7 @@ class Pressing(TestCase):
         week = mock.patch.object(haggle, "WEEK_1", week_around_now())
         week.start()
         self.addCleanup(week.stop)
-        self.rsvp = RSVP.objects.create(hackatime_connected_at=timezone.now(), email="a@example.com", name="Ada Lovelace", hca_id="ident!a", slack_id="U0ADA",
+        self.rsvp = RSVP.objects.create(hackatime_connected_at=timezone.now(), display_name="Ada", email="a@example.com", name="Ada Lovelace", hca_id="ident!a", slack_id="U0ADA",
                                         signed_in_at=timezone.now(), ysws_eligible=True)
         session = self.client.session
         session[identity.KEY], session["me"] = self.rsvp.pk, {"name": "Ada", "number": 1}
@@ -38,7 +38,7 @@ class Pressing(TestCase):
         cache.clear()
 
     def form(self, **changes):
-        data = {"repo_url": "https://github.com/ada/hour-detective", "display_name": "ada", "description": "A gradient boosted model on log hours, tuned with five fold cross validation and a few features.",
+        data = {"repo_url": "https://github.com/ada/hour-detective", "description": "A gradient boosted model on log hours, tuned with five fold cross validation and a few features.",
                 "screenshot": SimpleUploadedFile("shot.png", PNG, "image/png"), "hackatime_project": "hour-detective", "lapse": ""}
         return data | changes
 
@@ -193,7 +193,7 @@ class Running(TestCase):
         week = mock.patch.object(haggle, "WEEK_1", week_around_now())
         week.start()
         self.addCleanup(week.stop)
-        self.rsvp = RSVP.objects.create(hackatime_connected_at=timezone.now(), email="a@example.com", name="Ada Lovelace", hca_id="ident!a", slack_id="U0ADA", signed_in_at=timezone.now())
+        self.rsvp = RSVP.objects.create(hackatime_connected_at=timezone.now(), display_name="Ada", email="a@example.com", name="Ada Lovelace", hca_id="ident!a", slack_id="U0ADA", signed_in_at=timezone.now())
         self.staff = mock.patch.object(slack, "post_staff").start()
         self.dm = mock.patch.object(slack, "dm").start()
         self.addCleanup(mock.patch.stopall)
