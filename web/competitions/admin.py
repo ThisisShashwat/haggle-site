@@ -45,21 +45,6 @@ class AnswerKeyAdmin(admin.ModelAdmin):
         super().save_model(request, obj, form, change)
 
 
-class ExportLogAdmin(admin.ModelAdmin):
-    """Every download of the CSV for HQ. An audit trail, so nobody can add, change or delete a line here."""
-
-    list_display = ("at", "by", "competition", "rows")
-
-    def has_add_permission(self, request):
-        return False
-
-    def has_change_permission(self, request, obj=None):
-        return False
-
-    def has_delete_permission(self, request, obj=None):
-        return False
-
-
 @admin.register(Ship)
 class ShipAdmin(admin.ModelAdmin):
     list_display = ("pk", "number", "rsvp", "competition", "status", "public_score", "private_score", "attempts", "created")
