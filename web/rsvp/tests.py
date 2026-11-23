@@ -375,12 +375,31 @@ class HackatimeLink(Connecting, TestCase):
 
     def test_one_hackatime_account_per_person(self):
         RSVP.objects.create(email="bo@example.com", hca_id="ident!bo", hackatime_id="42")
-        self.me.slack_id = ""
-        self.me.save()
         self.sign_in()
-        self.connect({"id": 42, "slack_id": ""})
+        self.connect({"id": 42, "slack_id": "U0ADA"})
         self.me.refresh_from_db()
         self.assertIsNone(self.me.hackatime_id)
+
+    def test_no_slack_id_on_either_side_connects_nothing(self):
+        """Without a Slack id to compare, anyone could claim a friend's hours or squat the account so its owner can't."""
+        self.sign_in()
+        for mine, theirs in (("", "U0FRIEND"), ("", ""), ("U0ADA", "")):
+            with self.subTest(mine=mine, theirs=theirs):
+                RSVP.objects.filter(pk=self.me.pk).update(slack_id=mine)
+                self.connect({"id": 42, "slack_id": theirs})
+                self.me.refresh_from_db()
+                self.assertIsNone(self.me.hackatime_id)
+        RSVP.objects.filter(pk=self.me.pk).update(slack_id="")
+        self.connect({"id": 42, "slack_id": "U0FRIEND"})
+        self.assertContains(self.client.get("/competitions/"), "Link Slack to your Hack Club account first")
+
+    def test_the_token_is_ignored_once_the_slack_id_changes(self):
+        hackatime_link.link(self.me, {"id": 42, "slack_id": "U0ADA"}, "secret-token")
+        self.me.refresh_from_db()
+        self.assertEqual((self.me.hackatime_slack_id, hackatime_link.token_of(self.me)), ("U0ADA", "secret-token"))
+        for other in ("U0SOMEONE", ""):
+            self.me.slack_id = other
+            self.assertIsNone(hackatime_link.token_of(self.me))
 
     def test_a_declined_consent_changes_nothing(self):
         self.sign_in()
@@ -472,8 +491,8 @@ class Onboarding(Connecting, TestCase):
             page = self.client.get("/competitions/")
         self.assertContains(page, OFFER)
         self.assertContains(page, "Open #haggle")  # no bot: a link to the channel
-        RSVP.objects.filter(pk=self.me.pk).update(slack_id="", slack_offered_at=None, hackatime_id=None)
-        self.connect({"id": 43, "slack_id": ""})
+        RSVP.objects.filter(pk=self.me.pk).update(slack_id="", slack_offered_at=None, display_name="")
+        self.client.post("/name/?next=/competitions/", {"display_name": "Ada"})  # no Slack: Hackatime can't connect, the name step still offers it
         page = self.client.get("/competitions/")
         self.assertContains(page, "Join Hack Club Slack")  # no Slack on their account yet
         self.assertContains(page, "https://hackclub.com/slack/")
