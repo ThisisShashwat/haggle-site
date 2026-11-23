@@ -74,7 +74,14 @@ def rows_from_upload(data, competition):
         text = data.decode("utf-8-sig")
     except UnicodeDecodeError:
         raise scoring.Invalid("That file isn't UTF-8 text. Save it as CSV.") from None
-    header, id_column = columns(competition), competition.id_column
+    header = columns(competition)
+    try:
+        return _csv(header, _rows(text, header, competition.id_column))
+    except csv.Error:  # a cell over csv's field size limit, most often an unclosed quote
+        raise scoring.Invalid("That file isn't a CSV we can read. Check for a stray quote.") from None
+
+
+def _rows(text, header, id_column):
     reader = csv.DictReader(io.StringIO(text))
     missing = [c for c in header if c != id_column and c not in (reader.fieldnames or [])]
     if missing:
@@ -88,7 +95,7 @@ def rows_from_upload(data, competition):
         raise scoring.Invalid("Your CSV has no rows.")
     if len({row[id_column] for row in rows}) < len(rows):
         raise scoring.Invalid(f"Two rows share a {id_column}.")
-    return _csv(header, rows)
+    return rows
 
 
 def _csv(header, rows):

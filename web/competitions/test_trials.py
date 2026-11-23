@@ -91,6 +91,13 @@ class Trials(TestCase):
             with self.assertRaisesMessage(scoring.Invalid, says):
                 trials.rows_from_upload(bad, competition())
 
+    def test_a_cell_over_csv_s_size_limit_is_a_plain_message_not_a_crash(self):
+        stray_quote = b'num_commits,lines_of_code,project_category\n3,40,"web\n' + b"x" * 140_000 + b"\n"  # under TRIAL_BYTES
+        with self.assertRaisesMessage(scoring.Invalid, "stray quote"):
+            trials.rows_from_upload(stray_quote, competition())
+        answer = self.client.post(f"/ships/{self.ship.pk}/try/", {"csv": upload(stray_quote.decode())})
+        self.assertEqual(answer.status_code, 400)
+
     def test_an_upload_keeps_quoted_commas_quotes_and_newlines(self):
         rows = trials.rows_from_upload(b'num_commits,lines_of_code,project_category\n3,40,"a, ""b""\nc"\n', competition())
         self.assertEqual(list(csv.DictReader(io.StringIO(rows)))[0]["project_category"], 'a, "b"\nc')
