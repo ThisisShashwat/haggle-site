@@ -1,12 +1,12 @@
-{% extends "base.html" %}
+{% extends "staff/base.html" %}
 
 {% block title %}Review {{ rsvp }}{% endblock %}
 
-{% block content %}
-<section class="flex flex-wrap items-center gap-3 pt-8">
+{% block panel %}
+<section class="flex flex-wrap items-center gap-3">
   <div class="mr-auto min-w-0">
     <p class="text-sm font-bold text-base-content/50">{{ competition.round_label }} · {{ competition.title }}</p>
-    <h1 class="text-4xl font-bold tracking-tight">{{ rsvp.name|default:rsvp.email }}</h1>
+    <h2 class="text-3xl font-bold tracking-tight">{{ rsvp.name|default:rsvp.email }}</h2>
     <p class="mt-1 text-base-content/70">
       {% if rsvp.display_name %}Shows as {{ rsvp.display_name }} · {% endif %}{{ rsvp.hca_email|default:rsvp.email }} ·
       {% if rsvp.slack_id %}<a href="https://hackclub.slack.com/team/{{ rsvp.slack_id|urlencode }}" target="_blank" rel="noopener noreferrer" class="link">{{ rsvp.slack_id }}</a>{% else %}no Slack id{% endif %}
@@ -23,61 +23,7 @@
 
 <div class="mt-8 grid gap-10 2xl:grid-cols-[1fr_340px]">
   <div class="min-w-0 space-y-8">
-    {% for item in projects %}
-    {% with project=item.project %}
-    <section class="rounded-box border border-base-300">
-      <div class="p-5">
-        <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-          <h2 class="text-xl font-bold wrap-anywhere"><a href="{{ project.repo_url }}" target="_blank" rel="noopener noreferrer" class="link">{{ project.repo_url|cut:"https://github.com/" }}</a></h2>
-          <p class="text-sm tabular-nums text-base-content/70">
-            {{ project.rows|length }} ship{{ project.rows|length|pluralize }} · {{ project.hours|hours }} h · {{ project.commits }} commit{{ project.commits|pluralize }} ·
-            best {% if project.best %}<a href="{% url 'ship' project.best.pk %}" class="link">{{ project.best.public_score|floatformat:4 }}</a>{% else %}none{% endif %}
-          </p>
-        </div>
-        {% for n in item.flags %}{% include "competitions/partials/finding.html" %}{% endfor %}
-        {% for repo in project.same_as %}<p class="py-0.5 text-sm">Looks like the same code as <a href="{{ repo }}" target="_blank" rel="noopener noreferrer" class="link break-all">{{ repo|cut:"https://github.com/" }}</a>.</p>{% endfor %}
-      </div>
-      <div class="overflow-x-auto border-t border-base-300">
-        <table class="table table-sm">
-          <thead><tr><th>Ship</th><th>When</th><th>Gap</th><th>Commit</th><th class="text-right">Hours</th><th>Status</th><th class="text-right">Live {{ competition.metric.name }}</th></tr></thead>
-          <tbody>
-            {% for t in item.timeline %}
-            {% with ship=t.row.ship %}
-            <tr class="align-top hover:bg-base-200">
-              <td class="whitespace-nowrap"><a href="{% url 'ship' ship.pk %}" class="link font-bold">#{{ ship.pk }}</a> <a href="{% url 'admin:competitions_ship_change' ship.pk %}" class="link text-xs text-base-content/50">admin</a></td>
-              <td class="whitespace-nowrap text-base-content/70">{{ ship.created|date:"M j, H:i" }}</td>
-              <td class="whitespace-nowrap tabular-nums">{{ t.gap }}</td>
-              <td class="whitespace-nowrap">
-                {% if t.commit_url %}<a href="{{ t.commit_url }}" target="_blank" rel="noopener noreferrer" class="link font-mono text-xs">{{ ship.short_commit }}</a>{% else %}<span class="text-base-content/40">none</span>{% endif %}
-                {% if t.diff_url %}<a href="{{ t.diff_url }}" target="_blank" rel="noopener noreferrer" class="link text-xs">diff</a>{% endif %}
-                {% if ship.lines_changed is not None %}<span class="block text-xs text-base-content/60">{{ ship.lines_changed }} lines</span>{% endif %}
-              </td>
-              <td class="text-right tabular-nums">{{ t.row.hours|hours|default:"?" }}<span class="block text-xs text-base-content/60 wrap-anywhere">{{ ship.hackatime_project }}</span></td>
-              <td class="whitespace-nowrap">
-                <span class="badge badge-soft {% if ship.status == 'held' %}badge-warning{% elif ship.status == 'failed' %}badge-error{% elif ship.status == 'scored' %}badge-success{% endif %}">{{ ship.status }}</span>
-                {% if ship.status == "failed" and ship.error_code %}<span class="block text-xs text-base-content/60">{{ ship.error_code }}</span>{% endif %}
-              </td>
-              <td class="whitespace-nowrap text-right tabular-nums">
-                {% if ship.public_score is not None %}{{ ship.public_score|floatformat:4 }}{% else %}-{% endif %}
-                {% if t.change %}<span class="block text-xs font-bold {% if t.trend == 'better' %}text-success{% else %}text-error{% endif %}">{{ t.change }}</span>{% endif %}
-              </td>
-            </tr>
-            {% if t.seen or t.staff %}
-            <tr class="border-b border-base-300">
-              <td colspan="7" class="pt-0 text-sm">
-                {% for n in t.seen %}{% include "competitions/partials/finding.html" %}{% endfor %}
-                {% for n in t.staff %}{% include "competitions/partials/finding.html" %}{% endfor %}
-              </td>
-            </tr>
-            {% endif %}
-            {% endwith %}
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-    </section>
-    {% endwith %}
-    {% endfor %}
+    {% for item in projects %}{% include "competitions/partials/project.html" %}{% endfor %}
   </div>
 
   <aside class="card h-fit max-w-xl border border-base-300 2xl:sticky 2xl:top-4">

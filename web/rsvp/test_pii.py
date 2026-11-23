@@ -40,7 +40,7 @@ def sign_in(client, claims=CLAIMS):
     """A full Hack Club sign-in through the real views, with Hack Club's answer made up."""
     with mock.patch("rsvp.hackclub.redirect_to_signin", return_value=TO_HACK_CLUB):
         client.get("/join/")
-    with mock.patch("rsvp.hackclub.finish_signin", return_value=claims), mock.patch("rsvp.slack.log_signup"):
+    with mock.patch("rsvp.hackclub.finish_signin", return_value=claims), mock.patch("rsvp.slack.post_staff"):
         client.get("/auth/callback/?code=x&state=y")
     return RSVP.objects.get(hca_id=claims["sub"])
 

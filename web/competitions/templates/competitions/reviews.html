@@ -1,24 +1,12 @@
-{% extends "base.html" %}
+{% extends "staff/base.html" %}
 
-{% block title %}Weekly review{% endblock %}
+{% block title %}Reviews{% endblock %}
 
-{% block content %}
-<section class="flex flex-wrap items-center gap-3 pt-8">
-  <div class="mr-auto min-w-0">
-    <p class="text-sm font-bold text-base-content/50">{{ competition.round_label }} · {{ competition.title }}</p>
-    <h1 class="text-4xl font-bold tracking-tight">Weekly review</h1>
-  </div>
-  {% if weeks|length > 1 %}
-  <div class="join">
-    {% for w in weeks %}<a href="{% url 'reviews' %}?week={{ w.slug }}" class="btn join-item btn-sm {% if w == competition %}btn-primary{% endif %}">{{ w.round_label }}</a>{% endfor %}
-  </div>
-  {% endif %}
-  <form method="post" action="{% url 'reviews_export' %}?week={{ competition.slug }}">{% csrf_token %}<button class="btn btn-ghost btn-sm" title="Holds names, birthdays and addresses. Each download is logged and told to the staff channel.">{% icon "download" "size-4" %} Approved projects (CSV)</button></form>
-  <a href="{% url 'dashboard' %}" class="btn btn-ghost btn-sm">Dashboard</a>
-</section>
+{% block panel %}
+{% include "competitions/partials/week_bar.html" %}
 
 {% if held %}
-<section class="mt-8">
+<section class="mt-6">
   <h2 class="text-2xl font-bold">Held for a person <span class="text-base font-normal text-base-content/50">{{ held|length }}, not run yet, they see "queued"</span></h2>
   <div class="mt-4 overflow-x-auto rounded-box border border-base-300">
     <table class="table table-sm">
@@ -32,10 +20,7 @@
           <td>{% for text in why %}<p class="py-0.5">{{ text }}</p>{% empty %}<span class="text-base-content/50">No alert</span>{% endfor %}</td>
           <td><a href="{% url 'ship' ship.pk %}" class="link">#{{ ship.pk }}</a></td>
           <td>
-            <div class="flex justify-end gap-2">
-              <form method="post" action="{% url 'review_release' ship.pk %}">{% csrf_token %}<button class="btn btn-sm btn-success">Release</button></form>
-              <form method="post" action="{% url 'review_reject' ship.pk %}">{% csrf_token %}<button class="btn btn-sm btn-error">Reject</button></form>
-            </div>
+            <div class="flex justify-end">{% include "competitions/partials/held_buttons.html" %}</div>
           </td>
         </tr>
         {% endfor %}

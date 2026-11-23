@@ -1,6 +1,6 @@
 """Slack messages about ships (docs/19-ship-checks.md). The person gets a DM when their ship is scored or fails, so
-nobody has to wait on the page. Staff get a line in #haggle-construction for a held ship and for every finding
-marked as an alert. Messages are our own words and numbers; anything from a participant is escaped for Slack, and
+nobody has to wait on the page. Staff get a line in #haggle-construction for every ship as it enters the queue
+(with any alerts on it), for a held ship, and for alerts the run raised. Messages are our own words and numbers; anything from a participant is escaped for Slack, and
 nothing about hidden rows ever goes out."""
 
 from django.conf import settings
@@ -15,12 +15,18 @@ from .models import Ship
 
 
 def shipped(ship):
-    """When a ship enters the queue: tell staff if it's held, or if its checks raised alerts."""
+    """When a ship enters the queue: one line for staff about every ship, with any alerts its checks raised on the
+    same line. A held ship gets its own alert instead."""
     if ship.status == Ship.HELD:
         slack.post_staff(f"{_test()}:rotating_light: Held for a person: {_who(ship)}. {_texts(_held(ship))} "
                          f"They see it as queued. <{_url(reverse('reviews'))}|Release or reject>")
-    elif issues.alerts(ship.findings):
-        _alert(ship, issues.alerts(ship.findings))
+        return
+    hours = f", {ship.tracked_hours} h on Hackatime" if ship.tracked_hours is not None else ""
+    text = f"{_test()}:ship: Shipped: {_who(ship)}, {slack.code(ship.repo_url.removeprefix('https://github.com/'))}{hours}."
+    alerts = issues.alerts(ship.findings)
+    if alerts:
+        text += f" Flagged: {_texts(alerts)} <{_url(reverse('reviews'))}|Reviews>"
+    slack.post_staff(text)
 
 
 def finished(ship, new_findings):

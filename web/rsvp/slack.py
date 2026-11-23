@@ -15,6 +15,14 @@ def ready():
     return bool(settings.SLACK_BOT_TOKEN and settings.SLACK_CHANNELS)
 
 
+def way_in(rsvp):
+    """How someone joins from a Join Slack button: "invite" (the bot adds them to the channels), "channel" (a link to
+    #haggle, when the bot isn't set up) or "signup" (their Hack Club account has no Slack yet: join Slack first)."""
+    if not rsvp.slack_id:
+        return "signup"
+    return "invite" if ready() else "channel"
+
+
 def _client():
     return WebClient(token=settings.SLACK_BOT_TOKEN, timeout=5) if settings.SLACK_BOT_TOKEN else None
 
@@ -45,20 +53,6 @@ def invite(slack_id):
             log.warning("Slack invite failed: %r", error)
             errors.append("slack_unreachable")
     return errors
-
-
-def log_signup(rsvp, number):
-    """Post the new sign-up's name and Slack id to the private log channel."""
-    client = _client()
-    if not (client and settings.SLACK_LOG_CHANNEL):
-        return
-    who = f"<@{rsvp.slack_id}> `{rsvp.slack_id}`" if rsvp.slack_id else "no Slack id"
-    try:
-        _join(client, settings.SLACK_LOG_CHANNEL)
-        client.chat_postMessage(channel=settings.SLACK_LOG_CHANNEL, text=f"RSVP #{number}: {rsvp.name} ({who})")
-    except Exception as error:  # never let Slack break someone's sign-up
-        log.warning("Slack sign-up log failed: %r", error)
-
 
 
 def dm(slack_id, text):

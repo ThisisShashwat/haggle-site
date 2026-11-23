@@ -9,6 +9,10 @@ from urllib.parse import quote
 from . import outbound
 
 URL = "https://hackatime.hackclub.com/api/v1/users/{}/stats"
+# With the person's own OAuth token (they connected Hackatime): works even when their public stats are off. Its
+# projects endpoint honours start/end and a projects filter (since/until are silently ignored: tested 2026-11-24,
+# where start/end with one project gave exactly the public stats' hours).
+AUTHED = "https://hackatime.hackclub.com/api/v1/authenticated/{}"
 
 
 @dataclass
@@ -46,9 +50,16 @@ def _iso(moment):
     return moment.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def projects(slack_id, start, end):
+def projects(slack_id, start, end, token=None):
     """[(project name, seconds)] the person tracked from `start` to `end`, most first; None when Hackatime didn't say
-    (private stats, no such user, down)."""
+    (private stats and no token, no such user, down). Their own token first, then the public stats."""
+    found = _authed_projects(token, start, end) if token else None
+    if found is None and slack_id:
+        found = _public_projects(slack_id, start, end)
+    return None if found is None else sorted(found, key=lambda item: -item[1])
+
+
+def _public_projects(slack_id, start, end):
     params = {"features": "projects", "start_date": _iso(start), "end_date": _iso(end)}
     try:
         response = outbound.get(URL.format(quote(slack_id, safe="")), params=params)
@@ -56,17 +67,49 @@ def projects(slack_id, start, end):
         return None
     body = outbound.json_of(response) if response.status_code == 200 else None
     data = body.get("data") if isinstance(body, dict) and isinstance(body.get("data"), dict) else body
-    found = data.get("projects") if isinstance(data, dict) else None
+    return _named_seconds(data.get("projects") if isinstance(data, dict) else None)
+
+
+def _authed_projects(token, start, end, names=()):
+    """[(name, seconds)] from the person's token, or None (a revoked token, down, an odd answer)."""
+    params = {"start": _iso(start), "end": _iso(end)} | ({"projects": ",".join(names)} if names else {})
+    try:
+        response = outbound.get(AUTHED.format("projects"), params=params, headers={"Authorization": f"Bearer {token}"})
+    except outbound.Unreachable:
+        return None
+    body = outbound.json_of(response) if response.status_code == 200 else None
+    return _named_seconds(body.get("projects") if isinstance(body, dict) else None)
+
+
+def _named_seconds(found):
     if not isinstance(found, list):
         return None
-    tracked = [(p["name"], float(p["total_seconds"])) for p in found
-               if isinstance(p, dict) and isinstance(p.get("name"), str) and isinstance(p.get("total_seconds"), (int, float))]
-    return sorted(tracked, key=lambda item: -item[1])
+    return [(p["name"], float(p["total_seconds"])) for p in found
+            if isinstance(p, dict) and isinstance(p.get("name"), str) and isinstance(p.get("total_seconds"), (int, float))
+            and not isinstance(p.get("total_seconds"), bool) and p["total_seconds"] >= 0]
 
 
-def total(slack_id, windows, end):
+def trust(token):
+    """The person's Hackatime trust level from their token ("" when it didn't say)."""
+    try:
+        response = outbound.get(AUTHED.format("me"), headers={"Authorization": f"Bearer {token}"})
+    except outbound.Unreachable:
+        return ""
+    body = outbound.json_of(response) if response.status_code == 200 else None
+    level = body.get("trust_factor", {}).get("trust_level") if isinstance(body, dict) and isinstance(body.get("trust_factor"), dict) else ""
+    return level if isinstance(level, str) else ""
+
+
+def total(slack_id, windows, end, token=None):
     """Stats for several projects, each from its own start ({name: start}) to `end`: the seconds add up (time is
-    never in two projects). Private, missing or down if any answer was; the trust level from any that said it."""
+    never in two projects). With the person's token when it answers, else the public stats by Slack id. Private,
+    missing or down if any public answer was; the trust level from whichever said it."""
+    if token:
+        answers = [_authed_projects(token, start, end, [name]) for name, start in windows.items()]
+        if all(answer is not None for answer in answers):
+            return Stats("ok", sum(seconds for answer in answers for _, seconds in answer), trust(token))
+    if not slack_id:
+        return Stats("unavailable")
     answers = [stats(slack_id, start, end, [name]) for name, start in windows.items()]
     for status in ("private", "not_found", "unavailable"):
         if any(answer.status == status for answer in answers):

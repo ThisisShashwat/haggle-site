@@ -7,6 +7,7 @@
     <c-nav-link href="{% url 'prizes' %}" icon="badge-award" name="prizes">Prizes</c-nav-link>
     <c-nav-link href="{% url 'shop' %}" icon="bag" name="shop">Shop</c-nav-link>
     <c-nav-link href="{% url 'guides' %}" icon="docs" name="guides">Guides</c-nav-link>
+    {% if me %}<c-nav-link href="{% url 'settings' %}" icon="person" name="settings">Settings</c-nav-link>{% endif %}
     {% if is_admin %}<c-nav-link href="{% url 'dashboard' %}" icon="analytics" name="admin">Admin</c-nav-link>{% endif %}
     <li class="menu-title mt-5">Community</li>
     <c-nav-link href="{{ slack_channel_url }}" icon="slack" external>Hack Club Slack</c-nav-link>

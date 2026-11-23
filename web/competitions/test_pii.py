@@ -125,7 +125,7 @@ class Export(Week):
 class Gate(Week):
     def setUp(self):
         super().setUp()
-        RSVP.objects.filter(pk=self.ada.pk).update(hackatime_connected_at=timezone.now())
+        RSVP.objects.filter(pk=self.ada.pk).update(hackatime_connected_at=timezone.now(), display_name="ada")
         self.ada.refresh_from_db()
 
     def test_off_nobody_needs_an_address(self):

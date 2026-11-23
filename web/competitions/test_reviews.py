@@ -3,6 +3,7 @@ pages. All data is synthetic."""
 
 import csv
 import io
+import re
 from datetime import timedelta
 from decimal import Decimal
 from unittest import mock
@@ -10,11 +11,13 @@ from unittest import mock
 from django.contrib.auth.models import User
 from django.test import Client, TestCase, override_settings
 from django.utils import timezone
+from django.utils.html import escape
 
 from config import haggle
+from rsvp import dashboard
 from rsvp.models import RSVP
 
-from . import catalog, leaderboard, projects, reviews, ysws
+from . import catalog, issues, leaderboard, projects, reviews, staff_ships, ysws
 from .models import Ship, WeekReview
 from .test_ships import PNG, week_around_now
 
@@ -394,11 +397,16 @@ class Pages(Week):
         self.b1 = ship(self.bo, 0, repo_id=7, repo_url="https://github.com/ada/model")
 
 
+TABS = ["/admin/metrics/", *[f"/admin/metrics/{view}/" for view in dashboard.VIEWS if view != "overview"],
+        "/admin/reviews/", "/admin/reviews/projects/", "/admin/ships/", "/admin/people/"]
+
+
 class Gates(Pages):
     def urls(self):
         held = ship(self.ada, status=Ship.HELD)
         return [("get", self.queue_url), ("get", self.page_url), ("get", f"/admin/reviews/export.csv?week={SLUG}"),
-                ("post", f"/admin/reviews/ship/{held.pk}/release/"), ("post", f"/admin/reviews/ship/{held.pk}/reject/"), ("post", self.page_url)], held
+                ("post", f"/admin/reviews/ship/{held.pk}/release/"), ("post", f"/admin/reviews/ship/{held.pk}/reject/"), ("post", self.page_url),
+                *[("get", url) for url in ["/admin/", "/admin/visitors/nobody/", *TABS]]], held
 
     def test_strangers_are_sent_to_sign_in_and_change_nothing(self):
         urls, held = self.urls()
@@ -424,9 +432,12 @@ class Gates(Pages):
 
     def test_staff_get_the_pages(self):
         ship(self.ada, repo_id=7)
-        for url in (self.queue_url, "/admin/reviews/", self.page_url):
+        for url in (self.queue_url, "/admin/reviews/", self.page_url, *TABS):
             self.assertEqual(self.staff.get(url).status_code, 200, url)
         self.assertEqual(self.staff.post(f"/admin/reviews/export.csv?week={SLUG}").status_code, 200)  # POST only (test_pii)
+
+    def test_the_admin_root_sends_staff_to_the_metrics(self):
+        self.assertRedirects(self.staff.get("/admin/"), "/admin/metrics/")
 
     def test_the_held_buttons_only_take_post_and_need_the_csrf_token(self):
         held = ship(self.ada, status=Ship.HELD)
@@ -437,8 +448,40 @@ class Gates(Pages):
         self.assertEqual(strict.post(self.page_url, {"status": "approved"}).status_code, 403)
         self.assertEqual(Ship.objects.get(pk=held.pk).status, Ship.HELD)
 
-    def test_the_dashboard_links_here(self):
-        self.assertIn('href="/admin/reviews/"', self.staff.get("/admin/").content.decode())
+    def test_the_admin_shell_links_here(self):
+        self.assertIn('href="/admin/reviews/"', self.html("/admin/metrics/"))
+
+
+class Shell(Pages):
+    def active(self, url):
+        """The labels of the tabs lit on a page, top level first."""
+        return re.findall(r'class="tab shrink-0 tab-active[^"]*">([^<]+)<', self.html(url))
+
+    def test_every_tab_links_to_the_others_and_lights_its_own(self):
+        ship(self.ada, repo_id=7)
+        for url, lit in (("/admin/metrics/", ["Metrics", "Overview"]), ("/admin/metrics/traffic/", ["Metrics", "Traffic"]),
+                         ("/admin/reviews/", ["Reviews", "Queue"]), ("/admin/reviews/projects/", ["Reviews", "Projects"]),
+                         (self.page_url, ["Reviews"]), ("/admin/ships/", ["Ships"]), ("/admin/people/", ["People"])):
+            with self.subTest(url):
+                self.assertEqual(self.active(url), lit)
+                html = self.html(url)
+                for target in ("/admin/metrics/", "/admin/reviews/", "/admin/ships/", "/admin/people/", "/admin/db/"):
+                    self.assertIn(f'href="{target}"', html)
+
+    def test_the_range_stays_on_every_metrics_tab(self):
+        html = self.html("/admin/metrics/audience/?days=7")
+        self.assertIn('href="/admin/metrics/traffic/?days=7"', html)
+        self.assertIn('href="/admin/metrics/?days=7"', html)  # the overview
+        self.assertEqual(self.active("/admin/metrics/audience/?days=7"), ["Metrics", "Audience"])
+        self.assertEqual(html.count("?days=7"), len(dashboard.VIEWS) + 1)  # each sub-tab, and the 7 days button itself
+
+    def test_an_unknown_metrics_page_is_a_404(self):
+        self.assertEqual(self.staff.get("/admin/metrics/nothing/").status_code, 404)
+
+    def test_the_week_stays_on_the_reviews_tabs(self):
+        html = self.html(self.queue_url)
+        self.assertIn(f'href="/admin/reviews/projects/?week={SLUG}"', html)
+        self.assertIn(f'href="/admin/reviews/?week={SLUG}"', html)
 
 
 class QueuePage(Pages):
@@ -487,6 +530,107 @@ class QueuePage(Pages):
         self.assertContains(self.staff.post(f"/admin/reviews/ship/{other.pk}/reject/", follow=True), f"Rejected ship #{other.pk}.")
         self.assertEqual((Ship.objects.get(pk=held.pk).status, Ship.objects.get(pk=other.pk).status), (Ship.QUEUED, Ship.FAILED))
         self.assertEqual(self.staff.post("/admin/reviews/ship/99999/release/").status_code, 404)
+
+
+class ProjectsPage(Pages):
+    def test_every_project_of_the_week_with_its_flags_and_its_owner(self):
+        self.story()
+        html = self.html("/admin/reviews/projects/")
+        self.assertIn("3, held first", html)
+        # the project with a held ship first, then the one with the most flags, then the rest
+        self.assertLess(html.index('href="https://github.com/ada/second"'), html.index('href="https://github.com/a/b"'))
+        self.assertLess(html.index('href="https://github.com/a/b"'), html.index('href="https://github.com/ada/model"'))
+        for text in (issues.text(finding("one_commit")), issues.text(finding("same_predict_other")), "Looks like the same code as",
+                     issues.text(finding("suspicious_code", file="predict.py", line=3, kind="mining"))):
+            self.assertIn(escape(text), html)
+        self.assertIn(f'href="/admin/reviews/{self.ada.pk}/{SLUG}/"', html)
+        self.assertIn(f'href="/admin/reviews/{self.bo.pk}/{SLUG}/"', html)
+        self.assertIn("<details", html)  # the ships sit behind a toggle
+        self.assertIn(f'href="/ships/{self.a2.pk}/"', html)
+        self.assertEqual(html.count("Not reviewed"), 3)
+
+    def test_a_held_ship_has_its_buttons_on_top_and_they_come_back_here(self):
+        held = ship(self.ada, status=Ship.HELD, repo_id=7)
+        html = self.html("/admin/reviews/projects/")
+        self.assertIn(f'action="/admin/reviews/ship/{held.pk}/release/"', html)
+        self.assertIn(f'action="/admin/reviews/ship/{held.pk}/reject/"', html)
+        self.assertIn('name="next" value="/admin/reviews/projects/"', html)
+        self.assertLess(html.index("hasn't run"), html.index("<details"))
+
+    def test_a_reviewed_owner_shows_their_decision(self):
+        ship(self.ada, repo_id=7)
+        reviews.decide(self.ada, self.week, self.boss, "changes", {}, "Fix it")
+        self.assertIn("Changes requested", self.html("/admin/reviews/projects/"))
+
+    def test_an_empty_week_says_so_and_an_unknown_week_is_a_404(self):
+        self.assertIn("Nobody has shipped this week.", self.html("/admin/reviews/projects/"))
+        self.assertEqual(self.staff.get("/admin/reviews/projects/?week=no-such-week").status_code, 404)
+
+    def test_other_weeks_and_drafts_are_left_out(self):
+        ship(self.ada, repo_id=7, repo_url="https://github.com/ada/this-week")
+        ship(self.ada, repo_id=8, repo_url="https://github.com/ada/draft", status=Ship.DRAFT)
+        ship(self.ada, repo_id=9, repo_url="https://github.com/ada/last-week", competition="another-week")
+        html = self.html("/admin/reviews/projects/")
+        self.assertIn("ada/this-week", html)
+        self.assertNotIn("ada/draft", html)
+        self.assertNotIn("ada/last-week", html)
+
+    def test_participant_text_is_escaped(self):
+        ship(self.ada, repo_id=7, findings=[finding("fork", parent="<b>evil</b>/repo")])
+        self.assertNotIn("<b>evil</b>", self.html("/admin/reviews/projects/"))
+
+
+class ShipsTab(Pages):
+    def test_every_ship_newest_first_with_status_score_flags_and_links(self):
+        flagged = ship(self.ada, 0, repo_id=7, findings=[finding("same_predict_other")])
+        failed = ship(self.bo, 5, status=Ship.FAILED, error_code="timeout", repo_id=8, repo_url="https://github.com/bo/model")
+        draft = ship(self.ada, 9, status=Ship.DRAFT, repo_id=9)
+        html = self.html("/admin/ships/")
+        self.assertLess(html.index(f'href="/ships/{failed.pk}/"'), html.index(f'href="/ships/{flagged.pk}/"'))
+        self.assertNotIn(f'/ships/{draft.pk}/', html)
+        self.assertIn("2 ships", html)
+        self.assertIn("timeout", html)
+        self.assertIn("0.8000", html)
+        self.assertIn(escape(issues.text(finding("same_predict_other"))), html)
+        self.assertIn(f'href="/admin/reviews/{self.ada.pk}/{SLUG}/"', html)
+        self.assertIn(f'href="/admin/reviews/{self.bo.pk}/{SLUG}/"', html)
+        self.assertIn(f'href="/admin/db/competitions/ship/{flagged.pk}/change/"', html)
+
+    def test_a_held_ship_has_its_buttons(self):
+        held = ship(self.ada, status=Ship.HELD)
+        self.assertIn(f'action="/admin/reviews/ship/{held.pk}/release/"', self.html("/admin/ships/"))
+
+    def test_the_status_filter_keeps_only_that_status(self):
+        scored, failed = ship(self.ada, 0, repo_id=7), ship(self.bo, 5, status=Ship.FAILED, repo_id=8)
+        draft = ship(self.ada, 9, status=Ship.DRAFT, repo_id=9)
+        html = self.html("/admin/ships/?status=failed")
+        self.assertIn(f'href="/ships/{failed.pk}/"', html)
+        self.assertNotIn(f'href="/ships/{scored.pk}/"', html)
+        self.assertIn(f'href="/ships/{scored.pk}/"', self.html("/admin/ships/?status=nonsense"))  # an unknown status is no filter
+        self.assertNotIn(f'/ships/{draft.pk}/', self.html("/admin/ships/?status=draft"))  # drafts can't be asked for
+
+    def test_it_pages_and_keeps_the_filter(self):
+        ships = [ship(self.ada, n, repo_id=7) for n in range(5)]
+        with mock.patch.object(staff_ships, "PER_PAGE", 2):
+            first = self.html("/admin/ships/?status=scored")
+            last = self.html("/admin/ships/?status=scored&page=3")
+        self.assertIn(f'href="/ships/{ships[4].pk}/"', first)
+        self.assertNotIn(f'href="/ships/{ships[0].pk}/"', first)
+        self.assertIn("Page 1 of 3", first)
+        self.assertIn("status=scored&amp;page=2", first)
+        self.assertIn(f'href="/ships/{ships[0].pk}/"', last)
+        self.assertNotIn(">Older<", last)
+
+    def test_other_weeks_are_left_out_and_an_unknown_week_is_a_404(self):
+        mine = ship(self.ada, repo_id=7)
+        other = ship(self.ada, repo_id=8, competition="another-week")
+        html = self.html("/admin/ships/")
+        self.assertIn(f'href="/ships/{mine.pk}/"', html)
+        self.assertNotIn(f'href="/ships/{other.pk}/"', html)
+        self.assertEqual(self.staff.get("/admin/ships/?week=no-such-week").status_code, 404)
+
+    def test_an_empty_week_says_so(self):
+        self.assertIn("No ships.", self.html("/admin/ships/"))
 
 
 class PersonPage(Pages):
@@ -595,6 +739,22 @@ class PersonPage(Pages):
     def test_a_person_with_a_ship_in_another_week_only_has_no_page_here(self):
         ship(self.ada, competition="another-week")
         self.assertEqual(self.staff.get(self.page_url).status_code, 404)
+
+
+class Back(Pages):
+    def test_release_and_reject_return_to_the_page_they_were_pressed_on(self):
+        a, b = ship(self.ada, status=Ship.HELD), ship(self.bo, status=Ship.HELD)
+        here = f"/admin/reviews/projects/?week={SLUG}"
+        self.assertRedirects(self.staff.post(f"/admin/reviews/ship/{a.pk}/release/", {"next": here}), here)
+        self.assertRedirects(self.staff.post(f"/admin/reviews/ship/{b.pk}/reject/", {"next": "/admin/ships/"}), "/admin/ships/")
+
+    def test_a_next_that_leaves_the_site_is_ignored(self):
+        held = ship(self.ada, status=Ship.HELD)
+        for bad in ("https://evil.example/", "//evil.example/", "javascript:alert(1)"):
+            Ship.objects.filter(pk=held.pk).update(status=Ship.HELD)
+            with self.subTest(bad):
+                response = self.staff.post(f"/admin/reviews/ship/{held.pk}/release/", {"next": bad})
+                self.assertRedirects(response, self.queue_url)
 
 
 class Saving(Pages):

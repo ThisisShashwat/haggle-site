@@ -24,6 +24,7 @@ class ShipRow:
 
 @dataclass
 class Project:
+    owner: RSVP
     key: str  # Ship.project_key
     repo_url: str  # the latest ship's
     rows: list[ShipRow]  # oldest first
@@ -32,6 +33,14 @@ class Project:
     best: Ship | None  # the best scored ship
     flags: list  # staff flags of every ship, each with its ship id under "ship"
     same_as: list[str]  # repo links of this person's other projects that share its code
+
+    @property
+    def held(self):
+        return sum(row.ship.status == Ship.HELD for row in self.rows)
+
+    @property
+    def alerts(self):
+        return sum(len(issues.alerts(row.ship.findings)) for row in self.rows)
 
 
 @dataclass
@@ -49,23 +58,35 @@ class Person:
 
 def for_person(rsvp, competition):
     """This person's projects of the week, the one with the newest ship first."""
-    return _group(_ships(competition).filter(rsvp=rsvp), competition)
+    return _group(shipped(competition).filter(rsvp=rsvp), competition)
+
+
+def shipped(competition):
+    """Every ship of the week that got past pre-flight, oldest first, without its heavy columns."""
+    ships = Ship.objects.filter(competition=competition.slug).exclude(status=Ship.DRAFT).select_related("rsvp")
+    return ships.defer("screenshot", "predictions", "log", "demo_log", "predict_py").order_by("created", "pk")
 
 
 def week_people(competition):
     """Everyone who shipped this week, in the order staff should meet them: held ships, then no review yet, then the
     most alerts, then the most flags, then name."""
-    by_person = {}
-    for ship in _ships(competition).select_related("rsvp"):
-        by_person.setdefault(ship.rsvp, []).append(ship)
     reviews = {r.rsvp_id: r for r in WeekReview.objects.filter(competition=competition.slug)}
-    people = [_person(rsvp, _group(ships, competition), reviews.get(rsvp.pk), competition) for rsvp, ships in by_person.items()]
+    people = [_person(rsvp, _group(ships, competition), reviews.get(rsvp.pk), competition) for rsvp, ships in _by_person(competition).items()]
     return sorted(people, key=lambda p: (p.held == 0, p.review is not None, -p.alerts, -p.flags, str(p.rsvp).lower()))
 
 
-def _ships(competition):
-    shipped = Ship.objects.filter(competition=competition.slug).exclude(status=Ship.DRAFT)
-    return shipped.defer("screenshot", "predictions", "log", "demo_log", "predict_py").order_by("created", "pk")
+def week_projects(competition):
+    """Every project of the week: those with a held ship first, then the most alerts, then the most flags, then the
+    newest ship."""
+    found = [project for ships in _by_person(competition).values() for project in _group(ships, competition)]
+    return sorted(found, key=lambda p: (p.held == 0, -p.alerts, -len(p.flags), -p.rows[-1].ship.created.timestamp()))
+
+
+def _by_person(competition):
+    by_person = {}
+    for ship in shipped(competition):
+        by_person.setdefault(ship.rsvp, []).append(ship)
+    return by_person
 
 
 def _group(ships, competition):
@@ -80,7 +101,7 @@ def _group(ships, competition):
 def _project(key, ships, competition):
     rows = _rows(ships)
     return Project(
-        key=key, repo_url=ships[-1].repo_url, rows=rows,
+        owner=ships[-1].rsvp, key=key, repo_url=ships[-1].repo_url, rows=rows,
         hours=sum((r.hours for r in rows if r.hours is not None), Decimal(0)),
         commits=sum(r.ship.commits_since or 0 for r in rows),
         best=_pick(competition)((r.ship for r in rows if _scored(r.ship)), key=lambda s: s.public_score, default=None),
@@ -115,12 +136,9 @@ def _pick(competition):
 
 
 def _person(rsvp, projects, review, competition):
-    rows = [row for project in projects for row in project.rows]
     return Person(
-        rsvp=rsvp, projects=len(projects), ships=len(rows), hours=sum((p.hours for p in projects), Decimal(0)),
+        rsvp=rsvp, projects=len(projects), ships=sum(len(p.rows) for p in projects), hours=sum((p.hours for p in projects), Decimal(0)),
         best_score=_pick(competition)((p.best.public_score for p in projects if p.best), default=None),
-        flags=sum(len(p.flags) for p in projects),
-        alerts=sum(len(issues.alerts(row.ship.findings)) for row in rows),
-        held=sum(row.ship.status == Ship.HELD for row in rows),
+        flags=sum(len(p.flags) for p in projects), alerts=sum(p.alerts for p in projects), held=sum(p.held for p in projects),
         review=review,
     )

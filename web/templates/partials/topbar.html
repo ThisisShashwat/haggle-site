@@ -9,7 +9,8 @@
         {% icon "sun" "size-6 swap-on" %}
       </label>
       {% if me %}
-      <span class="hidden text-sm font-bold text-base-content/60 sm:inline">#{{ me.number }}</span>
+      {# Phones have no room here: Settings is in the sidebar too. #}
+      <a href="{% url 'settings' %}" class="btn btn-ghost hidden gap-1.5 px-3 sm:inline-flex" title="Settings" data-track="settings-topbar">{% icon "person" "size-5" %}<span class="text-sm font-bold text-base-content/60">#{{ me.number }}</span></a>
       <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn" data-track="logout">Log out</button></form>
       {% else %}
       <a href="{% url 'join' %}?next={{ request.get_full_path|urlencode }}" class="btn btn-primary" data-track="rsvp-topbar">Join</a>

@@ -8,7 +8,7 @@ from django.http import HttpResponseRedirect
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
-from . import hackatime_link
+from . import dashboard, hackatime_link
 from .models import RSVP, Event, Visitor
 
 CHROME = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36"
@@ -82,15 +82,15 @@ class SignUp(TestCase):
         with mock.patch("rsvp.hackclub.redirect_to_signin", return_value=TO_HACK_CLUB):
             response = self.client.post("/rsvp/", {"email": " Ada@Example.com "})
         self.assertEqual(response.url, TO_HACK_CLUB.url)
-        with mock.patch("rsvp.hackclub.finish_signin", return_value=person), mock.patch("rsvp.slack.log_signup") as log:
+        with mock.patch("rsvp.hackclub.finish_signin", return_value=person), mock.patch("rsvp.slack.post_staff") as staff:
             response = self.client.get("/auth/callback/?code=x&state=y")
-        return response, log
+        return response, staff
 
     def join_from(self, next_url, person=PERSON):
         with mock.patch("rsvp.hackclub.redirect_to_signin", return_value=TO_HACK_CLUB):
             response = self.client.get("/join/", {"next": next_url})
         self.assertEqual(response.url, TO_HACK_CLUB.url)  # straight to Hack Club, no email step
-        with mock.patch("rsvp.hackclub.finish_signin", return_value=person), mock.patch("rsvp.slack.log_signup"):
+        with mock.patch("rsvp.hackclub.finish_signin", return_value=person):
             return self.client.get("/auth/callback/?code=x&state=y")
 
     def test_join_goes_to_hack_club_and_back_to_the_same_page(self):
@@ -117,7 +117,7 @@ class SignUp(TestCase):
         rsvp = RSVP.objects.get()
         self.assertEqual((rsvp.email, rsvp.name, rsvp.slack_id, rsvp.hca_id), ("ada@example.com", "Ada Lovelace", "U0ADA", "ident!abc123"))
         self.assertEqual(rsvp.visitor.hca_id, "ident!abc123")
-        log.assert_called_once_with(rsvp, 1)
+        log.assert_not_called()  # sign-ups don't post to Slack any more (Shashwat, 2026-11-24)
         page = self.client.get("/rsvp/done/").content.decode()
         self.assertIn("Thanks, Ada!", page)
         self.assertNotIn("Add me to the Slack channels", page)  # no bot token here, so a link instead
@@ -150,7 +150,7 @@ class SignUp(TestCase):
     def test_admins_who_rsvp_get_the_admin_tab_without_visiting_admin(self):
         self.rsvp_and_sign_in(ADMIN)
         self.assertContains(self.client.get("/"), 'href="/admin/"')
-        self.assertEqual(self.client.get("/admin/").status_code, 200)
+        self.assertEqual(self.client.get("/admin/metrics/").status_code, 200)
         self.assertContains(self.client.get("/"), "Log out")
         self.assertAlmostEqual(self.client.session.get_expiry_age(), 8 * 3600, delta=60)
 
@@ -173,7 +173,7 @@ class SignUp(TestCase):
         page = self.client.get(f"/admin/visitors/{laptop}/")
         self.assertContains(page, "Their browsers")
         self.assertEqual({e.visitor_id for e in page.context["events"]}, set(browsers.values_list("id", flat=True)))
-        row = self.client.get("/admin/").context["rsvps"][0]
+        row = self.client.get("/admin/people/").context["rsvps"][0]
         self.assertEqual((row["browsers"], row["visits"]), (2, 2))
 
     @override_settings(SLACK_BOT_TOKEN="xoxb-test", SLACK_CHANNELS=["C1"])
@@ -206,16 +206,6 @@ class SignUp(TestCase):
                 mock.patch.object(WebClient, "conversations_invite", side_effect=lambda **kw: calls.append(("invite", kw))):
             self.assertEqual(invite("U0ADA"), [])
         self.assertEqual(calls, [("join", {"channel": "C1"}), ("invite", {"channel": "C1", "users": "U0ADA"})])
-
-    @override_settings(SLACK_BOT_TOKEN="xoxb-test", SLACK_LOG_CHANNEL="C2")
-    def test_sign_up_log_joins_then_posts(self):
-        from slack_sdk import WebClient
-        from .slack import log_signup
-        calls = []
-        with mock.patch.object(WebClient, "conversations_join", side_effect=lambda **kw: calls.append(("join", kw))), \
-                mock.patch.object(WebClient, "chat_postMessage", side_effect=lambda **kw: calls.append(("post", kw))):
-            log_signup(RSVP(name="Ada Lovelace", slack_id="U0ADA"), 7)
-        self.assertEqual(calls, [("join", {"channel": "C2"}), ("post", {"channel": "C2", "text": "RSVP #7: Ada Lovelace (<@U0ADA> `U0ADA`)"})])
 
     def test_no_slack_linked(self):
         self.rsvp_and_sign_in({k: v for k, v in PERSON.items() if k != "slack_id"})
@@ -278,10 +268,10 @@ class Dashboard(TestCase):
     def test_hack_club_and_slack_ids_must_match_exactly(self):
         self.assertEqual(self.sign_in_admin({**PERSON, "sub": "ident!abc"}).status_code, 403)
         self.assertEqual(self.sign_in_admin({**PERSON, "sub": "ident!x", "slack_id": "u0admin"}).status_code, 403)
-        self.assertRedirects(self.sign_in_admin({**PERSON, "sub": "ident!AbC"}), "/admin/")
+        self.assertRedirects(self.sign_in_admin({**PERSON, "sub": "ident!AbC"}), "/admin/metrics/")
 
     def test_email_on_the_list_works_whatever_the_case(self):
-        self.assertRedirects(self.sign_in_admin({**PERSON, "sub": "ident!chief", "email": "Chief@Example.com"}), "/admin/")
+        self.assertRedirects(self.sign_in_admin({**PERSON, "sub": "ident!chief", "email": "Chief@Example.com"}), "/admin/metrics/")
 
     def test_staff_without_hack_club_allowlist_sign_in_get_nothing(self):
         self.client.force_login(User.objects.create(username="sneaky", is_staff=True, is_superuser=True))
@@ -290,7 +280,7 @@ class Dashboard(TestCase):
 
     def test_removing_someone_from_the_list_locks_them_out_at_once(self):
         self.sign_in_admin(ADMIN)
-        self.assertEqual(self.client.get("/admin/").status_code, 200)
+        self.assertEqual(self.client.get("/admin/metrics/").status_code, 200)
         self.assertEqual(self.client.get("/admin/db/rsvp/rsvp/").status_code, 200)
         with override_settings(DASHBOARD_ADMINS={"someone-else"}):
             self.assertTrue(self.client.get("/admin/").url.startswith("/auth/admin/"))
@@ -303,12 +293,15 @@ class Dashboard(TestCase):
                            ("click", {"pv": "p1", "text": "RSVP", "x": 40, "y": 300}), ("speed", {"pv": "p1", "lcp": 900})):
             self.client.post("/t/", json.dumps({"name": name, "path": "/", "data": data}), content_type="text/plain",
                              headers={"User-Agent": CHROME})
-        self.assertRedirects(self.sign_in_admin(ADMIN), "/admin/")
+        self.assertRedirects(self.sign_in_admin(ADMIN), "/admin/metrics/")
         for days in ("1", "7", "30", "0"):
-            page = self.client.get(f"/admin/?days={days}")
+            page = self.client.get(f"/admin/metrics/?days={days}")
             self.assertEqual(page.status_code, 200)
         self.assertContains(page, "Saw the prizes")
-        self.assertContains(page, "Server setup check")
+        self.assertContains(self.client.get("/admin/metrics/health/"), "Server setup check")
+        for view in dashboard.VIEWS:
+            self.assertEqual(self.client.get(f"/admin/metrics/{view}/").status_code, 200, view)
+        self.assertEqual(self.client.get("/admin/people/").status_code, 200)
         visitor = Visitor.objects.get()
         self.assertContains(self.client.get(f"/admin/visitors/{visitor.id}/"), "pageview")
         self.client.post("/t/", json.dumps({"name": "pageview", "path": "/"}), content_type="text/plain")
@@ -336,17 +329,16 @@ class ClientIp(TestCase):
         self.assertLess(response.status_code, 500)
 
 
-@override_settings(PII_KEYS=[Fernet.generate_key().decode()])
-class HackatimeLink(TestCase):
-    """Connecting Hackatime: only your own account, one account per person, the token never stored in clear."""
+class Connecting:
+    """A signed-in Ada with no leaderboard name yet, and Hackatime's side of connecting faked."""
 
     def setUp(self):
         cache.clear()
-        self.me = RSVP.objects.create(email="ada@example.com", hca_id="ident!abc123", slack_id="U0ADA", signed_in_at=timezone.now())
+        self.me = RSVP.objects.create(email="ada@example.com", name="Ada Lovelace", hca_id="ident!abc123", slack_id="U0ADA", signed_in_at=timezone.now())
 
     def sign_in(self):
         session = self.client.session
-        session["person"] = self.me.pk
+        session["person"], session["me"] = self.me.pk, {"name": "Ada", "number": 1}
         session.save()
 
     def connect(self, me):
@@ -356,6 +348,11 @@ class HackatimeLink(TestCase):
             get.return_value.json.return_value = me
             return self.client.get("/hackatime/callback/?code=x&state=y")
 
+
+@override_settings(PII_KEYS=[Fernet.generate_key().decode()])
+class HackatimeLink(Connecting, TestCase):
+    """Connecting Hackatime: only your own account, one account per person, the token never stored in clear."""
+
     def test_connecting_needs_a_sign_in_first(self):
         response = self.client.get("/hackatime/connect/?next=/competitions/")
         self.assertRedirects(response, "/join/?next=%2Fcompetitions%2F", fetch_redirect_response=False)
@@ -363,7 +360,7 @@ class HackatimeLink(TestCase):
     def test_your_own_account_connects_with_the_token_encrypted(self):
         self.sign_in()
         response = self.connect({"id": 42, "slack_id": "U0ADA"})
-        self.assertRedirects(response, "/competitions/", fetch_redirect_response=False)
+        self.assertRedirects(response, "/name/?next=%2Fcompetitions%2F", fetch_redirect_response=False)  # Onboarding
         self.me.refresh_from_db()
         self.assertEqual(self.me.hackatime_id, "42")
         self.assertNotIn("secret-token", self.me.hackatime_token)
@@ -395,3 +392,134 @@ class HackatimeLink(TestCase):
         hackatime_link.link(self.me, {"id": 42, "slack_id": "U0ADA"}, "secret-token")
         with override_settings(PII_KEYS=[Fernet.generate_key().decode()]):
             self.assertIsNone(hackatime_link.token_of(self.me))
+
+
+OFFER = "Join the Hack Club Slack?"
+
+
+@override_settings(SLACK_BOT_TOKEN="xoxb-test", SLACK_CHANNELS=["C1"])
+class Onboarding(Connecting, TestCase):
+    """After Hackatime connects: the leaderboard name once, then the Slack pop-up once ever, then back. Settings after."""
+
+    def setUp(self):
+        super().setUp()
+        self.sign_in()
+
+    def test_first_connect_asks_for_the_name_then_offers_slack_then_goes_back(self):
+        response = self.connect({"id": 42, "slack_id": "U0ADA"})
+        self.assertRedirects(response, "/name/?next=%2Fcompetitions%2F", fetch_redirect_response=False)
+        page = self.client.get(response.url)
+        self.assertContains(page, "Hackatime connected.")
+        self.assertContains(page, 'value="Ada"')  # their first name, ready to keep
+        self.assertNotContains(page, OFFER)
+        response = self.client.post(response.url, {"display_name": "  Ada   the Great "})
+        self.assertRedirects(response, "/competitions/", fetch_redirect_response=False)
+        self.me.refresh_from_db()
+        self.assertEqual(self.me.display_name, "Ada the Great")
+        self.assertIsNotNone(self.me.slack_offered_at)
+        page = self.client.get("/competitions/")
+        self.assertContains(page, OFFER)
+        self.assertContains(page, 'action="/rsvp/slack/"')
+        self.assertContains(page, 'name="next" value="/competitions/"')
+        self.assertNotContains(self.client.get("/competitions/"), OFFER)  # one page, once
+
+    def test_people_with_a_name_skip_the_name_step(self):
+        RSVP.objects.filter(pk=self.me.pk).update(display_name="Ada")
+        response = self.connect({"id": 42, "slack_id": "U0ADA"})
+        self.assertRedirects(response, "/competitions/", fetch_redirect_response=False)
+        self.assertContains(self.client.get("/competitions/"), OFFER)
+
+    def test_a_refused_connect_goes_straight_back(self):
+        response = self.connect({"id": 42, "slack_id": "U0FRIEND"})
+        self.assertRedirects(response, "/competitions/", fetch_redirect_response=False)
+        page = self.client.get("/competitions/")
+        self.assertContains(page, "different Slack account")
+        self.assertNotContains(page, OFFER)
+        self.me.refresh_from_db()
+        self.assertIsNone(self.me.slack_offered_at)
+
+    def test_the_slack_pop_up_shows_once_ever(self):
+        RSVP.objects.filter(pk=self.me.pk).update(display_name="Ada")
+        self.connect({"id": 42, "slack_id": "U0ADA"})
+        self.assertContains(self.client.get("/competitions/"), OFFER)
+        RSVP.objects.filter(pk=self.me.pk).update(hackatime_id=None, hackatime_connected_at=None)
+        self.connect({"id": 42, "slack_id": "U0ADA"})  # connecting again
+        self.client.post("/name/?next=/competitions/", {"display_name": "Ada L"})  # and a new name
+        self.assertNotContains(self.client.get("/competitions/"), OFFER)
+
+    def test_no_pop_up_for_people_already_in_the_channels(self):
+        RSVP.objects.filter(pk=self.me.pk).update(display_name="Ada", slack_joined_at=timezone.now())
+        self.connect({"id": 42, "slack_id": "U0ADA"})
+        self.assertNotContains(self.client.get("/competitions/"), OFFER)
+        self.me.refresh_from_db()
+        self.assertIsNone(self.me.slack_offered_at)
+
+    def test_yes_joins_the_channels_and_comes_back(self):
+        RSVP.objects.filter(pk=self.me.pk).update(display_name="Ada")
+        self.connect({"id": 42, "slack_id": "U0ADA"})
+        self.client.get("/competitions/")
+        with mock.patch("rsvp.slack.invite", return_value=[]) as invite:
+            response = self.client.post("/rsvp/slack/", {"next": "/competitions/"})
+        self.assertRedirects(response, "/competitions/", fetch_redirect_response=False)
+        invite.assert_called_once_with("U0ADA")
+        self.me.refresh_from_db()
+        self.assertIsNotNone(self.me.slack_joined_at)
+
+    def test_the_pop_up_fits_how_they_can_join(self):
+        RSVP.objects.filter(pk=self.me.pk).update(display_name="Ada")
+        with override_settings(SLACK_BOT_TOKEN=""):
+            self.connect({"id": 42, "slack_id": "U0ADA"})
+            page = self.client.get("/competitions/")
+        self.assertContains(page, OFFER)
+        self.assertContains(page, "Open #haggle")  # no bot: a link to the channel
+        RSVP.objects.filter(pk=self.me.pk).update(slack_id="", slack_offered_at=None, hackatime_id=None)
+        self.connect({"id": 43, "slack_id": ""})
+        page = self.client.get("/competitions/")
+        self.assertContains(page, "Join Hack Club Slack")  # no Slack on their account yet
+        self.assertContains(page, "https://hackclub.com/slack/")
+
+    def test_the_name_step_checks_the_name(self):
+        for name, problem in (("<b>ada</b>", "2 to 30 letters"), ("a", "2 to 30 letters"), ("x" * 31, "at most 30 characters"),
+                              ("", "This field is required."), (" " * 5, "This field is required.")):
+            with self.subTest(name=name):
+                response = self.client.post("/name/?next=/competitions/", {"display_name": name})
+                self.assertContains(response, problem)
+        self.me.refresh_from_db()
+        self.assertEqual(self.me.display_name, "")
+
+    def test_the_name_step_only_goes_back_to_this_site(self):
+        response = self.client.post("/name/?next=https://evil.example/", {"display_name": "Ada"})
+        self.assertRedirects(response, "/", fetch_redirect_response=False)
+
+    def test_the_name_step_and_settings_need_a_sign_in(self):
+        self.client.logout()
+        self.assertRedirects(self.client.get("/name/?next=/competitions/"), "/join/?next=%2Fname%2F%3Fnext%3D%2Fcompetitions%2F", fetch_redirect_response=False)
+        self.assertRedirects(self.client.get("/settings/"), "/join/?next=%2Fsettings%2F", fetch_redirect_response=False)
+        self.client.post("/settings/", {"display_name": "Mallory"})
+        self.me.refresh_from_db()
+        self.assertEqual(self.me.display_name, "")
+
+    def test_settings_change_the_name(self):
+        RSVP.objects.filter(pk=self.me.pk).update(display_name="Ada")
+        self.assertContains(self.client.get("/"), 'href="/settings/"')  # from the top bar
+        page = self.client.get("/settings/")
+        self.assertContains(page, 'value="Ada"')
+        response = self.client.post("/settings/", {"display_name": "Countess"})
+        self.assertRedirects(response, "/settings/", fetch_redirect_response=False)
+        self.me.refresh_from_db()
+        self.assertEqual(self.me.display_name, "Countess")
+        self.assertContains(self.client.post("/settings/", {"display_name": "<script>"}), "2 to 30 letters")
+        self.me.refresh_from_db()
+        self.assertEqual(self.me.display_name, "Countess")
+        self.assertNotContains(self.client.get("/settings/"), OFFER)  # settings never pops it up
+
+    def test_settings_show_hackatime_and_slack(self):
+        page = self.client.get("/settings/")
+        self.assertContains(page, 'href="/hackatime/connect/?next=/settings/"')
+        self.assertContains(page, "Join #haggle")
+        RSVP.objects.filter(pk=self.me.pk).update(hackatime_connected_at=timezone.now(), slack_joined_at=timezone.now())
+        page = self.client.get("/settings/")
+        self.assertNotContains(page, "/hackatime/connect/")
+        self.assertContains(page, "Connected")
+        self.assertNotContains(page, "Join #haggle")
+        self.assertContains(page, "In #haggle")

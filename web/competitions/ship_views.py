@@ -14,7 +14,7 @@ from django_ratelimit.core import is_ratelimited
 from django_ratelimit.decorators import ratelimit
 
 from config import haggle
-from rsvp import identity
+from rsvp import hackatime_link, identity
 
 from . import catalog, hackatime, issues, preflight, scoring, ships, trials
 from .forms import ShipForm
@@ -49,7 +49,7 @@ def submit(request, slug):
     competition = competition_or_404(slug)
     me = _me(request)
     blocked = ships.why_not(me, competition)
-    form = ShipForm(request.POST or None, request.FILES or None, initial={"display_name": me.board_name if me else ""})
+    form = ShipForm(request.POST or None, request.FILES or None)
     if request.method == "POST" and not blocked and form.is_valid():
         ship, blocked = (None, TOO_MANY_CHECKS) if _too_many_checks(request) else ships.draft(me, competition, form.cleaned_data)
         if ship:
@@ -57,7 +57,7 @@ def submit(request, slug):
     mine = list(Ship.objects.filter(rsvp=me, competition=slug).exclude(status=Ship.DRAFT)
                 .defer("screenshot", "predictions", "log", "demo_log", "predict_py")[:20]) if me else []
     return render(request, "competitions/submit.html", tab_context(competition, "submit") | {
-        "form": form, "blocked": blocked, "sign_in_again": blocked == ships.DETAILS_MISSING, "mine": mine,
+        "form": form, "blocked": blocked, "sign_in_again": blocked == ships.DETAILS_MISSING, "mine": mine, "person": me,
         "left_today": me and max(0, haggle.SUBMISSIONS_PER_DAY - ships.ships_today(me, competition)),
         "tracked": _tracked(me, competition) if me else None,
         "runner": {"python": haggle.RUNNER_PYTHON, "packages": haggle.RUNNER_PACKAGES, "minutes": haggle.RUN_MINUTES,
@@ -204,6 +204,6 @@ def hackatime_projects(request, slug):
     key = f"hackatime-projects:{me.pk}:{slug}"
     found = cache.get(key)
     if found is None:
-        found = (hackatime.projects(me.slack_id, competition.opens_at, timezone.now()) if me.slack_id else None) or []
+        found = hackatime.projects(me.slack_id, competition.opens_at, timezone.now(), hackatime_link.token_of(me)) or []
         cache.set(key, found, 60)
     return JsonResponse({"projects": [{"name": name, "hours": round(seconds / 3600, 1)} for name, seconds in found] or None})

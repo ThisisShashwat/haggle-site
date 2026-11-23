@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+
+{% block title %}Your name{% endblock %}
+
+{% block content %}
+<form method="post" class="mt-10 max-w-xl rounded-box border border-base-300 p-8">
+  {% csrf_token %}
+  <label for="{{ form.display_name.id_for_label }}" class="block text-3xl font-bold tracking-tight">Your name on the leaderboard</label>
+  <p class="mt-2 mb-6 text-base-content/70">Change it any time in settings.</p>
+  <c-name-field :field="form.display_name" />
+</form>
+{% endblock %}

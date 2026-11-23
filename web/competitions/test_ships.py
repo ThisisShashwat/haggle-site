@@ -135,7 +135,7 @@ class ShipFlow(TestCase):
         self.week = mock.patch.object(haggle, "WEEK_1", week_around_now())
         self.week.start()
         self.addCleanup(self.week.stop)
-        self.rsvp = RSVP.objects.create(hackatime_connected_at=timezone.now(), email="a@example.com", name="Ada Lovelace", hca_id="ident!a", slack_id="U0ADA", signed_in_at=timezone.now())
+        self.rsvp = RSVP.objects.create(hackatime_connected_at=timezone.now(), display_name="Ada", email="a@example.com", name="Ada Lovelace", hca_id="ident!a", slack_id="U0ADA", signed_in_at=timezone.now())
         cache.clear()
         testing.offline(self)  # pressing Ship reads GitHub and Hackatime: answered by fakes here
 
@@ -146,7 +146,7 @@ class ShipFlow(TestCase):
         session.save()
 
     def form(self, **changes):
-        data = {"repo_url": "https://github.com/ada/hour-detective", "display_name": "ada", "description": "A gradient boosted model on log hours, tuned with five fold cross validation and a few extra features.",
+        data = {"repo_url": "https://github.com/ada/hour-detective", "description": "A gradient boosted model on log hours, tuned with five fold cross validation and a few extra features.",
                 "screenshot": SimpleUploadedFile("shot.png", PNG, "image/png"), "hackatime_project": "hour-detective", "lapse": ""}
         return data | changes
 
@@ -162,15 +162,33 @@ class ShipFlow(TestCase):
         self.client.post("/competitions/hour-detective/submit/", self.form())
         self.assertFalse(Ship.objects.exists())
 
-    def test_ship_is_queued_and_name_kept(self):
+    def test_ship_is_queued(self):
         self.sign_in()
         response = self.client.post("/competitions/hour-detective/submit/", self.form(repo_url="https://github.com/ada/hour-detective.git/"))
         ship = Ship.objects.get()
         self.assertRedirects(response, f"/ships/{ship.pk}/")
         self.assertEqual((ship.status, ship.repo_url, ship.screenshot_type), (Ship.QUEUED, "https://github.com/ada/hour-detective", "image/png"))
-        self.rsvp.refresh_from_db()
-        self.assertEqual(self.rsvp.display_name, "ada")
         self.assertContains(self.client.get(f"/ships/{ship.pk}/"), "In the queue.")
+
+    def test_the_ship_form_never_asks_for_a_name(self):
+        self.sign_in()
+        page = self.client.get("/competitions/hour-detective/submit/")
+        self.assertNotContains(page, 'name="display_name"')
+        self.assertNotContains(page, "Your name on the leaderboard")
+        self.client.post("/competitions/hour-detective/submit/", self.form(display_name="Someone Else"))
+        self.rsvp.refresh_from_db()
+        self.assertEqual(self.rsvp.display_name, "Ada")  # a name sent with a ship is ignored
+        self.assertTrue(Ship.objects.exists())
+
+    def test_shipping_needs_a_leaderboard_name(self):
+        self.sign_in()
+        RSVP.objects.filter(pk=self.rsvp.pk).update(display_name="")
+        page = self.client.get("/competitions/hour-detective/submit/")
+        self.assertContains(page, "Pick your name on the leaderboard to ship.")
+        self.assertContains(page, 'href="/name/?next=/competitions/hour-detective/submit/"')
+        self.assertNotContains(page, "Connect Hackatime")
+        self.client.post("/competitions/hour-detective/submit/", self.form())
+        self.assertFalse(Ship.objects.exists())
 
     def test_bad_fields_are_refused(self):
         self.sign_in()
@@ -178,7 +196,6 @@ class ShipFlow(TestCase):
             ("repo_url", "https://gitlab.com/ada/x", "public GitHub repo"),
             ("repo_url", "https://github.com/ada/x/tree/main", "public GitHub repo"),
             ("screenshot", SimpleUploadedFile("x.png", b"<html><script>alert(1)</script>", "image/png"), "PNG, JPEG or WebP"),
-            ("display_name", "<b>ada</b>", "2 to 30 letters"),
             ("lapse", "javascript:alert(1)", "One https:// link per line."),
         ):
             with self.subTest(field):
@@ -329,7 +346,7 @@ class ShipFlow(TestCase):
     # Boards ------------------------------------------------------------------------------------
 
     def test_board_shows_each_persons_best_ship_and_ties_go_earlier(self):
-        bob = RSVP.objects.create(hackatime_connected_at=timezone.now(), email="b@example.com", name="Bob Builder", hca_id="ident!b", signed_in_at=timezone.now())
+        bob = RSVP.objects.create(hackatime_connected_at=timezone.now(), display_name="Bob", email="b@example.com", name="Bob Builder", hca_id="ident!b", signed_in_at=timezone.now())
         make_ship(self.rsvp, status=Ship.SCORED, public_score=0.70, private_score=0.60)
         best = make_ship(self.rsvp, status=Ship.SCORED, public_score=0.65, private_score=0.75)
         make_ship(bob, status=Ship.SCORED, public_score=0.65, private_score=0.62)
@@ -442,7 +459,7 @@ class ReviewFixes(TestCase):
         mallory = {"sub": "ident!m", "name": "Mal Lory", "email": "mal@example.com", "slack_id": ""}
         with mock.patch("rsvp.hackclub.redirect_to_signin", return_value=HttpResponseRedirect("/signin")):
             self.client.post("/rsvp/", {"email": "never@example.com"})
-        with mock.patch("rsvp.hackclub.finish_signin", return_value=mallory), mock.patch("rsvp.slack.log_signup"):
+        with mock.patch("rsvp.hackclub.finish_signin", return_value=mallory):
             self.client.get("/auth/callback/?code=x&state=y")
         stranger.refresh_from_db()
         self.assertIsNone(stranger.hca_id)
@@ -474,3 +491,33 @@ class ReviewFixes(TestCase):
             self.assertContains(self.client.get("/competitions/hour-detective/submit/"), "Shipping is invite-only on this test site.")
         with override_settings(SHIP_ONLY={"victim@example.com"}):
             self.assertNotContains(self.client.get("/competitions/hour-detective/submit/"), "invite-only")
+
+
+class RandomIds(TestCase):
+    """Ship ids are random, so nobody can walk through ships by counting. Newest and oldest go by `created`."""
+
+    def setUp(self):
+        self.ada = RSVP.objects.create(email="ada@example.com", hca_id="ident!ada", signed_in_at=timezone.now())
+
+    def test_a_new_ship_gets_a_random_10_digit_id(self):
+        first, second = make_ship(self.ada), make_ship(self.ada)
+        self.assertEqual([len(str(first.pk)), len(str(second.pk))], [10, 10])
+        self.assertNotEqual(second.pk, first.pk + 1)
+
+    def test_a_taken_id_is_drawn_again(self):
+        taken = make_ship(self.ada)
+        with mock.patch("competitions.models._ship_id", return_value=1_234_567_890):
+            ship = make_ship(self.ada, id=taken.pk)
+        self.assertEqual((ship.pk, Ship.objects.count()), (1_234_567_890, 2))
+
+    def test_the_pages_work_and_the_next_number_is_nothing(self):
+        ship = make_ship(self.ada, status=Ship.SCORED, public_score=0.5)
+        self.assertContains(self.client.get(f"/ships/{ship.pk}/"), f"Ship #{ship.pk}")
+        self.assertEqual(self.client.get(f"/ships/{ship.pk}/screenshot/").content, PNG)
+        self.assertEqual(self.client.get(f"/ships/{ship.pk + 1}/").status_code, 404)
+
+    def test_the_oldest_queued_ship_runs_first_whatever_its_id(self):
+        make_key()
+        older = make_ship(self.ada, id=9_999_999_999, created=timezone.now() - timedelta(minutes=5))
+        make_ship(self.ada, id=1_000_000_000)
+        self.assertEqual(ships.claim("worker").pk, older.pk)

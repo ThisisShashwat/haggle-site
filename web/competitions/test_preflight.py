@@ -27,7 +27,7 @@ class Pressing(TestCase):
         week = mock.patch.object(haggle, "WEEK_1", week_around_now())
         week.start()
         self.addCleanup(week.stop)
-        self.rsvp = RSVP.objects.create(hackatime_connected_at=timezone.now(), email="a@example.com", name="Ada Lovelace", hca_id="ident!a", slack_id="U0ADA",
+        self.rsvp = RSVP.objects.create(hackatime_connected_at=timezone.now(), display_name="Ada", email="a@example.com", name="Ada Lovelace", hca_id="ident!a", slack_id="U0ADA",
                                         signed_in_at=timezone.now(), ysws_eligible=True)
         session = self.client.session
         session[identity.KEY], session["me"] = self.rsvp.pk, {"name": "Ada", "number": 1}
@@ -38,13 +38,13 @@ class Pressing(TestCase):
         cache.clear()
 
     def form(self, **changes):
-        data = {"repo_url": "https://github.com/ada/hour-detective", "display_name": "ada", "description": "A gradient boosted model on log hours, tuned with five fold cross validation and a few features.",
+        data = {"repo_url": "https://github.com/ada/hour-detective", "description": "A gradient boosted model on log hours, tuned with five fold cross validation and a few features.",
                 "screenshot": SimpleUploadedFile("shot.png", PNG, "image/png"), "hackatime_project": "hour-detective", "lapse": ""}
         return data | changes
 
     def ship(self, **changes):
         response = self.client.post(URL, self.form(**changes))
-        ship = Ship.objects.filter(rsvp=self.rsvp).order_by("-pk").first()
+        ship = Ship.objects.filter(rsvp=self.rsvp).order_by("-created").first()
         self.assertRedirects(response, f"/ships/{ship.pk}/", fetch_redirect_response=False)
         return ship
 
@@ -63,7 +63,11 @@ class PressShip(Pressing):
         self.assertEqual(ship.commits_since, 4)
         self.assertTrue(ship.predict_sha and "read_csv" in ship.predict_py)
         self.assertEqual([f for f in ship.findings if f["code"] not in ("lapse_minutes",)], [])
-        self.staff.assert_not_called()
+        text = self.staff.call_args.args[0]  # one line for staff on every ship (Shashwat, 2026-11-24), no alerts on it
+        self.assertEqual(self.staff.call_count, 1)
+        self.assertIn(":ship: Shipped:", text)
+        self.assertIn("`ada/hour-detective`, 3.0 h on Hackatime.", text)
+        self.assertNotIn("Flagged", text)
 
     def test_a_missing_repo_is_a_blocker_and_uses_no_ship(self):
         testing.offline(self, snap=testing.snapshot(status="missing", commit="", tree=[], files={}))
@@ -189,7 +193,7 @@ class Running(TestCase):
         week = mock.patch.object(haggle, "WEEK_1", week_around_now())
         week.start()
         self.addCleanup(week.stop)
-        self.rsvp = RSVP.objects.create(hackatime_connected_at=timezone.now(), email="a@example.com", name="Ada Lovelace", hca_id="ident!a", slack_id="U0ADA", signed_in_at=timezone.now())
+        self.rsvp = RSVP.objects.create(hackatime_connected_at=timezone.now(), display_name="Ada", email="a@example.com", name="Ada Lovelace", hca_id="ident!a", slack_id="U0ADA", signed_in_at=timezone.now())
         self.staff = mock.patch.object(slack, "post_staff").start()
         self.dm = mock.patch.object(slack, "dm").start()
         self.addCleanup(mock.patch.stopall)
@@ -411,6 +415,7 @@ class TestServer(Pressing):
         make_ship(other, status=Ship.SCORED, repo_id=101, public_score=0.7)
         ship = self.ship()
         text = self.staff.call_args.args[0]
-        self.assertTrue(text.startswith("[test server] Flagged:"))
+        self.assertTrue(text.startswith("[test server] :ship: Shipped:"))
+        self.assertIn("Flagged:", text)
         self.assertIn(f"<https://haggle.example.test/ships/{ship.pk}/|", text)
 

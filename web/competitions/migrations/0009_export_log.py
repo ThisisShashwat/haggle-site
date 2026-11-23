@@ -7,7 +7,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('competitions', '0007_several_hackatime_projects'),
+        ('competitions', '0008_random_ship_ids'),
     ]
 
     operations = [

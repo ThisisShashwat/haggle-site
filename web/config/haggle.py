@@ -53,7 +53,7 @@ AI_MODEL = "anthropic/claude-haiku-5.5"
 # (name, base URL, model); the key is <NAME>_API_KEY in .env, and one without a key is skipped. docs/19-ship-checks.md.
 AI_FALLBACKS = (
     ("horizon", "https://horizon-api.dino.icu/v1", "deepseek/deepseek-v4.1-flash"),
-    ("kavyansh", "https://ai.kavyansh.org/v1", "claude-sonnet-4-5"),
+    ("kavyansh", "https://ai.kavyansh.org/v1", "claude-haiku-5-5"),  # tested 2026-11-24: schema and images, about 3 s
     ("devansh", "https://llm.devanshx.com/v1", "deepseek/deepseek-v4.1-flash"),  # tested 2026-11-24: schema and images, under 2 s
     ("devansh", "https://llm.devanshx.com/v1", "google/gemini-3.5-flash"),  # the same service's other working model, about 3 s
 )

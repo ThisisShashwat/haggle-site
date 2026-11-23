@@ -54,6 +54,33 @@ class Outbound(SimpleTestCase):
         self.assertIsNone(outbound.json_of(Reply(body=None)))
 
 
+class HackatimeToken(SimpleTestCase):
+    """With the person's own token (they connected Hackatime): their hours even when public stats are off."""
+
+    def test_each_project_s_window_is_asked_with_start_and_end_and_trust_comes_from_me(self):
+        replies = [Reply(body={"projects": [{"name": "haggle", "total_seconds": 3600}]}),
+                   Reply(body={"projects": [{"name": "site", "total_seconds": 1800}]}),
+                   Reply(body={"id": 7, "trust_factor": {"trust_level": "green"}})]
+        with answer(*replies) as call:
+            stats = hackatime.total("U0ADA", {"haggle": START, "site": END}, END, token="tok")
+        self.assertEqual((stats.status, stats.seconds, stats.trust), ("ok", 5400, "green"))
+        (method, url), kwargs = call.call_args_list[0]
+        self.assertEqual(url, "https://hackatime.hackclub.com/api/v1/authenticated/projects")
+        self.assertEqual(kwargs["params"], {"start": "2026-11-20T00:00:00Z", "end": "2026-11-29T23:59:00Z", "projects": "haggle"})
+        self.assertEqual(kwargs["headers"], {"Authorization": "Bearer tok"})
+
+    def test_a_token_that_fails_falls_back_to_the_public_stats(self):
+        with answer(Reply(401), Reply(body={"total_seconds": 7200})) as call:
+            stats = hackatime.total("U0ADA", {"haggle": START}, END, token="revoked")
+        self.assertEqual((stats.status, stats.seconds), ("ok", 7200))
+        self.assertIn("/users/U0ADA/stats", call.call_args_list[1].args[1])
+
+    def test_the_picker_lists_projects_from_the_token_most_first(self):
+        body = {"projects": [{"name": "a", "total_seconds": 60}, {"name": "b", "total_seconds": 600}, {"name": "x", "total_seconds": True}]}
+        with answer(Reply(body=body)):
+            self.assertEqual(hackatime.projects("", START, END, token="tok"), [("b", 600.0), ("a", 60.0)])
+
+
 class Hackatime(SimpleTestCase):
     def ask(self, *replies, projects=("haggle",)):
         with answer(*replies) as call:

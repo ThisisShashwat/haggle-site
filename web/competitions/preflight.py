@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from django.db import transaction
 from django.utils import timezone
 
+from rsvp import hackatime_link
 from rsvp.models import RSVP
 
 from . import ai, github, hackatime, issues, lapse, notify, rules, ships
@@ -198,9 +199,9 @@ def _windows(ship, competition):
 
 
 def _outside(ship, snap, previous, windows, commits_since):
-    slack_id, now = ship.rsvp.slack_id, timezone.now()
+    slack_id, token, now = ship.rsvp.slack_id, hackatime_link.token_of(ship.rsvp), timezone.now()
     with ThreadPoolExecutor() as pool:
-        stats = pool.submit(hackatime.total, slack_id, windows, now) if slack_id else None
+        stats = pool.submit(hackatime.total, slack_id, windows, now, token) if slack_id or token else None
         if previous and previous.commit and snap.full_name:
             work = pool.submit(github.compare, snap.full_name, previous.commit, snap.commit)
         elif snap.commit and snap.full_name:

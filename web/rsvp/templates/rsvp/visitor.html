@@ -1,11 +1,11 @@
-{% extends "base.html" %}
+{% extends "staff/base.html" %}
 
 {% block title %}Visitor{% endblock %}
 
-{% block content %}
-<section class="pt-8">
-  <a href="{% url 'dashboard' %}" class="btn btn-ghost btn-sm -ml-3">{% icon "right-caret" "size-4 rotate-180" %} Dashboard</a>
-  <h1 class="mt-2 text-3xl font-bold">{% if rsvp.name %}{{ rsvp.name }}{% else %}Visitor <span class="font-normal text-base-content/50">{{ visitor.id|truncatechars:9 }}</span>{% endif %}</h1>
+{% block panel %}
+<section>
+  <a href="{% url 'people' %}" class="btn btn-ghost btn-sm -ml-3">{% icon "right-caret" "size-4 rotate-180" %} People</a>
+  <h2 class="mt-2 text-3xl font-bold">{% if rsvp.name %}{{ rsvp.name }}{% else %}Visitor <span class="font-normal text-base-content/50">{{ visitor.id|truncatechars:9 }}</span>{% endif %}</h2>
 </section>
 
 <section class="mt-6 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
