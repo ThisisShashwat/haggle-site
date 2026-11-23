@@ -39,7 +39,8 @@ class Pressing(TestCase):
 
     def form(self, **changes):
         data = {"repo_url": "https://github.com/ada/hour-detective", "description": "A gradient boosted model on log hours, tuned with five fold cross validation and a few features.",
-                "screenshot": SimpleUploadedFile("shot.png", PNG, "image/png"), "hackatime_project": "hour-detective", "lapse": ""}
+                "screenshot": SimpleUploadedFile("shot.png", PNG, "image/png"), "hackatime_project": "hour-detective", "lapse": "",
+                "changes": "Trained on log hours and added two features."}  # only kept from a week's second ship on
         return data | changes
 
     def ship(self, **changes):
@@ -183,6 +184,77 @@ class PressShip(Pressing):
     def test_no_time_on_a_first_ship_names_the_project(self):
         testing.offline(self, seconds=0)
         self.assertIn({"code": "hackatime_no_project", "by": "rule", "project": "hour-detective"}, self.ship().findings)
+
+
+@override_settings(RUNNER_TOKEN=TOKEN, AI_API_KEY="")
+class FirstShipMinimum(Pressing):
+    """A person's first ship of the week needs 30 minutes on Hackatime; later ships that week need none."""
+
+    def test_a_first_ship_under_30_minutes_is_blocked_and_says_how_much_there_is(self):
+        testing.offline(self, seconds=15 * 60 - 1)  # per project: 29 min 58 s in all
+        with override_settings(AI_API_KEY="key"), mock.patch.object(ai, "review") as review:
+            ship = self.ship(hackatime_project="haggle, site")
+        self.assertEqual(ship.status, Ship.DRAFT)
+        self.assertIn({"code": "first_ship_short", "by": "rule", "minutes": 29, "projects": "haggle, site"}, ship.findings)
+        review.assert_not_called()  # no AI credits on a draft that can't ship
+        page = self.client.get(f"/ships/{ship.pk}/")
+        self.assertContains(page, "Hackatime has 29 min on haggle, site this week. Your first ship of the week needs at least 30 min. Ships after it don&#x27;t.")
+        self.assertNotContains(page, "Ship anyway")
+        self.client.post(f"/ships/{ship.pk}/go/")
+        self.assertEqual(Ship.objects.get(pk=ship.pk).status, Ship.DRAFT)
+
+    def test_30_minutes_is_enough(self):
+        testing.offline(self, seconds=30 * 60)
+        self.assertEqual(self.ship().status, Ship.QUEUED)
+
+    def test_later_ships_that_week_need_no_minimum(self):
+        testing.offline(self, seconds=60)
+        make_ship(self.rsvp, status=Ship.FAILED, commit="c" * 40)  # any ship that isn't a draft was the first
+        ship = self.ship()
+        self.assertNotIn("first_ship_short", self.codes(ship))
+        self.assertEqual(ship.status, Ship.QUEUED)
+
+    def test_someone_elses_ship_or_another_weeks_doesnt_make_it_a_later_ship(self):
+        testing.offline(self, seconds=600)
+        make_ship(RSVP.objects.create(email="b@example.com", name="Bo", hca_id="ident!b"), status=Ship.SCORED, public_score=0.7)
+        Ship.objects.filter(pk=make_ship(self.rsvp, status=Ship.SCORED, public_score=0.7).pk).update(competition="another-week")
+        self.assertIn({"code": "first_ship_short", "by": "rule", "minutes": 10, "projects": "hour-detective"}, self.ship().findings)
+
+    def test_no_block_when_hackatime_couldnt_be_read(self):
+        for status, code in (("private", "hackatime_private"), ("unavailable", "hackatime_unknown")):
+            with self.subTest(status):
+                Ship.objects.all().delete()
+                testing.offline(self, seconds=0, hackatime_status=status)
+                ship = self.ship()
+                self.assertIn(code, self.codes(ship))
+                self.assertNotIn("first_ship_short", self.codes(ship))
+        Ship.objects.all().delete()
+        RSVP.objects.filter(pk=self.rsvp.pk).update(slack_id="")  # no Slack id and no token: Hackatime isn't asked at all
+        testing.offline(self, seconds=0)
+        self.assertEqual(self.codes(self.ship()), ["hackatime_no_slack"])
+
+
+@override_settings(RUNNER_TOKEN=TOKEN, AI_API_KEY="")
+class ProjectProgress(Pressing):
+    """The Ship tab shows each project (repo) of the week with its hours so far against the 2 a project needs."""
+
+    def test_each_project_shows_its_hours_against_the_2_hours(self):
+        shipped = {"status": Ship.SCORED, "public_score": 0.7}
+        make_ship(self.rsvp, repo_id=7, repo_url="https://github.com/ada/model", hackatime_seconds=3600, **shipped)
+        make_ship(self.rsvp, repo_id=7, repo_url="https://github.com/ada/model", hackatime_seconds=800, status=Ship.FAILED)  # 1.22 h in all
+        make_ship(self.rsvp, repo_id=8, repo_url="https://github.com/ada/big", hackatime_seconds=3 * 3600 + 360, **shipped)
+        make_ship(self.rsvp, repo_id=9, repo_url="https://github.com/ada/almost", hackatime_seconds=2 * 3600 - 1, **shipped)
+        make_ship(self.rsvp, repo_id=10, repo_url="https://github.com/ada/draft", hackatime_seconds=9000, status=Ship.DRAFT)
+        make_ship(RSVP.objects.create(email="b@example.com", name="Bo", hca_id="ident!b"), repo_id=11, repo_url="https://github.com/bo/theirs", hackatime_seconds=60, **shipped)
+        page = self.client.get(URL)
+        self.assertContains(page, "<b class=\"tabular-nums\">1.2 of 2 h</b>: needs 2 h by the end of the week to count", html=False)
+        self.assertContains(page, "3.1 h: counts")
+        self.assertContains(page, "1.9 of 2 h</b>")  # never rounded up to the minimum
+        self.assertNotContains(page, "ada/draft")
+        self.assertNotContains(page, "bo/theirs")
+
+    def test_no_ships_no_projects(self):
+        self.assertNotContains(self.client.get(URL), "Your projects")
 
 
 @override_settings(RUNNER_TOKEN=TOKEN, AI_API_KEY="")

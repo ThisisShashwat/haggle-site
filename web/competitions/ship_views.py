@@ -1,7 +1,7 @@
 """Pages about ships: the Ship tab (form and your ships), a ship's playable page, and its screenshot."""
 
 import logging
-from decimal import Decimal
+from decimal import ROUND_DOWN, Decimal
 
 from django.contrib import messages
 from django.core.cache import cache
@@ -18,7 +18,7 @@ from config import haggle
 from rsvp import hackatime_link, identity
 from rsvp.models import RSVP
 
-from . import catalog, hackatime, issues, preflight, scoring, ships, trials
+from . import catalog, hackatime, issues, preflight, projects, scoring, ships, trials
 from .forms import ShipForm
 from .models import AnswerKey, Ship, Trial
 from .views import competition_or_404, tab_context
@@ -67,17 +67,18 @@ def submit(request, slug):
     blocked = ships.why_not(me, competition)
     if _send_for_details(me, blocked):
         return _to_sign_in(competition)
-    form = ShipForm(request.POST or None, request.FILES or None)
+    mine = list(Ship.objects.filter(rsvp=me, competition=slug).exclude(status=Ship.DRAFT)
+                .defer("screenshot", "predictions", "log", "demo_log", "predict_py")[:20]) if me else []
+    form = ShipForm(request.POST or None, request.FILES or None, last=mine[0] if mine else None)  # their own latest ship
     if request.method == "POST" and not blocked and form.is_valid():
         ship, blocked = (None, TOO_MANY_CHECKS) if _too_many_checks(request) else ships.draft(me, competition, form.cleaned_data)
         if ship:
             return _checked(request, ship, competition)
-    mine = list(Ship.objects.filter(rsvp=me, competition=slug).exclude(status=Ship.DRAFT)
-                .defer("screenshot", "predictions", "log", "demo_log", "predict_py")[:20]) if me else []
     return render(request, "competitions/submit.html", tab_context(competition, "submit") | {
         "form": form, "blocked": blocked, "sign_in_again": blocked == ships.DETAILS_MISSING, "mine": mine, "person": me,
         "left_today": me and max(0, haggle.SUBMISSIONS_PER_DAY - ships.ships_today(me, competition)),
         "tracked": _tracked(me, competition) if me else None,
+        "my_projects": _progress(me, competition) if me else [], "min_hours": haggle.PROJECT_MIN_HOURS,
         "runner": {"python": haggle.RUNNER_PYTHON, "packages": haggle.RUNNER_PACKAGES, "minutes": haggle.RUN_MINUTES,
                    "install_minutes": haggle.INSTALL_MINUTES, "memory": haggle.RUN_MEMORY},
     })
@@ -182,6 +183,13 @@ def _tracked(me, competition):
     seconds = [s for s in Ship.objects.filter(rsvp=me, competition=competition.slug).exclude(status=Ship.DRAFT)
                .values_list("hackatime_seconds", flat=True) if s is not None]
     return (Decimal(sum(seconds)) / 3600).quantize(Decimal("0.1")) if seconds else None
+
+
+def _progress(me, competition):
+    """This person's projects this week with their Hackatime hours so far (to a tenth, never rounded up) and whether
+    each has the hours a project needs to count at review."""
+    return [{"repo_url": p.repo_url, "hours": (Decimal(p.seconds) / 3600).quantize(Decimal("0.1"), ROUND_DOWN), "counts": p.counts}
+            for p in projects.for_person(me, competition)]
 
 
 def _tryout(ship, competition):

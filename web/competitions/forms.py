@@ -1,4 +1,5 @@
 import re
+from functools import cached_property
 
 from django import forms
 
@@ -13,12 +14,36 @@ MAX_PROJECTS = 10
 IMAGE_TYPES = ((b"\x89PNG\r\n\x1a\n", "image/png"), (b"\xff\xd8\xff", "image/jpeg"))
 
 
+SAVED = ("repo_url", "description", "hackatime_project", "lapse")  # on a re-ship, filled from the last ship
+
+
 class ShipForm(forms.Form):
+    """The Ship tab's form. `last` is the person's own latest ship this week that isn't a draft: then the form starts
+    from its values, its screenshot is reused unless a new one is chosen, and they say what they did since. Every
+    field is still posted and checked; only the reused screenshot comes from the server."""
+
     repo_url = forms.URLField(max_length=200, assume_scheme="https")
     description = forms.CharField(widget=forms.Textarea(attrs={"rows": 4}), min_length=20, max_length=2000)
-    screenshot = forms.FileField()
+    screenshot = forms.FileField(required=False)
     hackatime_project = forms.CharField(max_length=300)
     lapse = forms.CharField(widget=forms.Textarea(attrs={"rows": 2}), max_length=2000, required=False)
+    changes = forms.CharField(widget=forms.Textarea(attrs={"rows": 3}), max_length=2000, required=False)
+
+    def __init__(self, *args, last=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.last = last
+        self.fields["screenshot"].required = last is None
+        self.fields["changes"].required = last is not None
+        if last:
+            self.initial = {name: getattr(last, name) for name in SAVED}
+
+    @cached_property
+    def frozen(self):
+        """Fields shown read-only, as last shipped: on a re-ship, each one still as saved and without an error."""
+        if self.last is None:
+            return set()
+        same = {name for name in SAVED if _same(self[name].value(), getattr(self.last, name)) and not self[name].errors}
+        return same | ({"screenshot"} if not self["screenshot"].errors else set())
 
     def clean_repo_url(self):
         url = self.cleaned_data["repo_url"].strip().removesuffix("/").removesuffix(".git")
@@ -27,8 +52,11 @@ class ShipForm(forms.Form):
         return url
 
     def clean_screenshot(self):
-        """(bytes, content type) of a PNG, JPEG or WebP no bigger than SCREENSHOT_MAX_MB."""
+        """(bytes, content type) of a PNG, JPEG or WebP no bigger than SCREENSHOT_MAX_MB. None chosen on a re-ship: the
+        last ship's own, never anyone else's."""
         upload = self.cleaned_data["screenshot"]
+        if not upload:
+            return bytes(self.last.screenshot), self.last.screenshot_type
         if upload.size > haggle.SCREENSHOT_MAX_MB * 2**20:
             raise forms.ValidationError(f"Keep the screenshot under {haggle.SCREENSHOT_MAX_MB} MB.")
         data = upload.read()
@@ -53,4 +81,13 @@ class ShipForm(forms.Form):
         if any(not link.startswith("https://") for link in links):
             raise forms.ValidationError("One https:// link per line.")
         return "\n".join(links)
+
+    def clean_changes(self):
+        """The week's first ship has nothing to compare with."""
+        return self.cleaned_data["changes"] if self.last else ""
+
+
+def _same(posted, saved):
+    """A posted value is the saved one, whatever line endings the browser sent."""
+    return str(posted or "").replace("\r\n", "\n").strip() == str(saved or "").strip()
 

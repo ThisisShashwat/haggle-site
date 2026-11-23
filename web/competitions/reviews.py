@@ -6,6 +6,8 @@ from decimal import Decimal, InvalidOperation
 
 from django.utils import timezone
 
+from config import haggle
+
 from . import projects
 from .models import Ship, WeekReview, hours_text
 
@@ -25,7 +27,8 @@ def decide(rsvp, competition, user, status, project_hours, note):
         raise Refused("Choose approve, ask for changes or reject.")
     if status != WeekReview.APPROVED and not note:
         raise Refused("Write a note so they know what to do.")
-    hours = _hours_by_project(project_hours, _keys(rsvp, competition), week_hours(competition))
+    mine = {project.key: project for project in projects.for_person(rsvp, competition)}
+    hours = _hours_by_project(project_hours, mine, week_hours(competition))
     review, _ = WeekReview.objects.update_or_create(rsvp=rsvp, competition=competition.slug, defaults={
         "status": status, "project_hours": hours, "note": note, "reviewed_at": timezone.now(), "reviewed_by": user})
     return review
@@ -42,19 +45,21 @@ def reject_held(ship):
         status=Ship.FAILED, error_code="held_rejected", error=HELD_REJECTED, finished_at=timezone.now()))
 
 
-def _keys(rsvp, competition):
-    return {project.key for project in projects.for_person(rsvp, competition)}
-
-
 def week_hours(competition):
     return int((competition.closes_at - competition.opens_at).total_seconds() // 3600)  # the whole week, awake or not
 
 
-def _hours_by_project(project_hours, keys, most):
-    unknown = set(project_hours) - keys
-    if unknown:
+def _hours_by_project(project_hours, mine, most):
+    """{project key: hours as text} from the form, for this person's projects (`mine`, by key). A project under
+    PROJECT_MIN_HOURS doesn't count: it may only get 0."""
+    if set(project_hours) - set(mine):
         raise Refused("That isn't one of their projects this week. Reload the page.")
-    return {key: hours_text(_hours(raw, most)) for key, raw in project_hours.items()}
+    hours = {key: _hours(raw, most) for key, raw in project_hours.items()}
+    short = next((mine[key] for key, value in hours.items() if value and not mine[key].counts), None)
+    if short:
+        raise Refused(f"{short.repo_url.removeprefix('https://github.com/')} has {hours_text(short.hours)} h this week. "
+                      f"A project needs {haggle.PROJECT_MIN_HOURS} h to count, so it gets no hours.")
+    return {key: hours_text(value) for key, value in hours.items()}
 
 
 def _hours(raw, most):

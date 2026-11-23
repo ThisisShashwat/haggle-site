@@ -73,6 +73,7 @@ CATALOG = {
     "hackatime_no_project": Issue(FIX, "Hackatime has no time on a project called {project}. Check the name."),
     "hackatime_unknown": Issue(TIP, "Hackatime didn't answer, so we'll check your hours later."),
     "hackatime_no_slack": Issue(TIP, "Your Hack Club account has no Slack id, so we can't read your Hackatime hours."),
+    "first_ship_short": Issue(BLOCK, f"Hackatime has {{minutes}} min on {{projects}} this week. Your first ship of the week needs at least {haggle.FIRST_SHIP_MINUTES} min. Ships after it don't."),
     "few_commits": Issue(TIP, "{hours} hours since your last ship and {commits} commits. The rules ask for a commit at least every 60 minutes of coding.", flag=True),
     "not_eligible": Issue(TIP, "Hack Club says you aren't verified or eligible yet. Sign in again once that's done.", flag=True),
 
