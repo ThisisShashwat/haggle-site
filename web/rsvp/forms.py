@@ -2,16 +2,26 @@ import re
 
 from django import forms
 
-NAME = re.compile(r"[\w .\-]{2,30}")
+from .models import RSVP
+
+NAME = re.compile(r"[A-Za-z0-9 ._-]{2,30}")  # ASCII only: Unicode lookalikes could pass for a top player or staff
 
 
 class NameForm(forms.Form):
-    """The name the leaderboard shows. Asked once, right after Hackatime connects; changed on the settings page."""
+    """The name the leaderboard shows. Asked once, right after Hackatime connects; changed on the settings page.
+    `person` is who is picking it: a name someone else already uses (case aside) is refused."""
 
     display_name = forms.CharField(max_length=30)
+
+    def __init__(self, *args, person=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.person = person
 
     def clean_display_name(self):
         name = " ".join(self.cleaned_data["display_name"].split())
         if not NAME.fullmatch(name):
             raise forms.ValidationError("2 to 30 letters, numbers, spaces, dots, dashes or underscores.")
+        others = RSVP.objects.exclude(pk=self.person.pk) if self.person else RSVP.objects.all()
+        if others.filter(display_name__iexact=name).exists():
+            raise forms.ValidationError("Someone already has that name. Pick another.")
         return name

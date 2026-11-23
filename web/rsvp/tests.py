@@ -511,6 +511,18 @@ class Onboarding(Connecting, TestCase):
         self.me.refresh_from_db()
         self.assertEqual(self.me.display_name, "")
 
+    def test_no_lookalike_and_no_one_else_s_name(self):
+        RSVP.objects.create(email="top@example.com", hca_id="ident!top", display_name="Grace Hopper")
+        for name in ("Аda", "Adа", "Ada​", "Adá", "grace  HOPPER", "Grace Hopper"):  # Cyrillic a, zero-width space
+            with self.subTest(name=name):
+                response = self.client.post("/name/?next=/competitions/", {"display_name": name})
+                self.assertEqual(response.status_code, 200)
+        self.me.refresh_from_db()
+        self.assertEqual(self.me.display_name, "")
+        self.assertContains(self.client.post("/settings/", {"display_name": "GRACE hopper"}), "Someone already has that name")
+        RSVP.objects.filter(pk=self.me.pk).update(display_name="Ada")
+        self.assertRedirects(self.client.post("/settings/", {"display_name": "ADA"}), "/settings/", fetch_redirect_response=False)  # your own, recased
+
     def test_the_name_step_only_goes_back_to_this_site(self):
         response = self.client.post("/name/?next=https://evil.example/", {"display_name": "Ada"})
         self.assertRedirects(response, "/", fetch_redirect_response=False)
