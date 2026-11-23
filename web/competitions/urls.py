@@ -31,7 +31,6 @@ urlpatterns = [
     path("guides/", views.guides, name="guides"),
     path("guides/<slug:slug>/", views.guide, name="guide"),
     path("privacy/", TemplateView.as_view(template_name="competitions/privacy.html"), name="privacy"),
-    path("credits/", TemplateView.as_view(template_name="competitions/credits.html"), name="credits"),
     path("leaderboard/", views.current_leaderboard, name="current_leaderboard"),
     path("competitions/", views.competition_list, name="competitions"),
     path("competitions/<slug:slug>/", views.detail, name="overview"),
