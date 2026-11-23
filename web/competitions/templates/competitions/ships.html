@@ -1,0 +1,50 @@
+{% extends "staff/base.html" %}
+
+{% block title %}Ships{% endblock %}
+
+{% block panel %}
+{% include "competitions/partials/week_bar.html" %}
+
+<div class="mt-4 flex flex-wrap items-center gap-3">
+  <div class="join flex-wrap">
+    <a href="{% querystring status=None page=None %}" class="btn join-item btn-sm {% if not status %}btn-primary{% endif %}">All</a>
+    {% for key, label in statuses %}<a href="{% querystring status=key page=None %}" class="btn join-item btn-sm {% if key == status %}btn-primary{% endif %}">{{ label }}</a>{% endfor %}
+  </div>
+  <span class="text-sm text-base-content/50">{{ page.paginator.count }} ship{{ page.paginator.count|pluralize }}</span>
+</div>
+
+<div class="mt-4 overflow-x-auto rounded-box border border-base-300">
+  <table class="table table-sm">
+    <thead><tr><th>Ship</th><th>Person</th><th>Repo</th><th>Shipped</th><th>Status</th><th class="text-right">Live {{ competition.metric.name }}</th><th>Flags</th><th></th></tr></thead>
+    <tbody>
+      {% for row in rows %}
+      {% with ship=row.ship %}
+      <tr class="align-top hover:bg-base-200">
+        <td class="whitespace-nowrap"><a href="{% url 'ship' ship.pk %}" class="link font-bold">#{{ ship.pk }}</a> <a href="{% url 'admin:competitions_ship_change' ship.pk %}" class="link text-xs text-base-content/50">admin</a></td>
+        <td>{% include "competitions/partials/person.html" with rsvp=ship.rsvp %}</td>
+        <td><a href="{{ ship.repo_url }}" target="_blank" rel="noopener noreferrer" class="link break-all">{{ ship.repo_url|cut:"https://github.com/" }}</a></td>
+        <td class="whitespace-nowrap text-base-content/60">{{ ship.created|date:"M j, H:i" }}</td>
+        <td class="whitespace-nowrap">
+          <c-staff-status :ship="ship" />
+          {% if ship.status == "held" %}{% include "competitions/partials/held_buttons.html" %}{% endif %}
+        </td>
+        <td class="whitespace-nowrap text-right tabular-nums">{% if ship.public_score is not None %}{{ ship.public_score|floatformat:4 }}{% else %}-{% endif %}</td>
+        <td>{% for n in row.flags %}<p class="flex items-start gap-2 py-0.5"><c-level :level="n.level" /><span>{{ n.text }}</span></p>{% empty %}<span class="text-base-content/40">-</span>{% endfor %}</td>
+        <td class="text-right"><a href="{% url 'review' ship.rsvp_id competition.slug %}" class="btn btn-sm btn-ghost">Review</a></td>
+      </tr>
+      {% endwith %}
+      {% empty %}
+      <tr><td colspan="8" class="text-base-content/50">No ships.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% if page.has_other_pages %}
+<div class="mt-4 flex items-center justify-center gap-3 text-sm">
+  {% if page.has_previous %}<a href="{% querystring page=page.previous_page_number %}" class="btn btn-sm">Newer</a>{% endif %}
+  <span class="text-base-content/60">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+  {% if page.has_next %}<a href="{% querystring page=page.next_page_number %}" class="btn btn-sm">Older</a>{% endif %}
+</div>
+{% endif %}
+{% endblock %}
