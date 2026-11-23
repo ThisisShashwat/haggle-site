@@ -17,7 +17,7 @@ from rsvp.models import RSVP
 from rsvp.views import _back_to, admin_only
 
 from . import catalog, issues, notify, projects, reviews, ysws
-from .models import ExportLog, Ship, WeekReview, hours_text
+from .models import Ship, WeekReview, hours_text
 
 
 @admin_only
@@ -82,13 +82,11 @@ def reject(request, pk):
 @require_POST
 @ratelimit(key="user", rate=haggle.RATE_LIMITS["ysws_export"], block=True)
 def export(request):
-    """The week's approved projects as a CSV for HQ, with names, birthdays and addresses (docs/20-pii.md). POST
-    with the CSRF token only, so no other site, link or prefetch can start a download. Every download is logged and
-    told to the staff channel before it is sent, so a stolen staff session can't take it quietly. Never on disk or cached."""
+    """The week's approved projects as a CSV, with no personal details beyond name and email: address, birthday and
+    the rest are never exportable by hand (Shashwat, 2026-11-24; docs/20-pii.md). POST with the CSRF token only, so no
+    other site, link or prefetch can start a download. Never on disk or cached."""
     competition = week_of(request)
     table = list(ysws.rows(competition))
-    ExportLog.objects.create(competition=competition.slug, by=f"{request.user.first_name} ({request.user.username})", rows=len(table))
-    notify.exported(request.user, competition, len(table))
     response = HttpResponse(ysws.text(table), content_type="text/csv; charset=utf-8")
     response["Content-Disposition"] = f'attachment; filename="haggle-{competition.slug}-approved.csv"'
     response["Cache-Control"] = "no-store"

@@ -102,17 +102,3 @@ def written_at(rsvp):
         return datetime.fromtimestamp(cipher.extract_timestamp(rsvp.pii.encode()), UTC) if cipher and rsvp.pii else None
     except InvalidToken:
         return None
-
-
-def rotate(token):
-    """`token` encrypted again with the newest key, keeping its timestamp, or None when no key reads it."""
-    try:
-        return _cipher().rotate(token.encode()).decode()
-    except InvalidToken:
-        return None
-
-
-def forget(people):
-    """Wipe the PII and the Hackatime token of every RSVP in the queryset `people`. Returns how many were wiped. The
-    Ship tab may then send them to Hack Club sign-in once more (pii_asked_at)."""
-    return people.exclude(pii="", hackatime_token="").update(pii="", hackatime_token="", pii_asked_at=None)

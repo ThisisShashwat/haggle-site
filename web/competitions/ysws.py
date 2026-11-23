@@ -1,8 +1,7 @@
-"""Approved weeks as rows for Hack Club HQ's "YSWS Project Submission" table in Unified, for the staff CSV download: one
-row per approved project, because each project is its own YSWS submission. The columns are that table's own (checked
-2026-11-24, docs/20-pii.md), then Slack ID for haggle's own Airtable. The rows carry names, birthdays and
-addresses, decrypted here and nowhere else (rsvp/pii.py), so only the staff export view may call this. Nothing is
-written to disk."""
+"""Approved weeks as rows for the staff CSV download, in the column names of Hack Club HQ's "YSWS Project Submission"
+table: one row per approved project, because each project is its own YSWS submission. Of the person's details only
+name and email: address, birthday and the rest are never exportable by hand (Shashwat, 2026-11-24). They stay
+encrypted (rsvp/pii.py) for the push to Airtable that will be written later. Nothing is written to disk."""
 
 import csv
 import io
@@ -11,10 +10,8 @@ from decimal import Decimal
 from urllib.parse import urlparse
 
 from django.urls import reverse
-from django.views.decorators.debug import sensitive_variables
 
 from config import haggle
-from rsvp import pii
 
 from . import projects
 from .models import WeekReview, hours_text, names
@@ -22,33 +19,27 @@ from .models import WeekReview, hours_text, names
 CENT = Decimal("0.01")
 COLUMNS = (
     "Code URL", "Playable URL", "First Name", "Last Name", "Email", "Screenshot", "Description", "GitHub Username",
-    "Address (Line 1)", "Address (Line 2)", "City", "State / Province", "Country", "ZIP / Postal Code", "Birthday",
     "Optional - Override Hours Spent", "Optional - Override Hours Spent Justification",
     "Justification - Hackatime Project Name(s) + Date Range(s)", "Justification - Submitter Hackatime ID",
     "Justification - Lapse Links", "Slack ID",
 )
-ADDRESS = {"Address (Line 1)": "address_line_1", "Address (Line 2)": "address_line_2", "City": "city",
-           "State / Province": "state", "Country": "country", "ZIP / Postal Code": "postal_code", "Birthday": "birthdate"}
 
 
 def rows(competition):
-    """A dict by column name for every approved project of the week with hours above 0, oldest decision first. Each
-    person's PII is decrypted once, here."""
+    """A dict by column name for every approved project of the week with hours above 0, oldest decision first."""
     approved = WeekReview.objects.filter(competition=competition.slug, status=WeekReview.APPROVED)
     for review in approved.select_related("rsvp").order_by("reviewed_at", "pk").iterator():
         mine = {project.key: project for project in projects.for_person(review.rsvp, competition)}
-        details = pii.read(review.rsvp)
         for key, hours in review.project_hours.items():
             if key in mine and Decimal(hours) > 0:
-                yield row(review, competition, mine[key], Decimal(hours), details)
+                yield row(review, competition, mine[key], Decimal(hours))
 
 
-@sensitive_variables()
-def row(review, competition, project, hours, details):
+def row(review, competition, project, hours):
     """One approved project as a dict by column name. The playable page is the project's best scored ship, the
     description and screenshot the latest ship's; a value we don't hold is blank, never made up."""
     person, ships = review.rsvp, [r.ship for r in project.rows]
-    first, last = (details["given_name"], details["family_name"]) if details["given_name"] else _split(person.name)
+    first, last = _split(person.name)
     return {
         "Code URL": project.repo_url,
         "Playable URL": _url("ship", project.best) if project.best else "",
@@ -57,8 +48,7 @@ def row(review, competition, project, hours, details):
         "Email": person.hca_email or person.email,
         "Screenshot": _url("ship_screenshot", ships[-1]),
         "Description": ships[-1].description,
-        "GitHub Username": details["github_username"] or urlparse(project.repo_url).path.strip("/").split("/")[0],
-        **{column: details[field] for column, field in ADDRESS.items()},
+        "GitHub Username": urlparse(project.repo_url).path.strip("/").split("/")[0],
         "Optional - Override Hours Spent": hours.quantize(CENT),
         "Optional - Override Hours Spent Justification": _justification(review, project, hours),
         "Justification - Hackatime Project Name(s) + Date Range(s)": _hackatime_ranges(ships, competition),
@@ -69,7 +59,7 @@ def row(review, competition, project, hours, details):
 
 
 def _split(name):
-    """First word and the rest, for people whose sign-in predates given_name and family_name."""
+    """Hack Club's one name field as first word and the rest."""
     first, _, last = name.strip().partition(" ")
     return first, last.strip()
 

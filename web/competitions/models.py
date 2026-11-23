@@ -183,24 +183,6 @@ class WeekReview(models.Model):
         return max(self.total_hours - haggle.WEEKLY_FEE_HOURS, 0) if self.status == self.APPROVED else None
 
 
-
-class ExportLog(models.Model):
-    """One download of the YSWS CSV for HQ, which holds names, birthdays and addresses (ysws.py): who, when, which
-    week, how many rows. Written before the file is sent; the site never edits or deletes it. Retention reads it to know
-    what HQ already has (forget_pii)."""
-
-    competition = models.CharField(max_length=50, db_index=True)
-    by = models.CharField(max_length=200)  # the staff account: name and Hack Club id
-    at = models.DateTimeField(default=timezone.now, db_index=True)
-    rows = models.PositiveIntegerField()
-
-    class Meta:
-        ordering = ["-at"]
-
-    def __str__(self):
-        return f"{self.by} exported {self.rows} rows of {self.competition}"
-
-
 def _trial_key():
     return secrets.token_urlsafe(16)
 

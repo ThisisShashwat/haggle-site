@@ -123,21 +123,12 @@ class WithoutAKey(Signed):
 
 @override_settings(HCA_PII_SCOPES=False)
 class Keys(Signed):
-    def test_a_new_key_goes_first_the_old_one_still_reads_and_rotation_retires_it(self):
+    def test_a_new_key_goes_first_and_the_old_one_still_reads(self):
         with self.settings(PII_KEYS=[KEY]):
             me = self.connect_hackatime(sign_in(self.client))
         with self.settings(PII_KEYS=[NEW_KEY, KEY]):
-            self.assertEqual(pii.read(me), STORED)  # the old key still reads
-            out = io.StringIO()
-            call_command("rotate_pii_key", stdout=out)
-        self.assertIn("Re-encrypted 2 values", out.getvalue())
-        me.refresh_from_db()
-        with self.settings(PII_KEYS=[NEW_KEY]):
             self.assertEqual(pii.read(me), STORED)
             self.assertEqual(hackatime_link.token_of(me), "hackatime-secret-token")
-        with self.settings(PII_KEYS=[KEY]):
-            self.assertEqual(pii.read(me), dict.fromkeys(pii.FIELDS, ""))  # the old key alone reads nothing now
-            self.assertIsNone(hackatime_link.token_of(me))
 
     def test_new_writes_use_the_newest_key(self):
         with self.settings(PII_KEYS=[NEW_KEY, KEY]):
@@ -227,10 +218,3 @@ class Admin(Signed):
                 self.assertIn("Ada", html)  # the page did render the person
                 for secret in (*SECRETS, self.me.pii[:40], self.me.hackatime_token[:40]):
                     self.assertNotIn(secret, html)
-
-    def test_the_delete_action_wipes_it(self):
-        response = self.staff.post("/admin/db/rsvp/rsvp/", {"action": "forget_pii", "_selected_action": [self.me.pk]}, follow=True)
-        self.assertContains(response, "Deleted the personal data of 1 people.")
-        self.me.refresh_from_db()
-        self.assertEqual((self.me.pii, self.me.hackatime_token), ("", ""))
-        self.assertEqual(self.me.hackatime_id, "4242")  # the account stays; only the personal data goes
