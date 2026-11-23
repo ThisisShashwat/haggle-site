@@ -138,7 +138,7 @@ def settings_page(request):
     if saved:
         messages.success(request, "Saved.")
         return redirect("settings")
-    return render(request, "rsvp/settings.html", {"form": form, "person": me, "slack_way": slack.way_in(me)})
+    return render(request, "rsvp/settings.html", {"nav": "settings", "form": form, "person": me, "slack_way": slack.way_in(me)})
 
 
 @require_POST
