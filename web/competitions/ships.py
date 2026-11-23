@@ -101,6 +101,12 @@ def draft(rsvp, competition, data):
         return ship, None
 
 
+def next_number(ship):
+    """The number for a ship being shipped: its owner's shipped ships this week, plus one. Call it holding the lock on
+    the owner's row (preflight.go), so two ships never get the same number."""
+    return Ship.objects.filter(rsvp=ship.rsvp_id, competition=ship.competition).exclude(status=Ship.DRAFT).count() + 1
+
+
 # A draft's pre-flight results, emptied whenever it is checked from a new form.
 FRESH_DRAFT = {"commit": "", "repo_id": None, "root_commit": "", "predict_sha": "", "predict_py": "", "findings": [],
                "ai_status": "", "checked_at": None, "hackatime_seconds": None, "commits_since": None, "lines_changed": None}
