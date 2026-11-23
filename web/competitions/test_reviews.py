@@ -361,13 +361,17 @@ class Export(Week):
         WeekReview.objects.filter(rsvp=self.bo).update(competition="another-week")
         self.assertEqual(len(self.table()), 1)
 
-    def test_a_project_without_a_scored_ship_has_no_playable_url_and_unknown_hours_say_so(self):
+    def test_a_project_under_2_hours_is_never_exported_even_if_approved_before_the_rule(self):
         ship(self.bo, 0, repo_id=30, status=Ship.QUEUED)
-        # decide gives no hours to a project without 2 known hours any more; a review saved before that still can
+        # decide gives no hours to a project without 2 known hours; a review saved before that rule still could
+        WeekReview.objects.create(competition=SLUG, rsvp=self.bo, status=WeekReview.APPROVED, project_hours={"30": "3"})
+        self.assertEqual(len(self.table()), 1)  # the header only
+
+    def test_a_project_without_a_scored_ship_has_no_playable_url(self):
+        ship(self.bo, 0, repo_id=30, status=Ship.QUEUED, hackatime_seconds=3 * 3600)
         WeekReview.objects.create(competition=SLUG, rsvp=self.bo, status=WeekReview.APPROVED, project_hours={"30": "3"})
         row = dict(zip(HEADER, self.table()[1]))
         self.assertEqual(row["Playable URL"], "")
-        self.assertEqual(row["Optional - Override Hours Spent Justification"], "Ships: 1. Hackatime hours: unknown. Approved hours: 3.")
 
     def test_a_cell_that_could_run_as_a_formula_gets_a_quote(self):
         Ship.objects.filter(pk=self.last.pk).update(description='=HYPERLINK("http://evil.example","x")')
