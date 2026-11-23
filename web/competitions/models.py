@@ -211,6 +211,7 @@ class Trial(models.Model):
     QUEUED, RUNNING, DONE, FAILED = "queued", "running", "done", "failed"
 
     ship = models.ForeignKey(Ship, on_delete=models.CASCADE, related_name="trials")
+    rsvp = models.ForeignKey(RSVP, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")  # who, if signed in: for the limits
     key = models.CharField(max_length=32, unique=True, default=_trial_key)  # in the status URL, so tries can't be listed
     rows = models.TextField()  # the visitor's test.csv, checked and capped
     status = models.CharField(max_length=10, default=QUEUED)

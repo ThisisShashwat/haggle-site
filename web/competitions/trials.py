@@ -2,8 +2,8 @@
 they upload as a CSV (the page uploads a chosen file, a sample, or what was edited in its editor). A runner
 (`vercel_worker.py trials`) runs predict.py on a fresh VM with no network, made from a snapshot of the ship's
 installed code (taken from a VM that never held any data), with the public train.csv and the visitor's rows as
-test.csv. Only numbers come back. Every try starts a paid VM, so tries are capped per visitor (in the view) and per
-day (here)."""
+test.csv. Only numbers come back. Every try starts a paid VM, so tries are capped per person or IP (in the view) and
+per day (here)."""
 
 import csv
 import io
@@ -99,11 +99,17 @@ def _csv(header, rows):
     return out.getvalue()
 
 
-def start(ship, rows):
-    """A queued try, unless the site's daily cap is spent."""
-    if Trial.objects.filter(created__gte=timezone.now() - timedelta(days=1)).count() >= haggle.TRIALS_PER_DAY:
+def start(ship, rows, rsvp=None):
+    """A queued try for `rsvp` (None: not signed in), unless a daily cap is spent: the site's, the half of it that
+    people who aren't signed in share (their limit is per IP, and IPs are cheap), or the person's own."""
+    today = Trial.objects.filter(created__gte=timezone.now() - timedelta(days=1))
+    if today.count() >= haggle.TRIALS_PER_DAY:
         raise scoring.Invalid("Live predictions are busy today. Try again tomorrow.")
-    return Trial.objects.create(ship=ship, rows=rows)
+    if rsvp is None and today.filter(rsvp__isnull=True).count() >= haggle.TRIALS_PER_DAY // 2:
+        raise scoring.Invalid("Today's tries for visitors are used up. Sign in to try.")
+    if rsvp is not None and today.filter(rsvp=rsvp).count() >= haggle.TRIALS_PER_PERSON:
+        raise scoring.Invalid(f"That's {haggle.TRIALS_PER_PERSON} tries today. Try again tomorrow.")
+    return Trial.objects.create(ship=ship, rows=rows, rsvp=rsvp)
 
 
 def status(trial):

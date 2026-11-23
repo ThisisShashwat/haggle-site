@@ -198,13 +198,14 @@ def try_ship(request, pk):
     competition = catalog.get(ship.competition)
     if competition is None or not trials.available(ship):
         raise Http404("No live predictions here")
-    if is_ratelimited(request, group="trial", key="ip", rate=haggle.TRIALS_PER_VISITOR, increment=True):
+    me = _me(request)
+    if is_ratelimited(request, group="trial", key=_person_key if me else "ip", rate=haggle.TRIALS_PER_VISITOR, increment=True):
         return JsonResponse({"error": "That's a lot of tries. Try again in an hour."}, status=429)
     try:
         upload = request.FILES.get("csv")
         if not upload:
             raise scoring.Invalid("Choose a CSV first.")
-        trial = trials.start(ship, trials.rows_from_upload(upload.read(haggle.TRIAL_BYTES + 1), competition))
+        trial = trials.start(ship, trials.rows_from_upload(upload.read(haggle.TRIAL_BYTES + 1), competition), me)
     except scoring.Invalid as problem:
         return JsonResponse({"error": str(problem)}, status=400)
     return JsonResponse({"url": reverse("trial", args=[trial.key])})

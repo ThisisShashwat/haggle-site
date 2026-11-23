@@ -11,6 +11,7 @@ from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from config import haggle
+from rsvp import identity
 from rsvp.models import RSVP
 
 from . import scoring, trials
@@ -120,6 +121,36 @@ class Trials(TestCase):
             answer = self.client.post(f"/ships/{self.ship.pk}/try/", {"csv": upload(MINE)})
         self.assertEqual(answer.status_code, 400)
         self.assertIn("busy today", answer.json()["error"])
+
+    def try_as(self, rsvp=None, ip="203.0.113.5"):
+        """One try from a fresh browser at `ip`, signed in as `rsvp` if given."""
+        self.client.logout()
+        if rsvp:
+            session = self.client.session
+            session[identity.KEY] = rsvp.pk
+            session.save()
+        return self.client.post(f"/ships/{self.ship.pk}/try/", {"csv": upload(MINE)}, REMOTE_ADDR=ip)
+
+    def test_a_signed_in_person_s_limit_follows_them_not_their_address(self):
+        for n in range(10):
+            self.assertEqual(self.try_as(self.ada, ip=f"198.51.100.{n}").status_code, 200)
+        self.assertEqual(self.try_as(self.ada, ip="198.51.100.99").status_code, 429)  # a new address doesn't help
+        bo = RSVP.objects.create(email="bo@example.com", hca_id="ident!bo", signed_in_at=timezone.now())
+        self.assertEqual(self.try_as(bo, ip="198.51.100.1").status_code, 200)  # nor does sharing one hurt
+        cache.clear()
+        with mock.patch.object(haggle, "TRIALS_PER_PERSON", 10):
+            answer = self.try_as(self.ada)
+        self.assertIn("10 tries today", answer.json()["error"])
+
+    def test_visitors_not_signed_in_share_half_the_day_s_tries(self):
+        with mock.patch.object(haggle, "TRIALS_PER_DAY", 6):
+            for n in range(3):
+                self.assertEqual(self.try_as(ip=f"198.51.100.{n}").status_code, 200)
+            answer = self.try_as(ip="198.51.100.50")
+            self.assertEqual(answer.status_code, 400)
+            self.assertIn("Sign in to try", answer.json()["error"])
+            self.assertEqual(self.try_as(self.ada).status_code, 200)  # the other half is for people signed in
+        self.assertEqual([t.rsvp_id for t in Trial.objects.order_by("created")], [None, None, None, self.ada.pk])
 
     def test_no_try_on_a_ship_that_doesn_t_offer_it(self):
         make_ship(self.ada, status=Ship.SCORED, repo_id=7)
