@@ -90,6 +90,7 @@ class Ship(models.Model):
     repo_id = models.BigIntegerField(null=True, blank=True, db_index=True)
     root_commit = models.CharField(max_length=40, blank=True, db_index=True)  # the first commit: links copies of one history
     predict_sha = models.CharField(max_length=64, blank=True, db_index=True)  # sha256 of predict.py at `commit`
+    predict_py = models.TextField(blank=True)  # predict.py at `commit`, first 30,000 characters: for the AI after a failed run, and staff
     findings = models.JSONField(default=list, blank=True)  # [{"code", "by", ...}], codes from issues.py
     ai_status = models.CharField(max_length=10, blank=True)  # ok, failed or off; "" before any AI call
     checked_at = models.DateTimeField(null=True, blank=True)

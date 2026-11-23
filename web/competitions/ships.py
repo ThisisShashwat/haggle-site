@@ -17,7 +17,7 @@ from django.utils import timezone
 from config import haggle
 from rsvp.models import RSVP
 
-from . import scoring
+from . import notify, results, scoring
 from .models import AnswerKey, Ship
 
 MAX_ATTEMPTS = 3  # a ship the runner loses this many times fails instead of going back in the queue
@@ -72,6 +72,33 @@ def why_not(rsvp, competition):
     return None
 
 
+def draft(rsvp, competition, data):
+    """This person's one draft for the week, made or replaced from a valid ShipForm, for the pre-flight checks
+    (preflight.py). A draft never counts toward the daily limit. Returns (ship, None), or (None, why not)."""
+    with transaction.atomic():
+        rsvp = RSVP.objects.select_for_update().get(pk=rsvp.pk)
+        reason = why_not(rsvp, competition)
+        if reason:
+            return None, reason
+        if rsvp.display_name != data["display_name"]:
+            rsvp.display_name = data["display_name"]
+            rsvp.save(update_fields=["display_name"])
+        ship = Ship.objects.filter(rsvp=rsvp, competition=competition.slug, status=Ship.DRAFT).first() or Ship(
+            rsvp=rsvp, competition=competition.slug, status=Ship.DRAFT)
+        screenshot, kind = data["screenshot"]
+        for field, value in {**FRESH_DRAFT, "repo_url": data["repo_url"], "description": data["description"],
+                             "screenshot": screenshot, "screenshot_type": kind, "hackatime_project": data["hackatime_project"],
+                             "lapse": data["lapse"], "created": timezone.now()}.items():
+            setattr(ship, field, value)
+        ship.save()
+        return ship, None
+
+
+# A draft's pre-flight results, emptied whenever it is checked from a new form.
+FRESH_DRAFT = {"commit": "", "repo_id": None, "root_commit": "", "predict_sha": "", "predict_py": "", "findings": [],
+               "ai_status": "", "checked_at": None, "hackatime_seconds": None, "commits_since": None, "lines_changed": None}
+
+
 def submit(rsvp, competition, data):
     """Queue a ship from a valid ShipForm's cleaned data and keep the leaderboard name they picked.
     Returns (ship, None), or (None, why not). The check and the insert hold a lock on the person's row, so
@@ -114,13 +141,15 @@ def claim(worker):
 
 
 def finish(ship, report, competition):
-    """Apply a runner's report (a dict) to a running ship: score its predictions, or record why it failed."""
+    """Apply a runner's report (a dict) to a running ship: score its predictions, or record why it failed. Then add
+    what the result tells us (results.py) and tell the person on Slack (notify.py)."""
     code = report.get("error") or ""
     commit = str(report.get("commit", ""))
     ship.commit = commit if COMMIT.fullmatch(commit) else ship.commit
     ship.seconds = _number(report.get("seconds"))
     ship.install_log = _text(report.get("install_log"))
     ship.log = _text(report.get("log"))
+    ship.demo_log = _text(report.get("demo_log"))  # only ever the demo run's output, never the hidden run's
     ship.finished_at = timezone.now()
     if code == "runner_error" and ship.attempts < MAX_ATTEMPTS:
         ship.status, ship.finished_at = Ship.QUEUED, None
@@ -135,7 +164,10 @@ def finish(ship, report, competition):
         else:
             ship.predictions = gzip.compress(str(report.get("predictions", "")).encode())
             rescore(ship, competition, save=False)
+    new = results.after_run(ship, report, competition)
+    ship.findings = [*ship.findings, *new]
     ship.save()
+    notify.finished(ship, new)
 
 
 def rescore(ship, competition, save=True):

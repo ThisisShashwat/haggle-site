@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
 {% block title %}{{ ship.rsvp.board_name }}'s {{ competition.title }} model{% endblock %}
-{% block head %}{% if not ship.finished %}<meta http-equiv="refresh" content="15">{% endif %}{% endblock %}
+{% block head %}{% if not ship.finished and ship.status != "draft" %}<meta http-equiv="refresh" content="15">{% endif %}{% endblock %}
 
 {% block content %}
 <header class="pt-6">
@@ -13,7 +13,23 @@
   <p class="mt-2 text-lg text-base-content/70">Ship #{{ ship.pk }}, {{ ship.created|date:"M j" }}. {{ competition.subtitle }}</p>
 </header>
 
-{% if ship.status == "scored" %}
+{% if ship.status == "draft" %}
+<section class="mt-6 max-w-3xl">
+  <h2 class="text-xl font-bold">{% if blocked %}Fix these before you can ship{% else %}Before you ship{% endif %}</h2>
+  <p class="mt-1 text-sm text-base-content/60">
+    {% if ship.commit %}We checked your repo at commit <a href="{{ ship.repo_url }}/tree/{{ ship.commit }}" class="link font-mono" rel="noopener nofollow ugc" target="_blank">{{ ship.short_commit }}</a>.{% endif %}
+    {% if ship.ai_status == "failed" %}The AI check didn't run this time; the plain checks did.{% endif %}
+  </p>
+  <c-checklist :items="checklist" />
+  <div class="mt-6 flex flex-wrap gap-3">
+    {% if not blocked %}<form method="post" action="{% url 'ship_go' ship.pk %}">{% csrf_token %}<button class="btn btn-primary">{% icon "cloud-upload" "size-5" %} {% if checklist %}Ship anyway{% else %}Ship it{% endif %}</button></form>{% endif %}
+    <form method="post" action="{% url 'ship_check' ship.pk %}">{% csrf_token %}<button class="btn">Check again</button></form>
+    <a href="{% url 'submit' competition.slug %}" class="btn btn-ghost">Change the form</a>
+  </div>
+  <p class="mt-3 text-sm text-base-content/60">Pushed a fix? Check again reads your repo's newest commit. Checking doesn't use up your ships; shipping does.</p>
+</section>
+
+{% elif ship.status == "scored" %}
 <div class="mt-6 flex flex-wrap gap-3">
   <div class="rounded-box border border-base-300 px-5 py-3">
     <p class="text-xs font-bold uppercase text-base-content/50">Live {{ competition.metric.name }}</p>
@@ -30,6 +46,12 @@
   {% icon "external" "size-4 text-primary" %} <b>Your playable link:</b>
   <code class="break-all">{{ site_url }}{% url 'ship' ship.pk %}</code>
 </div>
+{% endif %}
+{% if checklist %}
+<details class="mt-4 max-w-3xl">
+  <summary class="cursor-pointer text-sm font-bold">Notes from the checks ({{ checklist|length }})</summary>
+  <c-checklist :items="checklist" />
+</details>
 {% endif %}
 
 {% if projects %}
@@ -69,8 +91,15 @@
   {% icon "important-fill" "size-5" %}
   <div>{% if owner %}<p class="font-bold">This ship failed.</p><p>{{ ship.error }}</p>{% else %}<p>This ship didn't run.</p>{% endif %}</div>
 </div>
+{% if owner and checklist %}<div class="max-w-3xl"><c-checklist :items="checklist" /></div>{% endif %}
 {% if owner and ship.install_log and ship.error_code == "install_failed" %}
 <pre class="mt-4 max-h-96 max-w-3xl overflow-auto rounded-box bg-neutral p-4 text-xs text-neutral-content">{{ ship.install_log }}</pre>
+{% endif %}
+{% if owner and ship.demo_log %}
+<details class="mt-4 max-w-3xl">
+  <summary class="cursor-pointer text-sm font-bold">Output of the run on the 20 public projects</summary>
+  <pre class="mt-2 max-h-96 overflow-auto rounded-box bg-neutral p-4 text-xs text-neutral-content">{{ ship.demo_log }}</pre>
+</details>
 {% endif %}
 {% if owner %}<p class="mt-4"><a href="{% url 'submit' competition.slug %}" class="btn btn-primary">Ship again</a></p>{% endif %}
 

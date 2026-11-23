@@ -59,3 +59,29 @@ def log_signup(rsvp, number):
     except Exception as error:  # never let Slack break someone's sign-up
         log.warning("Slack sign-up log failed: %r", error)
 
+
+
+def dm(slack_id, text):
+    """A direct message from the bot (needs im:write). Never raises: Slack being down must not break scoring."""
+    _post(slack_id, text)
+
+
+def post_staff(text):
+    """A line in the private staff channel, SLACK_LOG_CHANNEL (#haggle-construction)."""
+    if settings.SLACK_LOG_CHANNEL:
+        _post(settings.SLACK_LOG_CHANNEL, text)
+
+
+def escape(text):
+    """Text from a participant, safe inside a Slack message (no links, mentions or formatting of their own)."""
+    return str(text).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def _post(channel, text):
+    client = _client()
+    if not (client and channel):
+        return
+    try:
+        client.chat_postMessage(channel=channel, text=text, unfurl_links=False, unfurl_media=False)
+    except Exception as error:
+        log.warning("Slack message failed: %r", error)

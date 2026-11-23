@@ -1,0 +1,117 @@
+"""The AI check (ai.py): only allowed codes, files and lines survive; it fails open; it never sends a hidden run."""
+
+import json
+from unittest import mock
+
+import requests
+from django.test import SimpleTestCase, override_settings
+
+from . import ai, catalog
+
+WEEK = catalog.get("hour-detective")
+PREDICT = "import pandas as pd\nmodel = load()\npd.DataFrame().to_csv('predictions.csv')\n"
+FILES = {"predict.py": PREDICT, "README.md": "Run python predict.py\n"}
+
+
+def _answer(findings):
+    response = mock.Mock(status_code=200)
+    response.raise_for_status = mock.Mock()
+    response.json.return_value = {"choices": [{"message": {"content": json.dumps({"findings": findings})}}]}
+    return response
+
+
+def _item(code, file="predict.py", line=2, kind="none", certain=False):
+    return {"code": code, "file": file, "line": line, "kind": kind, "certain": certain}
+
+
+def _review(found=(), screenshot=b"\x89PNG..."):
+    return ai.review(WEEK, FILES, [("predict.py", 80), ("README.md", 20)], "My model guesses hours.", screenshot, "image/png", list(found))
+
+
+@override_settings(AI_API_KEY="test-key", AI_BASE_URL="https://ai.example/proxy/v1")
+class Review(SimpleTestCase):
+    def test_keeps_allowed_codes_with_real_lines(self):
+        with mock.patch.object(ai.requests, "post", return_value=_answer([_item("log_not_reversed", line=3)])):
+            status, found = _review()
+        self.assertEqual((status, found), ("ok", [{"code": "log_not_reversed", "by": "ai", "file": "predict.py", "line": 3}]))
+
+    def test_drops_unknown_codes_files_lines_and_misplaced_codes(self):
+        answer = [_item("made_up"), _item("log_not_reversed", line=99), _item("log_not_reversed", file="secret.txt"),
+                  _item("log_not_reversed", file="README.md", line=1), _item("screenshot_private", file="predict.py"),
+                  _item("readme_thin", file="predict.py", line=1)]
+        with mock.patch.object(ai.requests, "post", return_value=_answer(answer)):
+            self.assertEqual(_review(), ("ok", []))
+
+    def test_description_and_screenshot_findings_have_no_line(self):
+        answer = [_item("description_unrelated", file="description", line=5), _item("screenshot_private", file="screenshot", line=0)]
+        with mock.patch.object(ai.requests, "post", return_value=_answer(answer)):
+            _, found = _review()
+        self.assertEqual([(f["code"], f["line"]) for f in found], [("description_unrelated", 0), ("screenshot_private", 0)])
+
+    def test_suspicious_code_keeps_kind_and_certainty_only_when_valid(self):
+        answer = [_item("suspicious_code", kind="mining", certain=True), _item("suspicious_code", kind="nonsense")]
+        with mock.patch.object(ai.requests, "post", return_value=_answer(answer)):
+            _, found = _review()
+        self.assertEqual(found, [{"code": "suspicious_code", "by": "ai", "file": "predict.py", "line": 2, "kind": "mining", "certain": True}])
+
+    def test_one_finding_per_code(self):
+        with mock.patch.object(ai.requests, "post", return_value=_answer([_item("not_a_model"), _item("not_a_model", line=1)])):
+            self.assertEqual(len(_review()[1]), 1)
+
+    def test_codes_the_rules_found_are_not_asked_again(self):
+        with mock.patch.object(ai.requests, "post", return_value=_answer([_item("readme_thin", file="README.md", line=1)])) as post:
+            _, found = _review(found=[{"code": "readme_thin", "by": "rule"}])
+        schema = post.call_args.kwargs["json"]["response_format"]["json_schema"]["schema"]
+        self.assertNotIn("readme_thin", schema["properties"]["findings"]["items"]["properties"]["code"]["enum"])
+        self.assertEqual(found, [])
+
+    def test_participant_text_sits_inside_nonce_markers(self):
+        with mock.patch.object(ai.requests, "post", return_value=_answer([])) as post:
+            _review()
+        body = post.call_args.kwargs["json"]
+        system = body["messages"][0]["content"]
+        nonce = system.split("nonce ")[1].split()[0]
+        texts = [p["text"] for p in body["messages"][1]["content"] if p["type"] == "text"]
+        self.assertTrue(any(f"<<<{nonce} BEGIN predict.py>>>" in t and "2| model = load()" in t for t in texts))
+        self.assertTrue(any(f"<<<{nonce} BEGIN description>>>" in t for t in texts))
+        self.assertEqual(body["messages"][1]["content"][-1]["type"], "image_url")
+
+    def test_fails_open(self):
+        for problem in (requests.Timeout("slow"), requests.HTTPError("402"), ValueError("not json")):
+            with mock.patch.object(ai.requests, "post", side_effect=problem):
+                self.assertEqual(_review(), ("failed", []))
+        broken = mock.Mock(raise_for_status=mock.Mock(), json=mock.Mock(return_value={"choices": []}))
+        with mock.patch.object(ai.requests, "post", return_value=broken):
+            self.assertEqual(_review(), ("failed", []))
+
+    def test_answers_that_are_not_lists_give_nothing(self):
+        for content in ({"findings": "all good"}, {"other": []}, []):
+            response = _answer([])
+            response.json.return_value = {"choices": [{"message": {"content": json.dumps(content)}}]}
+            with mock.patch.object(ai.requests, "post", return_value=response):
+                self.assertEqual(_review(), ("ok", []))
+
+
+class Off(SimpleTestCase):
+    @override_settings(AI_API_KEY="")
+    def test_no_key_means_off_and_no_call(self):
+        with mock.patch.object(ai.requests, "post") as post:
+            self.assertEqual(_review(), ("off", []))
+        post.assert_not_called()
+
+
+@override_settings(AI_API_KEY="test-key")
+class Explain(SimpleTestCase):
+    def test_reads_demo_output_and_pip_log_only(self):
+        with mock.patch.object(ai.requests, "post", return_value=_answer([_item("crash_missing_column", line=2)])) as post:
+            status, found = ai.explain(WEEK, PREDICT, "Traceback...\nKeyError: 'log_hours'", "", "crashed", [])
+        self.assertEqual((status, [f["code"] for f in found]), ("ok", ["crash_missing_column"]))
+        sent = json.dumps(post.call_args.kwargs["json"])
+        self.assertIn("demo run output", sent)
+        self.assertNotIn("hidden run", sent)
+
+    def test_pip_codes_must_point_at_pip_output(self):
+        answer = [_item("pip_no_package", file="predict.py", line=1), _item("pip_conflict", file="pip output", line=1)]
+        with mock.patch.object(ai.requests, "post", return_value=_answer(answer)):
+            _, found = ai.explain(WEEK, PREDICT, "", "ERROR: ResolutionImpossible\n", "install_failed", [])
+        self.assertEqual([f["code"] for f in found], ["pip_conflict"])

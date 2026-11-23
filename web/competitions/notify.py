@@ -1,0 +1,67 @@
+"""Slack messages about ships (docs/19-ship-checks.md). The person gets a DM when their ship is scored or fails, so
+nobody has to wait on the page. Staff get a line in #haggle-construction for a held ship and for every finding
+marked as an alert. Messages are our own words and numbers; anything from a participant is escaped for Slack, and
+nothing about hidden rows ever goes out."""
+
+from django.urls import reverse
+from django.utils import timezone
+
+from config import haggle
+from rsvp import slack
+
+from . import catalog, issues, leaderboard
+from .models import Ship
+
+
+def shipped(ship):
+    """When a ship enters the queue: tell staff if it's held, or if its checks raised alerts."""
+    if ship.status == Ship.HELD:
+        slack.post_staff(f":rotating_light: Held for a person: {_who(ship)}. {_texts(_held(ship))} "
+                         f"They see it as queued. <{_url(reverse('reviews'))}|Release or reject>")
+    elif issues.alerts(ship.findings):
+        _alert(ship, issues.alerts(ship.findings))
+
+
+def finished(ship, new_findings):
+    """After the run: one DM to the owner, and staff alerts for anything new."""
+    if ship.notified_at is None and ship.finished and ship.rsvp.slack_id:
+        slack.dm(ship.rsvp.slack_id, _result(ship))
+        Ship.objects.filter(pk=ship.pk).update(notified_at=timezone.now())
+    if issues.alerts(new_findings):
+        _alert(ship, issues.alerts(new_findings))
+
+
+def _result(ship):
+    competition = catalog.get(ship.competition)
+    link = f"<{_url(reverse('ship', args=[ship.pk]))}|"
+    if ship.status == Ship.FAILED:
+        return f"Your ship #{ship.pk} for {competition.title} didn't run. {slack.escape(ship.error)} {link}See what to fix>"
+    text = (f"Your ship #{ship.pk} for {competition.title} is scored: {ship.public_score:.4f} live "
+            f"{competition.metric.name} ({'higher' if competition.metric.higher_is_better else 'lower'} is better).")
+    best = leaderboard.best_ship(competition, ship.rsvp)
+    entry = best and next((e for e in leaderboard.standings(competition, "public") if e.ship_id == best.pk), None)
+    if entry and entry.ship_id == ship.pk:
+        text += f" You're #{entry.rank} on the live board."
+    elif entry:
+        text += f" Your best is still ship #{entry.ship_id}, #{entry.rank} on the live board."
+    return f"{text} {link}Play against your model>"
+
+
+def _alert(ship, findings):
+    slack.post_staff(f"Flagged: {_who(ship)}. {_texts(findings)} <{_url(reverse('reviews'))}|Reviews>")
+
+
+def _held(ship):
+    return [f for f in ship.findings if f["code"] == "suspicious_code" and f.get("certain")]
+
+
+def _who(ship):
+    return f"<{_url(reverse('ship', args=[ship.pk]))}|ship #{ship.pk}> by {slack.escape(ship.rsvp.name or ship.rsvp.board_name)}"
+
+
+def _texts(findings):
+    return " ".join(slack.escape(issues.text(f)) for f in findings)
+
+
+def _url(path):
+    return haggle.SITE_URL + path

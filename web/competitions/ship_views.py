@@ -1,14 +1,16 @@
 """Pages about ships: the Ship tab (form and your ships), a ship's playable page, and its screenshot."""
 
+from django.contrib import messages
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from django.views.decorators.http import require_GET
+from django.views.decorators.http import require_GET, require_POST
+from django_ratelimit.core import is_ratelimited
 from django_ratelimit.decorators import ratelimit
 
 from config import haggle
 from rsvp import identity
 
-from . import catalog, scoring, ships
+from . import catalog, issues, preflight, scoring, ships
 from .forms import ShipForm
 from .models import AnswerKey, Ship
 from .views import competition_or_404, tab_context
@@ -18,6 +20,21 @@ def _me(request):
     return identity.signed_in(request)
 
 
+def _person_key(group, request):
+    """Pre-flight checks are limited per person (each reads GitHub and may call the AI)."""
+    me = _me(request)
+    return f"rsvp:{me.pk}" if me else request.META.get("REMOTE_ADDR", "")
+
+
+def _too_many_checks(request):
+    """Counts one pre-flight against the person's daily limit; True once they're over it. Only real checks count,
+    not a form sent back with a typo."""
+    return is_ratelimited(request, group="preflight", key=_person_key, rate=f"{haggle.PREFLIGHTS_PER_DAY}/d", increment=True)
+
+
+TOO_MANY_CHECKS = f"That's {haggle.PREFLIGHTS_PER_DAY} checks today. More at midnight UTC."
+
+
 @ratelimit(key="ip", rate="20/m", method="POST", block=True)
 def submit(request, slug):
     competition = competition_or_404(slug)
@@ -25,10 +42,11 @@ def submit(request, slug):
     blocked = ships.why_not(me, competition)
     form = ShipForm(request.POST or None, request.FILES or None, initial={"display_name": me.board_name if me else ""})
     if request.method == "POST" and not blocked and form.is_valid():
-        ship, blocked = ships.submit(me, competition, form.cleaned_data)
+        ship, blocked = (None, TOO_MANY_CHECKS) if _too_many_checks(request) else ships.draft(me, competition, form.cleaned_data)
         if ship:
-            return redirect("ship", pk=ship.pk)
-    mine = list(Ship.objects.filter(rsvp=me, competition=slug).defer("screenshot", "predictions", "log")[:20]) if me else []
+            return _checked(request, preflight.check(ship, competition), competition)
+    mine = list(Ship.objects.filter(rsvp=me, competition=slug).exclude(status=Ship.DRAFT)
+                .defer("screenshot", "predictions", "log", "demo_log", "predict_py")[:20]) if me else []
     return render(request, "competitions/submit.html", tab_context(competition, "submit") | {
         "form": form, "blocked": blocked, "mine": mine,
         "left_today": me and max(0, haggle.SUBMISSIONS_PER_DAY - ships.ships_today(me, competition)),
@@ -38,17 +56,60 @@ def submit(request, slug):
 
 
 def ship(request, pk):
-    """A ship's own page: its playable URL. Anyone can open it; only the person who shipped sees why one failed."""
-    ship = get_object_or_404(Ship.objects.select_related("rsvp").defer("predictions", "log", "screenshot"), pk=pk)
+    """A ship's own page: its playable URL. Anyone can open it; only the person who shipped sees why one failed, the
+    checks, and a draft at all."""
+    ship = get_object_or_404(Ship.objects.select_related("rsvp").defer("predictions", "log", "screenshot", "predict_py"), pk=pk)
     competition = catalog.get(ship.competition)
-    if competition is None:
-        raise Http404("No such competition")
+    owner = getattr(_me(request), "pk", None) == ship.rsvp_id
+    if competition is None or (ship.status == Ship.DRAFT and not owner):
+        raise Http404("No such ship")
     return render(request, "competitions/ship.html", {
-        "nav": "competitions", "competition": competition, "ship": ship,
-        "owner": getattr(_me(request), "pk", None) == ship.rsvp_id,
+        "nav": "competitions", "competition": competition, "ship": ship, "owner": owner,
         "final": competition.status == "finished",
         "projects": _demo_projects(ship, competition) if ship.status == Ship.SCORED else [],
+        "checklist": [{"level": issues.issue(f).level, "text": issues.text(f)} for f in issues.for_person(ship.findings)] if owner else [],
+        "blocked": issues.blocked(ship.findings),
     })
+
+
+@require_POST
+def go(request, pk):
+    """Ship a checked draft (the "Ship it" or "Ship anyway" button)."""
+    ship = _own_draft(request, pk)
+    reason = preflight.go(ship, catalog.get(ship.competition))
+    if reason:
+        messages.error(request, reason)
+    return redirect("ship", pk=ship.pk)
+
+
+@require_POST
+def check_again(request, pk):
+    """Run the checks again on the draft, at the repo's newest commit (after the person pushed a fix)."""
+    ship = _own_draft(request, pk)
+    competition = catalog.get(ship.competition)
+    reason = ships.why_not(ship.rsvp, competition) or (_too_many_checks(request) and TOO_MANY_CHECKS)
+    if reason:
+        messages.error(request, reason)
+        return redirect("ship", pk=ship.pk)
+    for field, value in ships.FRESH_DRAFT.items():
+        setattr(ship, field, value)
+    return _checked(request, preflight.check(ship, competition), competition)
+
+
+def _checked(request, ship, competition):
+    """After the checks: a draft with nothing to tell the person ships at once; otherwise they see the list."""
+    if not issues.for_person(ship.findings):
+        reason = preflight.go(ship, competition)
+        if reason:
+            messages.error(request, reason)
+    return redirect("ship", pk=ship.pk)
+
+
+def _own_draft(request, pk):
+    me = _me(request)
+    if me is None:
+        raise Http404("No such ship")
+    return get_object_or_404(Ship.objects.select_related("rsvp"), pk=pk, rsvp=me, status=Ship.DRAFT)
 
 
 @require_GET

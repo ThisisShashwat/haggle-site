@@ -9,6 +9,7 @@ import random
 from datetime import timedelta
 from unittest import mock
 
+from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.utils import timezone
@@ -17,7 +18,7 @@ from config import haggle
 from rsvp import identity
 from rsvp.models import RSVP
 
-from . import catalog, scoring, ships
+from . import catalog, scoring, ships, testing
 from .models import AnswerKey, Ship
 
 TOKEN = "test-runner-token"
@@ -134,7 +135,9 @@ class ShipFlow(TestCase):
         self.week = mock.patch.object(haggle, "WEEK_1", week_around_now())
         self.week.start()
         self.addCleanup(self.week.stop)
-        self.rsvp = RSVP.objects.create(email="a@example.com", name="Ada Lovelace", hca_id="ident!a", signed_in_at=timezone.now())
+        self.rsvp = RSVP.objects.create(email="a@example.com", name="Ada Lovelace", hca_id="ident!a", slack_id="U0ADA", signed_in_at=timezone.now())
+        cache.clear()
+        testing.offline(self)  # pressing Ship reads GitHub and Hackatime: answered by fakes here
 
     def sign_in(self, rsvp=None):
         session = self.client.session
@@ -143,7 +146,7 @@ class ShipFlow(TestCase):
         session.save()
 
     def form(self, **changes):
-        data = {"repo_url": "https://github.com/ada/hour-detective", "display_name": "ada", "description": "A gradient boosted model on log hours.",
+        data = {"repo_url": "https://github.com/ada/hour-detective", "display_name": "ada", "description": "A gradient boosted model on log hours, tuned with five fold cross validation and a few extra features.",
                 "screenshot": SimpleUploadedFile("shot.png", PNG, "image/png"), "hackatime_project": "hour-detective", "lapse": ""}
         return data | changes
 
@@ -397,6 +400,8 @@ class ReviewFixes(TestCase):
         self.week.start()
         self.addCleanup(self.week.stop)
         self.victim = RSVP.objects.create(email="victim@example.com", name="Vic Tim", hca_id="ident!v", signed_in_at=timezone.now())
+        cache.clear()
+        testing.offline(self)
 
     def test_typing_someones_email_does_not_make_you_them(self):
         from django.http import HttpResponseRedirect

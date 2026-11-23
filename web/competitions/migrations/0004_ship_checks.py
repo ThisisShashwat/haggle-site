@@ -62,6 +62,11 @@ class Migration(migrations.Migration):
         ),
         migrations.AddField(
             model_name='ship',
+            name='predict_py',
+            field=models.TextField(blank=True),
+        ),
+        migrations.AddField(
+            model_name='ship',
             name='repo_id',
             field=models.BigIntegerField(blank=True, db_index=True, null=True),
         ),

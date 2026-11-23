@@ -92,6 +92,8 @@ CATALOG = {
     "no_new_time": Issue(STAFF, "No new Hackatime time on this project since its last ship."),
     "hackatime_flagged": Issue(STAFF, "Hackatime has flagged this account (trust level red).", alert=True),
     "hackatime_yellow": Issue(STAFF, "Hackatime trust level yellow."),
+    "lapse_not_theirs": Issue(STAFF, "A Lapse link isn't a timelapse of this person's.", alert=True),
+    "lapse_minutes": Issue(INFO, "Lapse: {minutes} minutes in {count} of this person's timelapses."),
     "same_repo_other": Issue(STAFF, "Another person shipped this same repo.", alert=True),
     "same_root_other": Issue(STAFF, "Shares its first commit with another person's repo.", alert=True),
     "same_predict_other": Issue(STAFF, "Same predict.py, byte for byte, as another person's ship.", alert=True),

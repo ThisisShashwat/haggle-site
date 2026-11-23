@@ -1,0 +1,11 @@
+<c-vars items />
+<ul class="mt-4 space-y-2">
+  {% for item in items %}
+  <li class="flex items-start gap-3 rounded-box border border-base-300 p-3">
+    {% if item.level == "block" %}<span class="badge badge-soft badge-error shrink-0">Blocker</span>
+    {% elif item.level == "fix" %}<span class="badge badge-soft badge-warning shrink-0">Fix</span>
+    {% else %}<span class="badge badge-soft shrink-0">Tip</span>{% endif %}
+    <span class="wrap-anywhere">{{ item.text }}</span>
+  </li>
+  {% endfor %}
+</ul>
