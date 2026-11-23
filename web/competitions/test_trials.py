@@ -55,6 +55,15 @@ class Trials(TestCase):
         with override_settings(LIVE_PREDICTIONS=False):
             self.assertNotContains(self.client.get(f"/ships/{self.ship.pk}/"), "Try your own project")
 
+    def test_the_page_is_an_upload_with_a_sample_and_no_form_of_fields(self):
+        page = self.client.get(f"/ships/{self.ship.pk}/").content.decode()
+        self.assertIn('name="csv"', page)
+        self.assertIn('id="tryout-sample"', page)
+        self.assertIn("have a CSV yet?", page)
+        self.assertIn(f'data-rows="{haggle.TRIAL_ROWS}"', page)
+        self.assertNotIn("col_", page)
+        self.assertNotIn("Start from", page)
+
     def test_the_sample_is_a_few_public_projects_that_the_upload_accepts(self):
         table = list(csv.reader(io.StringIO(trials.sample(competition()))))
         self.assertEqual(table[0], ["project_id", "num_commits", "lines_of_code", "project_category"])
