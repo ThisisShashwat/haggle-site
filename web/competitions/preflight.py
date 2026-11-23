@@ -20,7 +20,7 @@ from django.utils import timezone
 from rsvp.models import RSVP
 
 from . import ai, github, hackatime, issues, lapse, notify, rules, ships
-from .models import Ship
+from .models import Ship, names
 
 TEXT_FILES = ("predict.py", "requirements.txt")
 PREDICT_CHARS = 30_000
@@ -177,21 +177,30 @@ def _hours_and_work(ship, competition, snap):
     """Commits since this repo's last ship, and Hackatime time since the last ship on the same Hackatime project
     (whatever the repo), so the same hours are never counted twice. Asked at once."""
     previous = _earlier(ship, competition, repo_id=ship.repo_id) if ship.repo_id else None
-    timed = _earlier(ship, competition, hackatime_project__iexact=ship.hackatime_project)
-    outside = _outside(ship, snap, previous, timed.created if timed else competition.opens_at,
-                       previous.created if previous else competition.opens_at)
+    windows = _windows(ship, competition)
+    outside = _outside(ship, snap, previous, windows, previous.created if previous else competition.opens_at)
     ship.commits_since, ship.lines_changed = outside.commits, outside.lines
-    found = _hackatime(ship, outside.stats, timed) + _lapse(ship.rsvp, outside.lapses)
+    found = _hackatime(ship, outside.stats, any(start > competition.opens_at for start in windows.values()))
+    found += _lapse(ship.rsvp, outside.lapses)
     hours = (ship.hackatime_seconds or 0) / 3600
     if hours >= 2 and outside.commits is not None and outside.commits < int(hours):
         found.append(_f("few_commits", hours=f"{hours:.1f}", commits=outside.commits))
     return found
 
 
-def _outside(ship, snap, previous, hours_since, commits_since):
+def _windows(ship, competition):
+    """{Hackatime project: from when its hours count}: its last ship this week that named it, else exactly when the
+    week opened. So no hour counts twice and nothing from before the week counts."""
+    earlier = list(Ship.objects.filter(rsvp=ship.rsvp, competition=competition.slug).exclude(status=Ship.DRAFT)
+                   .exclude(pk=ship.pk).order_by("-created").values_list("hackatime_project", "created"))
+    return {name: next((created for text, created in earlier if name.lower() in {n.lower() for n in names(text)}), competition.opens_at)
+            for name in ship.hackatime_projects}
+
+
+def _outside(ship, snap, previous, windows, commits_since):
     slack_id, now = ship.rsvp.slack_id, timezone.now()
     with ThreadPoolExecutor() as pool:
-        stats = pool.submit(hackatime.stats, slack_id, hours_since, now, [ship.hackatime_project]) if slack_id else None
+        stats = pool.submit(hackatime.total, slack_id, windows, now) if slack_id else None
         if previous and previous.commit and snap.full_name:
             work = pool.submit(github.compare, snap.full_name, previous.commit, snap.commit)
         elif snap.commit and snap.full_name:
@@ -203,7 +212,7 @@ def _outside(ship, snap, previous, hours_since, commits_since):
         return Outside(stats and stats.result(), commits, lines, [future.result() for future in lapses])
 
 
-def _hackatime(ship, stats, timed):
+def _hackatime(ship, stats, shipped_before):
     if stats is None:
         return [_f("hackatime_no_slack")]
     if stats.status == "private":
@@ -213,7 +222,7 @@ def _hackatime(ship, stats, timed):
     ship.hackatime_seconds = round(stats.seconds)
     found = []
     if not stats.seconds:
-        found.append(_f("no_new_time") if timed else _f("hackatime_no_project", project=ship.hackatime_project))
+        found.append(_f("no_new_time") if shipped_before else _f("hackatime_no_project", project=ship.hackatime_project))
     if stats.trust == "red":
         found.append(_f("hackatime_flagged"))
     elif stats.trust == "yellow":

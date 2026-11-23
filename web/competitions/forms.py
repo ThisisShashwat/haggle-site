@@ -4,6 +4,10 @@ from django import forms
 
 from config import haggle
 
+from .models import names
+
+MAX_PROJECTS = 10
+
 # The first bytes of the image types we accept. Checked instead of trusting the browser's content type,
 # so nobody can upload HTML or SVG and have it served from our domain.
 IMAGE_TYPES = ((b"\x89PNG\r\n\x1a\n", "image/png"), (b"\xff\xd8\xff", "image/jpeg"))
@@ -15,7 +19,7 @@ class ShipForm(forms.Form):
     display_name = forms.CharField(max_length=30)
     description = forms.CharField(widget=forms.Textarea(attrs={"rows": 4}), min_length=20, max_length=2000)
     screenshot = forms.FileField()
-    hackatime_project = forms.CharField(max_length=100)
+    hackatime_project = forms.CharField(max_length=300)
     lapse = forms.CharField(widget=forms.Textarea(attrs={"rows": 2}), max_length=2000, required=False)
 
     def clean_repo_url(self):
@@ -44,11 +48,13 @@ class ShipForm(forms.Form):
         return data, kind
 
     def clean_hackatime_project(self):
-        """One project: its hours are counted once, from its last ship."""
-        name = self.cleaned_data["hackatime_project"].strip()
-        if "," in name:
-            raise forms.ValidationError("One Hackatime project name, no commas.")
-        return name
+        """One or more Hackatime projects: each one's hours count from its own last ship, so none twice."""
+        picked = names(self.cleaned_data["hackatime_project"])
+        if not picked:
+            raise forms.ValidationError("Pick at least one Hackatime project.")
+        if len(picked) > MAX_PROJECTS or any(len(name) > 100 for name in picked):
+            raise forms.ValidationError(f"Up to {MAX_PROJECTS} projects, each name under 100 characters.")
+        return ", ".join(picked)
 
     def clean_lapse(self):
         links = [line.strip() for line in self.cleaned_data["lapse"].splitlines() if line.strip()]

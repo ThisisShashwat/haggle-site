@@ -4,9 +4,11 @@ import logging
 from decimal import Decimal
 
 from django.contrib import messages
+from django.core.cache import cache
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 from django_ratelimit.core import is_ratelimited
 from django_ratelimit.decorators import ratelimit
@@ -14,7 +16,7 @@ from django_ratelimit.decorators import ratelimit
 from config import haggle
 from rsvp import identity
 
-from . import catalog, issues, preflight, scoring, ships, trials
+from . import catalog, hackatime, issues, preflight, scoring, ships, trials
 from .forms import ShipForm
 from .models import AnswerKey, Ship, Trial
 from .views import competition_or_404, tab_context
@@ -191,3 +193,18 @@ def try_ship(request, pk):
 @require_GET
 def trial_status(request, key):
     return JsonResponse(trials.status(get_object_or_404(Trial, key=key)))
+
+
+@require_GET
+def hackatime_projects(request, slug):
+    """The signed-in person's Hackatime projects with their hours since the week opened, for the Ship form's picker.
+    `projects` is null when Hackatime didn't say (private stats, no Slack id, down): the form then takes typed names."""
+    competition, me = competition_or_404(slug), _me(request)
+    if me is None:
+        raise Http404("Sign in first")
+    key = f"hackatime-projects:{me.pk}:{slug}"
+    found = cache.get(key)
+    if found is None:
+        found = (hackatime.projects(me.slack_id, competition.opens_at, timezone.now()) if me.slack_id else None) or []
+        cache.set(key, found, 60)
+    return JsonResponse({"projects": [{"name": name, "hours": round(seconds / 3600, 1)} for name, seconds in found] or None})

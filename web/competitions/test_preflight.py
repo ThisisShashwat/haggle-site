@@ -12,7 +12,7 @@ from config import haggle
 from rsvp import identity, slack
 from rsvp.models import RSVP
 
-from . import ai, catalog, testing
+from . import ai, catalog, hackatime, testing
 from .models import Ship
 from .test_ships import AUTH, DEMO, PNG, TOKEN, make_key, make_ship, predictions, week_around_now
 
@@ -27,7 +27,7 @@ class Pressing(TestCase):
         week = mock.patch.object(haggle, "WEEK_1", week_around_now())
         week.start()
         self.addCleanup(week.stop)
-        self.rsvp = RSVP.objects.create(email="a@example.com", name="Ada Lovelace", hca_id="ident!a", slack_id="U0ADA",
+        self.rsvp = RSVP.objects.create(hackatime_connected_at=timezone.now(), email="a@example.com", name="Ada Lovelace", hca_id="ident!a", slack_id="U0ADA",
                                         signed_in_at=timezone.now(), ysws_eligible=True)
         session = self.client.session
         session[identity.KEY], session["me"] = self.rsvp.pk, {"name": "Ada", "number": 1}
@@ -189,7 +189,7 @@ class Running(TestCase):
         week = mock.patch.object(haggle, "WEEK_1", week_around_now())
         week.start()
         self.addCleanup(week.stop)
-        self.rsvp = RSVP.objects.create(email="a@example.com", name="Ada Lovelace", hca_id="ident!a", slack_id="U0ADA", signed_in_at=timezone.now())
+        self.rsvp = RSVP.objects.create(hackatime_connected_at=timezone.now(), email="a@example.com", name="Ada Lovelace", hca_id="ident!a", slack_id="U0ADA", signed_in_at=timezone.now())
         self.staff = mock.patch.object(slack, "post_staff").start()
         self.dm = mock.patch.object(slack, "dm").start()
         self.addCleanup(mock.patch.stopall)
@@ -324,10 +324,40 @@ class ReviewFixes(Pressing):
         self.ship()  # a different repo (101), same Hackatime project
         self.assertEqual(fakes["stats"].call_args.args[1], Ship.objects.get(pk=earlier.pk).created)
 
-    def test_commas_in_the_hackatime_project_are_refused(self):
+    def test_shipping_needs_hackatime_connected(self):
         testing.offline(self)
-        response = self.client.post(URL, self.form(hackatime_project="haggle,school-site"))
-        self.assertContains(response, "no commas")
+        RSVP.objects.filter(pk=self.rsvp.pk).update(hackatime_connected_at=None)
+        page = self.client.get(URL)
+        self.assertContains(page, "Connect Hackatime to ship")
+        self.assertContains(page, "/hackatime/connect/")
+        self.client.post(URL, self.form())
+        self.assertFalse(Ship.objects.filter(rsvp=self.rsvp).exists())
+
+    def test_the_picker_lists_this_week_s_projects_with_hours(self):
+        week = catalog.get("hour-detective")
+        with mock.patch.object(hackatime, "projects", return_value=[("haggle", 5400.0), ("site", 360.0)]) as projects:
+            answer = self.client.get(f"/competitions/{week.slug}/hackatime-projects/").json()
+        self.assertEqual(answer["projects"], [{"name": "haggle", "hours": 1.5}, {"name": "site", "hours": 0.1}])
+        self.assertEqual(projects.call_args.args[:2], ("U0ADA", week.opens_at))
+        with mock.patch.object(hackatime, "projects", return_value=None):
+            cache.clear()
+            self.assertIsNone(self.client.get(f"/competitions/{week.slug}/hackatime-projects/").json()["projects"])
+
+    def test_several_hackatime_projects_are_kept_once_each(self):
+        testing.offline(self)
+        ship = self.ship(hackatime_project="haggle, school-site,  Haggle ,")
+        self.assertEqual(ship.hackatime_project, "haggle, school-site")
+        self.assertContains(self.client.post(URL, self.form(hackatime_project=" , ")), "Pick at least one Hackatime project.")
+
+    def test_each_hackatime_project_counts_from_its_own_last_ship_or_the_week_s_start(self):
+        fakes = testing.offline(self, seconds=3600)
+        first = self.ship(hackatime_project="haggle")
+        Ship.objects.filter(pk=first.pk).update(status=Ship.SCORED)
+        fakes["snapshot"].return_value = testing.snapshot(commit="b" * 40)
+        second = self.ship(hackatime_project="Haggle, school-site")
+        windows = {call.args[3][0]: call.args[1] for call in fakes["stats"].call_args_list[1:]}
+        self.assertEqual(windows, {"Haggle": Ship.objects.get(pk=first.pk).created, "school-site": catalog.get("hour-detective").opens_at})
+        self.assertEqual(second.hackatime_seconds, 2 * 3600)  # one fake hour per project, added up
 
     def test_a_draft_screenshot_is_private(self):
         testing.offline(self, snap=testing.snapshot(status="missing", commit="", tree=[], files={}))

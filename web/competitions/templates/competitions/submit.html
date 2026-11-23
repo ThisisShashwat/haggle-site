@@ -8,14 +8,7 @@
 <div role="note" class="mb-8 flex flex-wrap items-center gap-3 rounded-box border border-base-300 bg-base-200 p-4">
   {% icon "private" "size-6 text-base-content/50" %}
   <p class="flex-1"><b>{{ blocked }}</b>{% if shipping_opens %} Build your model now, ship it then.{% endif %}</p>
-  {% if not me %}<a href="{% url 'join' %}?next={{ request.get_full_path|urlencode }}" class="btn btn-primary btn-sm">Join</a>{% endif %}
-</div>
-{% endif %}
-{% if me and not me.hackatime_connected_at and not blocked %}
-<div role="note" class="mb-8 flex flex-wrap items-center gap-3 rounded-box border border-base-300 bg-base-200 p-4">
-  {% icon "clock" "size-6 text-primary" %}
-  <p class="flex-1"><b>Connect Hackatime</b> so we can read your hours even if your stats are private.</p>
-  <a href="{% url 'hackatime_connect' %}?next={{ request.get_full_path|urlencode }}" class="btn btn-sm">Connect</a>
+  {% if not me %}<a href="{% url 'join' %}?next={{ request.get_full_path|urlencode }}" class="btn btn-primary btn-sm">Join</a>{% elif not me.hackatime_connected_at %}<a href="{% url 'hackatime_connect' %}?next={{ request.get_full_path|urlencode }}" class="btn btn-primary btn-sm">Connect Hackatime</a>{% endif %}
 </div>
 {% endif %}
 <div class="grid gap-10 lg:grid-cols-[1fr_340px]">
@@ -45,12 +38,17 @@
         {% for e in form.screenshot.errors %}<span class="mt-1 block text-sm text-error">{{ e }}</span>{% endfor %}
         <span class="mt-1 block text-sm text-base-content/60">Your code or notebook running. PNG, JPEG or WebP.</span>
       </label>
-      <label class="block">
-        <span class="font-bold">Hackatime project</span>
-        <span class="input mt-2 w-full {% if form.hackatime_project.errors %}input-error{% endif %}">{% icon "clock" "size-5 opacity-50" %}<input type="text" name="hackatime_project" value="{{ form.hackatime_project.value|default:'' }}" placeholder="hour-detective" required></span>
+      <div class="block" data-picker data-url="{% url 'hackatime_projects' competition.slug %}">
+        <span class="font-bold">Hackatime projects</span>
+        <input type="hidden" name="hackatime_project" value="{{ form.hackatime_project.value|default:'' }}">
+        <div class="input relative mt-2 h-auto min-h-10 w-full flex-wrap gap-1 py-1 {% if form.hackatime_project.errors %}input-error{% endif %}" data-box>
+          {% icon "clock" "size-5 opacity-50" %}
+          <input type="text" class="min-w-32 grow" placeholder="Search your projects" autocomplete="off" aria-label="Search your Hackatime projects" data-search>
+        </div>
+        <ul class="mt-1 hidden max-h-64 overflow-y-auto rounded-box border border-base-300 bg-base-100 shadow" data-list></ul>
         {% for e in form.hackatime_project.errors %}<span class="mt-1 block text-sm text-error">{{ e }}</span>{% endfor %}
-        <span class="mt-1 block text-sm text-base-content/60">Required. The project name in Hackatime: hours it didn't track don't count.</span>
-      </label>
+        <span class="mt-1 block text-sm text-base-content/60" data-hint>Pick every project you worked on. Each counts from when the week opened, or from its last ship.</span>
+      </div>
       <label class="block">
         <span class="font-bold">Lapse timelapses</span>
         <textarea name="lapse" rows="2" class="textarea mt-2 w-full {% if form.lapse.errors %}textarea-error{% endif %}" placeholder="https://lapse.hackclub.com/...">{{ form.lapse.value|default:'' }}</textarea>
@@ -103,4 +101,5 @@
 {% if tracked is not None %}<p class="mt-3 text-sm text-base-content/60">Hackatime tracked <b>{{ tracked|hours }} h</b> across your ships this week. Each ship counts the time since your last ship on the same Hackatime project.</p>{% endif %}
 {% endif %}
 {% endif %}
+<script src="{% static 'js/hackatime_picker.js' %}" defer></script>
 {% endblock %}

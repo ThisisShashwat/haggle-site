@@ -135,7 +135,7 @@ class ShipFlow(TestCase):
         self.week = mock.patch.object(haggle, "WEEK_1", week_around_now())
         self.week.start()
         self.addCleanup(self.week.stop)
-        self.rsvp = RSVP.objects.create(email="a@example.com", name="Ada Lovelace", hca_id="ident!a", slack_id="U0ADA", signed_in_at=timezone.now())
+        self.rsvp = RSVP.objects.create(hackatime_connected_at=timezone.now(), email="a@example.com", name="Ada Lovelace", hca_id="ident!a", slack_id="U0ADA", signed_in_at=timezone.now())
         cache.clear()
         testing.offline(self)  # pressing Ship reads GitHub and Hackatime: answered by fakes here
 
@@ -329,7 +329,7 @@ class ShipFlow(TestCase):
     # Boards ------------------------------------------------------------------------------------
 
     def test_board_shows_each_persons_best_ship_and_ties_go_earlier(self):
-        bob = RSVP.objects.create(email="b@example.com", name="Bob Builder", hca_id="ident!b", signed_in_at=timezone.now())
+        bob = RSVP.objects.create(hackatime_connected_at=timezone.now(), email="b@example.com", name="Bob Builder", hca_id="ident!b", signed_in_at=timezone.now())
         make_ship(self.rsvp, status=Ship.SCORED, public_score=0.70, private_score=0.60)
         best = make_ship(self.rsvp, status=Ship.SCORED, public_score=0.65, private_score=0.75)
         make_ship(bob, status=Ship.SCORED, public_score=0.65, private_score=0.62)

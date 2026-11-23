@@ -65,7 +65,7 @@ class Ship(models.Model):
     description = models.TextField(max_length=2000)
     screenshot = models.BinaryField()
     screenshot_type = models.CharField(max_length=20)
-    hackatime_project = models.CharField(max_length=100)
+    hackatime_project = models.CharField(max_length=300)  # one or more Hackatime project names, ", " between them
     lapse = models.TextField(max_length=2000, blank=True)
 
     status = models.CharField(max_length=10, choices=STATUSES, default=QUEUED, db_index=True)
@@ -118,6 +118,10 @@ class Ship(models.Model):
     def shown_status(self):
         """What the owner and the public see: a held ship looks queued."""
         return self.QUEUED if self.status == self.HELD else self.status
+
+    @property
+    def hackatime_projects(self):
+        return names(self.hackatime_project)
 
     @property
     def tracked_hours(self):
@@ -189,6 +193,15 @@ class Trial(models.Model):
 
     def __str__(self):
         return f"Trial {self.pk} of ship {self.ship_id} ({self.status})"
+
+def names(text):
+    """Hackatime project names from the comma-separated field, without blanks or repeats (case aside)."""
+    seen = {}
+    for name in (part.strip() for part in text.split(",")):
+        if name and name.lower() not in seen:
+            seen[name.lower()] = name
+    return list(seen.values())
+
 
 def hours_text(value):
     """Hours as a sentence shows them: 7.5, 10, 6.25."""

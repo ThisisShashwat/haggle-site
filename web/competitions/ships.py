@@ -65,6 +65,8 @@ def why_not(rsvp, competition):
         return "Join haggle to ship."
     if settings.SHIP_ONLY and not settings.SHIP_ONLY & {rsvp.hca_id, rsvp.slack_id, rsvp.email.lower(), rsvp.hca_email.lower()}:
         return "Shipping is invite-only on this test site."
+    if not rsvp.hackatime_connected_at:
+        return "Connect Hackatime to ship: your hours come from it."
     if Ship.objects.filter(rsvp=rsvp, competition=competition.slug, status__in=Ship.IN_FLIGHT).exists():
         return "Your last ship is still being scored. Ship again once it's done."
     if ships_today(rsvp, competition) >= haggle.SUBMISSIONS_PER_DAY:

@@ -44,3 +44,31 @@ def _read(body):
 
 def _iso(moment):
     return moment.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def projects(slack_id, start, end):
+    """[(project name, seconds)] the person tracked from `start` to `end`, most first; None when Hackatime didn't say
+    (private stats, no such user, down)."""
+    params = {"features": "projects", "start_date": _iso(start), "end_date": _iso(end)}
+    try:
+        response = outbound.get(URL.format(quote(slack_id, safe="")), params=params)
+    except outbound.Unreachable:
+        return None
+    body = outbound.json_of(response) if response.status_code == 200 else None
+    data = body.get("data") if isinstance(body, dict) and isinstance(body.get("data"), dict) else body
+    found = data.get("projects") if isinstance(data, dict) else None
+    if not isinstance(found, list):
+        return None
+    tracked = [(p["name"], float(p["total_seconds"])) for p in found
+               if isinstance(p, dict) and isinstance(p.get("name"), str) and isinstance(p.get("total_seconds"), (int, float))]
+    return sorted(tracked, key=lambda item: -item[1])
+
+
+def total(slack_id, windows, end):
+    """Stats for several projects, each from its own start ({name: start}) to `end`: the seconds add up (time is
+    never in two projects). Private, missing or down if any answer was; the trust level from any that said it."""
+    answers = [stats(slack_id, start, end, [name]) for name, start in windows.items()]
+    for status in ("private", "not_found", "unavailable"):
+        if any(answer.status == status for answer in answers):
+            return Stats(status)
+    return Stats("ok", sum(answer.seconds for answer in answers), next((a.trust for a in answers if a.trust), ""))
