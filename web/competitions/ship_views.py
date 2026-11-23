@@ -14,7 +14,7 @@ from django_ratelimit.core import is_ratelimited
 from django_ratelimit.decorators import ratelimit
 
 from config import haggle
-from rsvp import identity
+from rsvp import hackatime_link, identity
 
 from . import catalog, hackatime, issues, preflight, scoring, ships, trials
 from .forms import ShipForm
@@ -204,6 +204,6 @@ def hackatime_projects(request, slug):
     key = f"hackatime-projects:{me.pk}:{slug}"
     found = cache.get(key)
     if found is None:
-        found = (hackatime.projects(me.slack_id, competition.opens_at, timezone.now()) if me.slack_id else None) or []
+        found = hackatime.projects(me.slack_id, competition.opens_at, timezone.now(), hackatime_link.token_of(me)) or []
         cache.set(key, found, 60)
     return JsonResponse({"projects": [{"name": name, "hours": round(seconds / 3600, 1)} for name, seconds in found] or None})
