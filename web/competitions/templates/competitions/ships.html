@@ -20,7 +20,7 @@
       {% for row in rows %}
       {% with ship=row.ship %}
       <tr class="align-top hover:bg-base-200">
-        <td class="whitespace-nowrap"><a href="{% url 'ship' ship.pk %}" class="link font-bold">#{{ ship.pk }}</a> <a href="{% url 'admin:competitions_ship_change' ship.pk %}" class="link text-xs text-base-content/50">admin</a></td>
+        <td class="whitespace-nowrap"><a href="{% url 'ship' ship.pk %}" class="link font-bold">#{{ ship.number }}</a> <a href="{% url 'admin:competitions_ship_change' ship.pk %}" class="link text-xs text-base-content/50">admin</a></td>
         <td>{% include "competitions/partials/person.html" with rsvp=ship.rsvp %}</td>
         <td class="min-w-48"><a href="{{ ship.repo_url }}" target="_blank" rel="noopener noreferrer" class="link break-all">{{ ship.repo_url|cut:"https://github.com/" }}</a></td>
         <td class="whitespace-nowrap text-base-content/60">{{ ship.created|date:"M j, H:i" }}</td>

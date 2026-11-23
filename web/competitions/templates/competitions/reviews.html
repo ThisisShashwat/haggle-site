@@ -18,7 +18,7 @@
           <td><a href="{{ ship.repo_url }}" target="_blank" rel="noopener noreferrer" class="link break-all">{{ ship.repo_url|cut:"https://github.com/" }}</a></td>
           <td class="whitespace-nowrap text-base-content/60">{{ ship.created|date:"M j, H:i" }}</td>
           <td>{% for text in why %}<p class="py-0.5">{{ text }}</p>{% empty %}<span class="text-base-content/50">No alert</span>{% endfor %}</td>
-          <td><a href="{% url 'ship' ship.pk %}" class="link">#{{ ship.pk }}</a></td>
+          <td><a href="{% url 'ship' ship.pk %}" class="link">#{{ ship.number }}</a></td>
           <td>
             <div class="flex justify-end">{% include "competitions/partials/held_buttons.html" %}</div>
           </td>

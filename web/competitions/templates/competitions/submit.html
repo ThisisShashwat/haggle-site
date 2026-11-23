@@ -124,7 +124,7 @@
     <tbody>
       {% for s in mine %}
       <tr class="hover:bg-base-200">
-        <td><a href="{% url 'ship' s.pk %}" class="link font-bold">#{{ s.pk }}</a>{% if s.commit %} <span class="font-mono text-xs text-base-content/50">{{ s.short_commit }}</span>{% endif %}</td>
+        <td><a href="{% url 'ship' s.pk %}" class="link font-bold">#{{ s.number }}</a>{% if s.commit %} <span class="font-mono text-xs text-base-content/50">{{ s.short_commit }}</span>{% endif %}</td>
         <td><c-ship-status :ship="s" />{% if s.error %}<span class="mt-1 block max-w-md text-xs text-base-content/60">{{ s.error|truncatechars:140 }}</span>{% endif %}</td>
         <td class="text-right font-bold tabular-nums">{% if s.public_score is not None %}{{ s.public_score|floatformat:4 }}{% else %}-{% endif %}</td>
         <td class="whitespace-nowrap text-right tabular-nums">{% if s.tracked_hours is not None %}{{ s.tracked_hours|hours }} h{% else %}-{% endif %}</td>

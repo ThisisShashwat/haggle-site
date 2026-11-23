@@ -11,7 +11,7 @@
   {% for ship in item.held %}
   <div class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-base-300 bg-warning/10 px-5 py-2 text-sm">
     <span class="badge badge-soft badge-warning">held</span>
-    <span>Ship <a href="{% url 'ship' ship.pk %}" class="link font-bold">#{{ ship.pk }}</a> hasn't run. They see "queued".</span>
+    <span>Ship <a href="{% url 'ship' ship.pk %}" class="link font-bold">#{{ ship.number }}</a> hasn't run. They see "queued".</span>
     <span class="ml-auto">{% include "competitions/partials/held_buttons.html" %}</span>
   </div>
   {% endfor %}
@@ -36,7 +36,7 @@
         {% for t in item.timeline %}
         {% with ship=t.row.ship %}
         <tr class="align-top hover:bg-base-200">
-          <td class="whitespace-nowrap"><a href="{% url 'ship' ship.pk %}" class="link font-bold">#{{ ship.pk }}</a> <a href="{% url 'admin:competitions_ship_change' ship.pk %}" class="link text-xs text-base-content/50">admin</a></td>
+          <td class="whitespace-nowrap"><a href="{% url 'ship' ship.pk %}" class="link font-bold">#{{ ship.number }}</a> <a href="{% url 'admin:competitions_ship_change' ship.pk %}" class="link text-xs text-base-content/50">admin</a></td>
           <td class="whitespace-nowrap text-base-content/70">{{ ship.created|date:"M j, H:i" }}</td>
           <td class="whitespace-nowrap tabular-nums">{{ t.gap }}</td>
           <td class="whitespace-nowrap">
