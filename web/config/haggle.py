@@ -46,8 +46,18 @@ RUNNER_IMPORTS = ("numpy", "pandas", "sklearn", "scipy", "joblib", "xgboost", "l
 # Ship checks (docs/19-ship-checks.md) --------------------------------------------------------------
 
 PREFLIGHTS_PER_DAY = 20  # pre-flight checks a day per person (each reads GitHub and may call the AI); only queued ships count toward SUBMISSIONS_PER_DAY
-AI_MODEL = "google/gemini-3.1-flash-lite"  # on Hack Club AI (AI_BASE_URL): reads images, follows a JSON schema, about half a cent a check
-AI_TIMEOUT = 20  # seconds; the check goes on without the AI after this
+# On Hack Club AI (AI_BASE_URL): the cheapest model there that reads images and follows a JSON schema ($0.10 in, $0.50
+# out per million tokens on 2026-11-24), about a tenth of a cent a check, so about 2,500 checks in its $3 a day.
+AI_MODEL = "anthropic/claude-haiku-5.5"
+# Tried in order when the one before doesn't answer: each runs on daily credits that refill at different times.
+# (name, base URL, model); the key is <NAME>_API_KEY in .env, and one without a key is skipped. docs/19-ship-checks.md.
+AI_FALLBACKS = (
+    ("horizon", "https://horizon-api.dino.icu/v1", "deepseek/deepseek-v4.1-flash"),
+    ("kavyansh", "https://ai.kavyansh.org/v1", "claude-sonnet-4-5"),
+    ("devansh", "https://llm.devanshx.com/v1", "deepseek/deepseek-v4.1-flash"),
+)
+AI_TIMEOUT = 20  # seconds one service gets
+AI_TOTAL_SECONDS = 25  # all of them together; the check goes on without the AI after this
 BIG_JUMP = 0.15  # a live score this much better than the project's last ship, with few lines changed, is flagged for staff
 BIG_JUMP_LINES = 20
 

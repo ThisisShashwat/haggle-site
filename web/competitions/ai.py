@@ -1,5 +1,6 @@
 """The AI check on ships (docs/19-ship-checks.md, "The AI call"). One call before a ship runs (`review`) and one
-after a failed run (`explain`), to any OpenAI-compatible endpoint (Hack Club AI by default).
+after a failed run (`explain`), to OpenAI-compatible endpoints: Hack Club AI first, then the fallbacks in
+config/haggle.py AI_FALLBACKS, each tried only when the one before didn't answer.
 
 The model may only name codes from issues.py, each with a file and a line from what it was shown; nothing it writes
 is ever shown to anyone. The participant's files go in between markers with a random nonce, so text in a repo can't
@@ -12,6 +13,7 @@ ship goes on without it. It never sees hidden rows, the hidden run's output, oth
 import base64
 import json
 import secrets
+import time
 
 import requests
 from django.conf import settings
@@ -24,6 +26,7 @@ OK, FAILED, OFF = "ok", "failed", "off"
 LIMITS = {"predict.py": 30_000, "requirements.txt": 5_000, "readme": 10_000, "log": 12_000}  # characters
 TREE_PATHS = 300
 MAX_FINDINGS = 12
+MAX_TOKENS = 1500  # a findings list is short; room for models that think first. Hack Club AI prices a request by it
 
 # When the model should name each code. Codes the plain rules already found are dropped from its answer.
 GUIDE = {
@@ -97,8 +100,15 @@ def explain(competition, predict_source, demo_log, install_log, error_code, foun
     return _ask(codes, parts, nonce, targets)
 
 
+def providers():
+    """Who to ask, in order: Hack Club AI, then each fallback whose key is set. (name, base URL, key, model)"""
+    first = [("hackclub", settings.AI_BASE_URL, settings.AI_API_KEY, haggle.AI_MODEL)]
+    rest = [(name, url, settings.AI_FALLBACK_KEYS.get(name, ""), model) for name, url, model in haggle.AI_FALLBACKS]
+    return [provider for provider in first + rest if provider[2]]
+
+
 def _ask(codes, parts, nonce, targets):
-    if not settings.AI_API_KEY:
+    if not providers():
         return OFF, []
     if not codes:
         return OK, []
@@ -114,12 +124,28 @@ def _ask(codes, parts, nonce, targets):
 
 
 def _post(messages, schema):
+    """The first usable answer from providers(), in order. Each runs on daily credits that run out and refill at
+    different times, so one that refuses, errs, times out or answers nonsense hands over to the next, all within
+    AI_TOTAL_SECONDS. Raises when none answered."""
+    ends, problems = time.monotonic() + haggle.AI_TOTAL_SECONDS, []
+    for name, url, key, model in providers():
+        left = ends - time.monotonic()
+        if left < 2:
+            break
+        try:
+            return _answer(url, key, model, messages, schema, min(haggle.AI_TIMEOUT, left))
+        except Exception as problem:
+            problems.append(f"{name}: {problem}"[:200])
+    raise RuntimeError("no AI answered: " + "; ".join(problems))
+
+
+def _answer(url, key, model, messages, schema, timeout):
     response = requests.post(
-        f"{settings.AI_BASE_URL.rstrip('/')}/chat/completions",
-        headers={"Authorization": f"Bearer {settings.AI_API_KEY}"},
-        json={"model": haggle.AI_MODEL, "messages": messages, "temperature": 0, "max_tokens": 800,
+        f"{url.rstrip('/')}/chat/completions",
+        headers={"Authorization": f"Bearer {key}"},
+        json={"model": model, "messages": messages, "temperature": 0, "max_tokens": MAX_TOKENS,
               "response_format": {"type": "json_schema", "json_schema": {"name": "findings", "strict": True, "schema": schema}}},
-        timeout=haggle.AI_TIMEOUT,
+        timeout=timeout,
     )
     response.raise_for_status()
     content = response.json()["choices"][0]["message"]["content"]

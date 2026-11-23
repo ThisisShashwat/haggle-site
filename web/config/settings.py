@@ -158,9 +158,10 @@ SHIP_ONLY = {a.strip().lower() if "@" in a else a.strip() for a in os.environ.ge
 # GitHub allows 60 calls an hour for the whole server, and one pre-flight makes about 9.
 GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN", "")
 
-# The AI check on ships (docs/19-ship-checks.md): any OpenAI-compatible endpoint. Unset key: the AI check is off and
-# ships go on without it. The model is in config/haggle.py.
+# The AI check on ships (docs/19-ship-checks.md): Hack Club AI, then the fallbacks in config/haggle.py AI_FALLBACKS,
+# each only if its key is set. No key at all: the AI check is off and ships go on without it.
 AI_API_KEY = os.environ.get("AI_API_KEY", "")
+AI_FALLBACK_KEYS = {name: os.environ.get(f"{name.upper()}_API_KEY", "") for name in ("horizon", "kavyansh", "devansh")}
 
 # This server's own address, for links in Slack messages. Canonical links always point at haggle.SITE_URL; a test
 # server sets its own here so its DMs and alerts link to itself, and its alerts say they come from a test server.
