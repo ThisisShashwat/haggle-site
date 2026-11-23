@@ -68,7 +68,8 @@ class RSVP(models.Model):
     ysws_eligible = models.BooleanField(null=True)
     signed_in_at = models.DateTimeField(null=True, blank=True)
     slack_joined_at = models.DateTimeField(null=True, blank=True)
-    display_name = models.CharField(max_length=30, blank=True, help_text="Their name on the leaderboard, picked when they ship.")
+    slack_offered_at = models.DateTimeField(null=True, blank=True, help_text="When the one-time Join Slack pop-up was shown.")
+    display_name = models.CharField(max_length=30, blank=True, help_text="Their name on the leaderboard, picked after connecting Hackatime.")
     # Filled in when they connect Hackatime (rsvp/hackatime_link.py). The token is encrypted: any Hackatime token
     # can also read the person's Hackatime API key.
     hackatime_id = models.CharField(max_length=32, unique=True, null=True, blank=True)

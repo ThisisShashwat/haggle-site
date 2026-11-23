@@ -67,6 +67,8 @@ def why_not(rsvp, competition):
         return "Shipping is invite-only on this test site."
     if not rsvp.hackatime_connected_at:
         return "Connect Hackatime to ship: your hours come from it."
+    if not rsvp.display_name:
+        return "Pick your name on the leaderboard to ship."
     if Ship.objects.filter(rsvp=rsvp, competition=competition.slug, status__in=Ship.IN_FLIGHT).exists():
         return "Your last ship is still being scored. Ship again once it's done."
     if ships_today(rsvp, competition) >= haggle.SUBMISSIONS_PER_DAY:
@@ -82,9 +84,6 @@ def draft(rsvp, competition, data):
         reason = why_not(rsvp, competition)
         if reason:
             return None, reason
-        if rsvp.display_name != data["display_name"]:
-            rsvp.display_name = data["display_name"]
-            rsvp.save(update_fields=["display_name"])
         ship = Ship.objects.filter(rsvp=rsvp, competition=competition.slug, status=Ship.DRAFT).first() or Ship(
             rsvp=rsvp, competition=competition.slug, status=Ship.DRAFT)
         screenshot, kind = data["screenshot"]
@@ -102,7 +101,7 @@ FRESH_DRAFT = {"commit": "", "repo_id": None, "root_commit": "", "predict_sha": 
 
 
 def submit(rsvp, competition, data):
-    """Queue a ship from a valid ShipForm's cleaned data and keep the leaderboard name they picked.
+    """Queue a ship from a valid ShipForm's cleaned data.
     Returns (ship, None), or (None, why not). The check and the insert hold a lock on the person's row, so
     parallel requests can't slip past the daily limit or the one-ship-in-flight rule."""
     with transaction.atomic():
@@ -110,9 +109,6 @@ def submit(rsvp, competition, data):
         reason = why_not(rsvp, competition)
         if reason:
             return None, reason
-        if rsvp.display_name != data["display_name"]:
-            rsvp.display_name = data["display_name"]
-            rsvp.save(update_fields=["display_name"])
         screenshot, kind = data["screenshot"]
         return Ship.objects.create(
             competition=competition.slug, rsvp=rsvp, repo_url=data["repo_url"], description=data["description"],

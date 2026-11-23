@@ -335,16 +335,16 @@ class ClientIp(TestCase):
         self.assertLess(response.status_code, 500)
 
 
-class HackatimeLink(TestCase):
-    """Connecting Hackatime: only your own account, one account per person, the token never stored in clear."""
+class Connecting:
+    """A signed-in Ada with no leaderboard name yet, and Hackatime's side of connecting faked."""
 
     def setUp(self):
         cache.clear()
-        self.me = RSVP.objects.create(email="ada@example.com", hca_id="ident!abc123", slack_id="U0ADA", signed_in_at=timezone.now())
+        self.me = RSVP.objects.create(email="ada@example.com", name="Ada Lovelace", hca_id="ident!abc123", slack_id="U0ADA", signed_in_at=timezone.now())
 
     def sign_in(self):
         session = self.client.session
-        session["person"] = self.me.pk
+        session["person"], session["me"] = self.me.pk, {"name": "Ada", "number": 1}
         session.save()
 
     def connect(self, me):
@@ -354,6 +354,10 @@ class HackatimeLink(TestCase):
             get.return_value.json.return_value = me
             return self.client.get("/hackatime/callback/?code=x&state=y")
 
+
+class HackatimeLink(Connecting, TestCase):
+    """Connecting Hackatime: only your own account, one account per person, the token never stored in clear."""
+
     def test_connecting_needs_a_sign_in_first(self):
         response = self.client.get("/hackatime/connect/?next=/competitions/")
         self.assertRedirects(response, "/join/?next=%2Fcompetitions%2F", fetch_redirect_response=False)
@@ -361,7 +365,7 @@ class HackatimeLink(TestCase):
     def test_your_own_account_connects_with_the_token_encrypted(self):
         self.sign_in()
         response = self.connect({"id": 42, "slack_id": "U0ADA"})
-        self.assertRedirects(response, "/competitions/", fetch_redirect_response=False)
+        self.assertRedirects(response, "/name/?next=%2Fcompetitions%2F", fetch_redirect_response=False)  # Onboarding
         self.me.refresh_from_db()
         self.assertEqual(self.me.hackatime_id, "42")
         self.assertNotIn("secret-token", self.me.hackatime_token)
@@ -393,3 +397,134 @@ class HackatimeLink(TestCase):
         hackatime_link.link(self.me, {"id": 42, "slack_id": "U0ADA"}, "secret-token")
         with override_settings(SECRET_KEY="a-different-key"):
             self.assertIsNone(hackatime_link.token_of(self.me))
+
+
+OFFER = "Join the Hack Club Slack?"
+
+
+@override_settings(SLACK_BOT_TOKEN="xoxb-test", SLACK_CHANNELS=["C1"])
+class Onboarding(Connecting, TestCase):
+    """After Hackatime connects: the leaderboard name once, then the Slack pop-up once ever, then back. Settings after."""
+
+    def setUp(self):
+        super().setUp()
+        self.sign_in()
+
+    def test_first_connect_asks_for_the_name_then_offers_slack_then_goes_back(self):
+        response = self.connect({"id": 42, "slack_id": "U0ADA"})
+        self.assertRedirects(response, "/name/?next=%2Fcompetitions%2F", fetch_redirect_response=False)
+        page = self.client.get(response.url)
+        self.assertContains(page, "Hackatime connected.")
+        self.assertContains(page, 'value="Ada"')  # their first name, ready to keep
+        self.assertNotContains(page, OFFER)
+        response = self.client.post(response.url, {"display_name": "  Ada   the Great "})
+        self.assertRedirects(response, "/competitions/", fetch_redirect_response=False)
+        self.me.refresh_from_db()
+        self.assertEqual(self.me.display_name, "Ada the Great")
+        self.assertIsNotNone(self.me.slack_offered_at)
+        page = self.client.get("/competitions/")
+        self.assertContains(page, OFFER)
+        self.assertContains(page, 'action="/rsvp/slack/"')
+        self.assertContains(page, 'name="next" value="/competitions/"')
+        self.assertNotContains(self.client.get("/competitions/"), OFFER)  # one page, once
+
+    def test_people_with_a_name_skip_the_name_step(self):
+        RSVP.objects.filter(pk=self.me.pk).update(display_name="Ada")
+        response = self.connect({"id": 42, "slack_id": "U0ADA"})
+        self.assertRedirects(response, "/competitions/", fetch_redirect_response=False)
+        self.assertContains(self.client.get("/competitions/"), OFFER)
+
+    def test_a_refused_connect_goes_straight_back(self):
+        response = self.connect({"id": 42, "slack_id": "U0FRIEND"})
+        self.assertRedirects(response, "/competitions/", fetch_redirect_response=False)
+        page = self.client.get("/competitions/")
+        self.assertContains(page, "different Slack account")
+        self.assertNotContains(page, OFFER)
+        self.me.refresh_from_db()
+        self.assertIsNone(self.me.slack_offered_at)
+
+    def test_the_slack_pop_up_shows_once_ever(self):
+        RSVP.objects.filter(pk=self.me.pk).update(display_name="Ada")
+        self.connect({"id": 42, "slack_id": "U0ADA"})
+        self.assertContains(self.client.get("/competitions/"), OFFER)
+        RSVP.objects.filter(pk=self.me.pk).update(hackatime_id=None, hackatime_connected_at=None)
+        self.connect({"id": 42, "slack_id": "U0ADA"})  # connecting again
+        self.client.post("/name/?next=/competitions/", {"display_name": "Ada L"})  # and a new name
+        self.assertNotContains(self.client.get("/competitions/"), OFFER)
+
+    def test_no_pop_up_for_people_already_in_the_channels(self):
+        RSVP.objects.filter(pk=self.me.pk).update(display_name="Ada", slack_joined_at=timezone.now())
+        self.connect({"id": 42, "slack_id": "U0ADA"})
+        self.assertNotContains(self.client.get("/competitions/"), OFFER)
+        self.me.refresh_from_db()
+        self.assertIsNone(self.me.slack_offered_at)
+
+    def test_yes_joins_the_channels_and_comes_back(self):
+        RSVP.objects.filter(pk=self.me.pk).update(display_name="Ada")
+        self.connect({"id": 42, "slack_id": "U0ADA"})
+        self.client.get("/competitions/")
+        with mock.patch("rsvp.slack.invite", return_value=[]) as invite:
+            response = self.client.post("/rsvp/slack/", {"next": "/competitions/"})
+        self.assertRedirects(response, "/competitions/", fetch_redirect_response=False)
+        invite.assert_called_once_with("U0ADA")
+        self.me.refresh_from_db()
+        self.assertIsNotNone(self.me.slack_joined_at)
+
+    def test_the_pop_up_fits_how_they_can_join(self):
+        RSVP.objects.filter(pk=self.me.pk).update(display_name="Ada")
+        with override_settings(SLACK_BOT_TOKEN=""):
+            self.connect({"id": 42, "slack_id": "U0ADA"})
+            page = self.client.get("/competitions/")
+        self.assertContains(page, OFFER)
+        self.assertContains(page, "Open #haggle")  # no bot: a link to the channel
+        RSVP.objects.filter(pk=self.me.pk).update(slack_id="", slack_offered_at=None, hackatime_id=None)
+        self.connect({"id": 43, "slack_id": ""})
+        page = self.client.get("/competitions/")
+        self.assertContains(page, "Join Hack Club Slack")  # no Slack on their account yet
+        self.assertContains(page, "https://hackclub.com/slack/")
+
+    def test_the_name_step_checks_the_name(self):
+        for name, problem in (("<b>ada</b>", "2 to 30 letters"), ("a", "2 to 30 letters"), ("x" * 31, "at most 30 characters"),
+                              ("", "This field is required."), (" " * 5, "This field is required.")):
+            with self.subTest(name=name):
+                response = self.client.post("/name/?next=/competitions/", {"display_name": name})
+                self.assertContains(response, problem)
+        self.me.refresh_from_db()
+        self.assertEqual(self.me.display_name, "")
+
+    def test_the_name_step_only_goes_back_to_this_site(self):
+        response = self.client.post("/name/?next=https://evil.example/", {"display_name": "Ada"})
+        self.assertRedirects(response, "/", fetch_redirect_response=False)
+
+    def test_the_name_step_and_settings_need_a_sign_in(self):
+        self.client.logout()
+        self.assertRedirects(self.client.get("/name/?next=/competitions/"), "/join/?next=%2Fname%2F%3Fnext%3D%2Fcompetitions%2F", fetch_redirect_response=False)
+        self.assertRedirects(self.client.get("/settings/"), "/join/?next=%2Fsettings%2F", fetch_redirect_response=False)
+        self.client.post("/settings/", {"display_name": "Mallory"})
+        self.me.refresh_from_db()
+        self.assertEqual(self.me.display_name, "")
+
+    def test_settings_change_the_name(self):
+        RSVP.objects.filter(pk=self.me.pk).update(display_name="Ada")
+        self.assertContains(self.client.get("/"), 'href="/settings/"')  # from the top bar
+        page = self.client.get("/settings/")
+        self.assertContains(page, 'value="Ada"')
+        response = self.client.post("/settings/", {"display_name": "Countess"})
+        self.assertRedirects(response, "/settings/", fetch_redirect_response=False)
+        self.me.refresh_from_db()
+        self.assertEqual(self.me.display_name, "Countess")
+        self.assertContains(self.client.post("/settings/", {"display_name": "<script>"}), "2 to 30 letters")
+        self.me.refresh_from_db()
+        self.assertEqual(self.me.display_name, "Countess")
+        self.assertNotContains(self.client.get("/settings/"), OFFER)  # settings never pops it up
+
+    def test_settings_show_hackatime_and_slack(self):
+        page = self.client.get("/settings/")
+        self.assertContains(page, 'href="/hackatime/connect/?next=/settings/"')
+        self.assertContains(page, "Join #haggle")
+        RSVP.objects.filter(pk=self.me.pk).update(hackatime_connected_at=timezone.now(), slack_joined_at=timezone.now())
+        page = self.client.get("/settings/")
+        self.assertNotContains(page, "/hackatime/connect/")
+        self.assertContains(page, "Connected")
+        self.assertNotContains(page, "Join #haggle")
+        self.assertContains(page, "In #haggle")

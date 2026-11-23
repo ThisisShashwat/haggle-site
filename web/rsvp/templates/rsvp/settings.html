@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+
+{% block title %}Settings{% endblock %}
+
+{% block content %}
+<h1 class="pt-10 text-4xl font-bold tracking-tight">Settings</h1>
+
+<div class="mt-8 max-w-xl space-y-4">
+  <form method="post" class="rounded-box border border-base-300 p-6">
+    {% csrf_token %}
+    <label for="{{ form.display_name.id_for_label }}" class="mb-3 block font-bold">Your name on the leaderboard</label>
+    <c-name-field :field="form.display_name" />
+  </form>
+
+  <div class="flex flex-wrap items-center gap-3 rounded-box border border-base-300 p-6">
+    {% icon "clock" "size-6 text-primary" %}
+    <span class="flex-1 font-bold">Hackatime</span>
+    {% if person.hackatime_connected_at %}
+    <span class="badge badge-soft badge-success">{% icon "checkmark" "size-4" %} Connected</span>
+    {% else %}
+    <a href="{% url 'hackatime_connect' %}?next={{ request.path|urlencode }}" class="btn btn-primary" data-track="hackatime-connect-settings">Connect</a>
+    {% endif %}
+  </div>
+
+  <div class="flex flex-wrap items-center gap-3 rounded-box border border-base-300 p-6">
+    {% icon "slack" "size-6 text-primary" %}
+    <span class="flex-1 font-bold">Slack</span>
+    {% if person.slack_joined_at %}
+    <span class="badge badge-soft badge-success">{% icon "checkmark" "size-4" %} In #haggle</span>
+    {% else %}
+    <c-slack-join :way="slack_way" track="join-slack-settings" />
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

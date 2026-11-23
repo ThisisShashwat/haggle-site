@@ -9,7 +9,7 @@
         {% icon "sun" "size-6 swap-on" %}
       </label>
       {% if me %}
-      <span class="hidden text-sm font-bold text-base-content/60 sm:inline">#{{ me.number }}</span>
+      <a href="{% url 'settings' %}" class="btn btn-ghost gap-1.5 px-3" aria-label="Settings" title="Settings" data-track="settings-topbar">{% icon "person" "size-5" %}<span class="hidden text-sm font-bold text-base-content/60 sm:inline">#{{ me.number }}</span></a>
       <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn" data-track="logout">Log out</button></form>
       {% else %}
       <a href="{% url 'join' %}?next={{ request.get_full_path|urlencode }}" class="btn btn-primary" data-track="rsvp-topbar">Join</a>
