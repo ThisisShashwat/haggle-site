@@ -143,3 +143,7 @@ RUNNER_TOKEN = os.environ.get("RUNNER_TOKEN", "")
 # Test servers: only these people may ship (Hack Club ids, Slack ids or emails, comma separated, like DASHBOARD_ADMINS).
 # Empty: anyone signed in may. Everyone can still sign in, browse and play ship pages.
 SHIP_ONLY = {a.strip().lower() if "@" in a else a.strip() for a in os.environ.get("SHIP_ONLY", "").split(",") if a.strip()}
+
+# Optional GitHub token with no scopes, for the hours claim checks (docs/18-hours.md). Without it GitHub allows
+# 60 calls an hour for the whole server, about 20 claims.
+GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN", "")

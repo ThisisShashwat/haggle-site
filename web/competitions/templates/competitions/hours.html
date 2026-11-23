@@ -1,0 +1,94 @@
+{% extends "competitions/competition_base.html" %}
+
+{% block tab %}
+{% if blocked %}
+<div role="note" class="mb-8 flex flex-wrap items-center gap-3 rounded-box border border-base-300 bg-base-200 p-4">
+  {% icon "private" "size-6 text-base-content/50" %}
+  <p class="flex-1"><b>{{ blocked }}</b></p>
+  {% if not me %}<a href="{% url 'join' %}?next={{ request.get_full_path|urlencode }}" class="btn btn-primary btn-sm">Join</a>
+  {% elif competition.status != "upcoming" %}<a href="{% url 'submit' competition.slug %}" class="btn btn-primary btn-sm">{% icon "cloud-upload" "size-4" %} Ship</a>{% endif %}
+</div>
+{% endif %}
+
+{% if claim %}
+{% if claim.status == "approved" %}
+<div role="alert" class="alert alert-soft alert-success mb-8">{% icon "check-circle-fill" "size-5" %}
+  <p><b>Approved: {{ claim.approved_hours|hours }} hours, {{ claim.coins|hours }} coins.</b>{% if claim.reviewer_note %} {{ claim.reviewer_note }}{% endif %}</p>
+</div>
+{% elif claim.status == "changes" %}
+<div role="alert" class="alert alert-soft alert-warning mb-8">{% icon "important-fill" "size-5" %}
+  <p><b>Changes requested:</b> {{ claim.reviewer_note }} Fix it below and send it again.</p>
+</div>
+{% elif claim.status == "rejected" %}
+<div role="alert" class="alert alert-soft alert-error mb-8">{% icon "important-fill" "size-5" %}
+  <p><b>Not approved:</b> {{ claim.reviewer_note }}</p>
+</div>
+{% else %}
+<div role="alert" class="alert alert-soft alert-info mb-8">{% icon "clock" "size-5" %}
+  <p><b>In review.</b> Sent {{ claim.sent_at|date:"M j, H:i" }} UTC. You can still change it and send it again.</p>
+</div>
+{% endif %}
+{% endif %}
+
+<div class="grid gap-10 lg:grid-cols-[1fr_340px]">
+  <div class="min-w-0">
+    {% if claim and not claim.editable %}
+    <dl class="grid gap-x-6 gap-y-3 sm:grid-cols-[10rem_1fr]">
+      <dt class="font-bold">Hours claimed</dt><dd class="tabular-nums">{{ claim.hours|hours }}</dd>
+      <dt class="font-bold">Hackatime projects</dt><dd>{{ claim.hackatime_projects|join:", " }}</dd>
+      <dt class="font-bold">Lapse timelapses</dt><dd>{{ claim.lapse_links|length|default:"None" }}</dd>
+    </dl>
+    {% else %}
+    <form method="post" class="min-w-0">
+      {% csrf_token %}
+      <fieldset {% if blocked %}disabled{% endif %} class="space-y-6">
+        <label class="block">
+          <span class="font-bold">Hackatime projects</span>
+          <span class="input mt-2 w-full {% if form.projects.errors %}input-error{% endif %}">{% icon "clock" "size-5 opacity-50" %}<input type="text" name="projects" value="{{ form.projects.value|default:'' }}" maxlength="1000" placeholder="hour-detective" required></span>
+          {% for e in form.projects.errors %}<span class="mt-1 block text-sm text-error">{{ e }}</span>{% endfor %}
+          <span class="mt-1 block text-sm text-base-content/60">The project names in Hackatime, separated by commas.</span>
+        </label>
+        <label class="block">
+          <span class="block font-bold">Hours this week</span>
+          <span class="input mt-2 w-40 {% if form.hours.errors %}input-error{% endif %}"><input type="number" name="hours" value="{{ form.hours.value|default:'' }}" min="{{ min_hours }}" max="{{ form.max_hours }}" step="0.01" inputmode="decimal" required> hrs</span>
+          {% for e in form.hours.errors %}<span class="mt-1 block text-sm text-error">{{ e }}</span>{% endfor %}
+          <span class="mt-1 block text-sm text-base-content/60">Only hours Hackatime tracked count.</span>
+        </label>
+        <label class="block">
+          <span class="font-bold">Lapse timelapses</span>
+          <textarea name="lapse" rows="2" class="textarea mt-2 w-full {% if form.lapse.errors %}textarea-error{% endif %}" placeholder="https://lapse.hackclub.com/timelapse/...">{{ form.lapse.value|default:'' }}</textarea>
+          {% for e in form.lapse.errors %}<span class="mt-1 block text-sm text-error">{{ e }}</span>{% endfor %}
+          <span class="mt-1 block text-sm text-base-content/60">Optional backup. One link per line.</span>
+        </label>
+      </fieldset>
+      <button type="submit" class="btn btn-primary btn-lg mt-8" {% if blocked %}disabled{% endif %}>{% icon "clock" "size-5" %} {% if claim %}Send again{% else %}Send for review{% endif %}</button>
+    </form>
+    {% endif %}
+  </div>
+
+  <aside class="card h-fit border border-base-300">
+    <div class="card-body gap-3 p-5 text-sm">
+      <h3 class="font-bold">How hours work</h3>
+      <ul class="space-y-2 text-base-content/70">
+        <li>One claim a week. Change it until we review it.</li>
+        <li>Only hours Hackatime tracked count. Lapse is your backup.</li>
+        <li>Your first {{ fee_hours }} hours each week are the fee. Every hour after is 1 coin.</li>
+        <li>A person reviews every claim.</li>
+      </ul>
+    </div>
+  </aside>
+</div>
+
+{% if claim.checks %}
+<h2 class="mt-14 text-xl font-bold">What we checked</h2>
+<p class="mt-1 text-sm text-base-content/60">These help our reviewers. A person decides.</p>
+<ul class="mt-4 divide-y divide-base-300 rounded-box border border-base-300">
+  {% for check in claim.checks %}
+  <li class="flex flex-wrap items-start gap-x-4 gap-y-1 px-4 py-3">
+    <span class="w-28 shrink-0"><c-level :level="check.level" /></span>
+    <span class="min-w-0 flex-1"><b>{{ check.name }}</b> <span class="text-base-content/70">{{ check.detail }}</span></span>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% endblock %}

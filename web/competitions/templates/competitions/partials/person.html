@@ -1,0 +1,3 @@
+{# One person in a staff table: name, leaderboard name and Slack id. Staff pages only. #}
+<p class="font-bold">{{ rsvp.name|default:rsvp.email }}</p>
+<p class="text-xs text-base-content/60">{% if rsvp.display_name %}{{ rsvp.display_name }} · {% endif %}{{ rsvp.slack_id|default:"no Slack id" }}</p>

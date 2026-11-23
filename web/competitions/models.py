@@ -1,11 +1,15 @@
-"""Ships and the hidden answers they are scored against. A competition itself still lives in catalog.py;
-rows here point at it by slug. The rules for moving a ship along live in ships.py, the maths in scoring.py."""
+"""Ships, the hidden answers they are scored against, and hours claims. A competition itself still lives in catalog.py;
+rows here point at it by slug. The rules for moving a ship along live in ships.py, the maths in scoring.py, the
+rules for hours claims in hours.py."""
 
 import gzip
+from decimal import Decimal
 
+from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
+from config import haggle
 from rsvp.models import RSVP
 
 
@@ -90,3 +94,61 @@ class Ship(models.Model):
     @property
     def short_commit(self):
         return self.commit[:7]
+
+
+class HoursClaim(models.Model):
+    """The hours one person claims for one week, the automatic checks on it, and what staff decided.
+    One claim per person per week; they can change and resend it until staff decide."""
+
+    PENDING, APPROVED, CHANGES, REJECTED = "pending", "approved", "changes", "rejected"
+    STATUSES = [(PENDING, "In review"), (APPROVED, "Approved"), (CHANGES, "Changes requested"), (REJECTED, "Rejected")]
+    EDITABLE = (PENDING, CHANGES)
+    LEVELS = ("ok", "unknown", "warn", "fail")  # a check's levels, best to worst. Unknown: we couldn't check
+
+    competition = models.CharField(max_length=50, db_index=True)
+    rsvp = models.ForeignKey(RSVP, on_delete=models.CASCADE, related_name="hours_claims")
+    hackatime_projects = models.JSONField(default=list)
+    lapse_links = models.JSONField(default=list, blank=True)
+    hours = models.DecimalField(max_digits=5, decimal_places=2, help_text="The hours they claim.")
+    tracked_hours = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True,
+                                        help_text="Hackatime's total for their projects in the week. Empty: Hackatime couldn't be checked.")
+    checks = models.JSONField(default=list, blank=True, help_text="The automatic checks: name, level and detail each.")
+    sent_at = models.DateTimeField(default=timezone.now, help_text="When it was last sent for review.")
+
+    status = models.CharField(max_length=10, choices=STATUSES, default=PENDING, db_index=True)
+    approved_hours = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
+    reviewer_note = models.TextField(blank=True, help_text="The person reads this.")
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+
+    class Meta:
+        ordering = ["-sent_at"]
+        constraints = [models.UniqueConstraint(fields=["rsvp", "competition"], name="one_hours_claim_per_week")]
+
+    def __str__(self):
+        return f"{self.rsvp} hours for {self.competition} ({self.status})"
+
+    @property
+    def editable(self):
+        return self.status in self.EDITABLE
+
+    @property
+    def worst(self):
+        """The worst level among the checks, "" when none ran."""
+        return max((c["level"] for c in self.checks), key=self.LEVELS.index, default="")
+
+    @property
+    def flags(self):
+        return [c for c in self.checks if c["level"] != "ok"]
+
+    @property
+    def coins(self):
+        """Approved hours minus the weekly fee, never below 0. None until approved."""
+        if self.status != self.APPROVED or self.approved_hours is None:
+            return None
+        return max(self.approved_hours - haggle.WEEKLY_FEE_HOURS, 0)
+
+
+def hours_text(value):
+    """Hours as a sentence shows them: 7.5, 10, 6.25."""
+    return f"{Decimal(value).normalize():f}"
