@@ -188,10 +188,11 @@ class PredictBasics(Rules):
         self.predict(GOOD, paths=["predict.py"], requirements="\x00\n[[[\n@@@")
 
     def test_a_bad_escape_makes_no_noise(self):
-        """Python warns about "\\d" while parsing. In a fresh interpreter with warnings as errors, rules.py must keep it quiet."""
-        code = r"""from competitions import rules; rules.predict_findings('x = "a \\d b"', set(), None)"""
-        done = subprocess.run([sys.executable, "-W", "error", "-c", code], cwd=Path(__file__).resolve().parent.parent, capture_output=True, text=True)
+        """Python warns on stderr about "\\d" while parsing. In a fresh interpreter that shows every warning, rules.py must stay silent."""
+        code = r"""from competitions import rules; print(rules.predict_findings('x = "a \\d b"', set(), None))"""
+        done = subprocess.run([sys.executable, "-W", "default", "-c", code], cwd=Path(__file__).resolve().parent.parent, capture_output=True, text=True)
         self.assertEqual((done.returncode, done.stderr), (0, ""))
+        self.assertIn("no_test_csv", done.stdout)  # it did parse the source (a SyntaxError would say predict_syntax)
 
     def test_order_of_findings(self):
         source = ('import requests\nimport nope_mod\nimport nope_two\nx = "/content/a.csv"\nimport google.colab\nx = input()\n'
@@ -356,6 +357,7 @@ class Imports(Rules):
         for handler in ("ImportError", "ModuleNotFoundError", "(ValueError, ImportError)", "Exception", "BaseException"):
             self.assertEqual(self.missing(OPTIONAL_IMPORT.format(handler)), [], handler)
         self.assertEqual(self.missing("try:\n    import xyz_opt\nexcept:\n    pass\n"), [])
+        self.assertEqual(self.missing("try:\n    import xyz_opt\nexcept* ImportError:\n    pass\n"), [])
         self.assertEqual(self.missing("def f():\n    try:\n        import xyz_opt\n    except ImportError:\n        return None\n"), [])
         self.assertEqual(self.missing("try:\n    import xyz_opt\nexcept ImportError:\n    import xyz_other\n"), [("xyz_other", "xyz_other")])  # the handler isn't guarded
 
@@ -430,6 +432,7 @@ class ModelFiles(Rules):
         self.assertEqual(self.missing("m = joblib.load(f'models/{name}.pkl')\nn = joblib.load('models/%s.pkl' % name)\no = joblib.load('m_{}.pkl'.format(1))\n"
                                       "p = joblib.load('*.pkl')\nq = joblib.load('.pkl')\n"), [])
         self.assertEqual(self.missing("m = joblib.load('models/' + name + '.pkl')\n"), [])
+        self.assertEqual(self.missing("m = joblib.load(f'models/{name}_model.pkl')\nn = joblib.load(f'{name}.{ext}.joblib')\n"), [])
 
     def test_only_the_first_argument_and_the_named_ones_count(self):
         self.assertEqual(self.missing("m = joblib.load(data, 'm.pkl')\n"), [])
