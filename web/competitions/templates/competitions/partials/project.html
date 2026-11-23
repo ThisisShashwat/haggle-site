@@ -19,8 +19,9 @@
   <div class="p-5">
     <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1">
       <h2 class="text-xl font-bold wrap-anywhere"><a href="{{ project.repo_url }}" target="_blank" rel="noopener noreferrer" class="link">{{ project.repo_url|cut:"https://github.com/" }}</a></h2>
+      {% if not project.counts %}<span class="badge badge-soft badge-warning whitespace-nowrap">Under {{ min_hours }} h, doesn't count</span>{% endif %}
       <p class="text-sm tabular-nums text-base-content/70">
-        {{ project.rows|length }} ship{{ project.rows|length|pluralize }} · {{ project.hours|hours }} h · {{ project.commits }} commit{{ project.commits|pluralize }} ·
+        {{ project.rows|length }} ship{{ project.rows|length|pluralize }} · {{ project.hours|hours }}{% if not project.counts %} of {{ min_hours }}{% endif %} h · {{ project.commits }} commit{{ project.commits|pluralize }} ·
         best {% if project.best %}<a href="{% url 'ship' project.best.pk %}" class="link">{{ project.best.public_score|floatformat:4 }}</a>{% else %}none{% endif %}
       </p>
     </div>
@@ -53,9 +54,10 @@
             {% if t.change %}<span class="block text-xs font-bold {% if t.trend == 'better' %}text-success{% else %}text-error{% endif %}">{{ t.change }}</span>{% endif %}
           </td>
         </tr>
-        {% if t.seen or t.staff %}
+        {% if ship.changes or t.seen or t.staff %}
         <tr class="border-b border-base-300">
           <td colspan="7" class="pt-0 text-sm">
+            {% if ship.changes %}<p class="py-0.5 whitespace-pre-line wrap-anywhere"><b>Since the last ship:</b> {{ ship.changes }}</p>{% endif %}
             {% for n in t.seen %}{% include "competitions/partials/finding.html" %}{% endfor %}
             {% for n in t.staff %}{% include "competitions/partials/finding.html" %}{% endfor %}
           </td>

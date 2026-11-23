@@ -34,11 +34,18 @@
       <form method="post" class="flex flex-col gap-4">
         {% csrf_token %}
         {% for project, value in inputs %}
+        {% if project.counts %}
         <label class="flex flex-col gap-1">
           <span class="break-all font-bold">{{ project.repo_url|cut:"https://github.com/" }}</span>
           <span class="text-xs text-base-content/50">Hours to approve, 0 to {{ most }}</span>
           <input type="number" name="hours:{{ project.key }}" value="{{ value }}" min="0" max="{{ most }}" step="0.01" inputmode="decimal" class="input w-full">
         </label>
+        {% else %}
+        <p class="flex flex-col gap-1">
+          <span class="break-all font-bold">{{ project.repo_url|cut:"https://github.com/" }}</span>
+          <span class="text-xs text-base-content/50">{{ project.hours|hours }} of {{ min_hours }} h, doesn't count</span>
+        </p>
+        {% endif %}
         {% endfor %}
         <fieldset class="flex flex-col gap-2">
           <label class="flex items-center gap-2"><input type="radio" name="status" value="approved" class="radio radio-sm" {% if form.status == "approved" %}checked{% endif %}> Approve</label>

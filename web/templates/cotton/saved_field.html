@@ -1,0 +1,6 @@
+{# A Ship form field as last shipped, read-only. Edit (reship.js) swaps it for the field's input, which sits next to it, hidden. #}
+<c-vars label />
+<div data-frozen>
+  <p class="flex items-center gap-2"><span class="font-bold">{{ label }}</span> <button type="button" class="btn btn-ghost btn-xs" data-edit>Edit</button></p>
+  <div class="mt-2 rounded-box bg-base-200 px-4 py-3 text-base-content/80">{{ slot }}</div>
+</div>

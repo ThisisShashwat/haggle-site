@@ -26,12 +26,13 @@ COLUMNS = (
 
 
 def rows(competition):
-    """A dict by column name for every approved project of the week with hours above 0, oldest decision first."""
+    """A dict by column name for every approved project of the week with hours above 0 that counts (at least
+    haggle.PROJECT_MIN_HOURS across its ships), oldest decision first."""
     approved = WeekReview.objects.filter(competition=competition.slug, status=WeekReview.APPROVED)
     for review in approved.select_related("rsvp").order_by("reviewed_at", "pk").iterator():
         mine = {project.key: project for project in projects.for_person(review.rsvp, competition)}
         for key, hours in review.project_hours.items():
-            if key in mine and Decimal(hours) > 0:
+            if key in mine and mine[key].counts and Decimal(hours) > 0:  # under 2 h a project doesn't count
                 yield row(review, competition, mine[key], Decimal(hours))
 
 

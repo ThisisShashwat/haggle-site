@@ -74,8 +74,9 @@ class Ship(models.Model):
     screenshot_type = models.CharField(max_length=20)
     hackatime_project = models.CharField(max_length=300)  # one or more Hackatime project names, ", " between them
     lapse = models.TextField(max_length=2000, blank=True)
+    changes = models.TextField(max_length=2000, blank=True)  # what they did since their last ship this week; "" on the week's first
 
-    status = models.CharField(max_length=10, choices=STATUSES, default=QUEUED, db_index=True)
+    status =models.CharField(max_length=10, choices=STATUSES, default=QUEUED, db_index=True)
     attempts = models.PositiveSmallIntegerField(default=0)  # how many times a runner picked it up
     worker = models.CharField(max_length=60, blank=True)
     claimed_at = models.DateTimeField(null=True, blank=True)

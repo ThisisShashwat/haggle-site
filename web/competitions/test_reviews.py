@@ -184,8 +184,8 @@ class Queue(Week):
 class Deciding(Week):
     def setUp(self):
         super().setUp()
-        ship(self.ada, 0, repo_id=7)
-        ship(self.ada, 5, repo_id=8)
+        ship(self.ada, 0, repo_id=7, hackatime_seconds=3 * 3600)
+        ship(self.ada, 5, repo_id=8, hackatime_seconds=2 * 3600)
         self.boss = User.objects.create(username="boss", is_staff=True)
 
     def decide(self, status="approved", hours=None, note=""):
@@ -242,6 +242,27 @@ class Deciding(Week):
     def test_missing_projects_are_simply_not_approved(self):
         self.assertEqual(self.decide(hours={"7": "3"}).project_hours, {"7": "3"})
 
+    def test_a_project_under_2_hours_in_all_its_ships_gets_no_hours(self):
+        ship(self.ada, 7, repo_id=9, hackatime_seconds=3600, repo_url="https://github.com/ada/short")
+        ship(self.ada, 8, repo_id=9, hackatime_seconds=3599, repo_url="https://github.com/ada/short")  # 1 second short of 2 h
+        ship(self.ada, 9, repo_id=10)  # Hackatime never read: 0 h
+        with self.assertRaisesMessage(reviews.Refused, "ada/short has 1.99 h this week. A project needs 2 h to count, so it gets no hours."):
+            self.decide(hours={"7": "3", "9": "1.5"})
+        for status, note in (("approved", ""), ("changes", "More commits")):
+            with self.subTest(status), self.assertRaises(reviews.Refused):
+                self.decide(status=status, hours={"10": "0.25"}, note=note)
+        self.assertFalse(WeekReview.objects.exists())
+        self.assertEqual(self.decide(hours={"7": "3", "9": "0", "10": "0"}).project_hours, {"7": "3", "9": "0", "10": "0"})
+
+    def test_2_hours_across_a_projects_ships_counts(self):
+        ship(self.ada, 7, repo_id=9, hackatime_seconds=3600)
+        ship(self.ada, 8, repo_id=9, hackatime_seconds=1800, status=Ship.FAILED)
+        ship(self.ada, 9, repo_id=9, hackatime_seconds=1800)
+        ship(self.ada, 10, repo_id=9, hackatime_seconds=9 * 3600, status=Ship.DRAFT)  # a draft never counts
+        (project,) = [p for p in projects.for_person(self.ada, self.week) if p.key == "9"]
+        self.assertEqual((project.seconds, project.counts), (2 * 3600, True))
+        self.assertEqual(self.decide(hours={"9": "2"}).project_hours, {"9": "2"})
+
 
 class Held(Week):
     def test_release_queues_a_held_ship_once(self):
@@ -289,9 +310,10 @@ class Export(Week):
                           hackatime_project="hd-main", lapse="https://lapse.hackclub.com/timelapse/a")
         self.last = ship(self.ada, 5, repo_id=7, repo_url="https://github.com/ada/model", public_score=0.70, description="last words",
                          hackatime_project="hd-main", lapse="https://lapse.hackclub.com/timelapse/a\nhttps://lapse.hackclub.com/timelapse/b",
-                         hackatime_seconds=3600)
+                         hackatime_seconds=2 * 3600)
         ship(self.ada, 9, repo_id=7, repo_url="https://github.com/ada/model", status=Ship.DRAFT, description="draft words")
-        self.second = ship(self.ada, 12, repo_id=8, repo_url="https://github.com/ada/second", public_score=0.9, description="other project")
+        self.second = ship(self.ada, 12, repo_id=8, repo_url="https://github.com/ada/second", public_score=0.9, description="other project",
+                           hackatime_seconds=2 * 3600)
         self.boss = User.objects.create(username="boss", is_staff=True)
 
     def approve(self, rsvp=None, hours=None, status="approved", note="Well done"):
@@ -315,7 +337,7 @@ class Export(Week):
             "GitHub Username": "ada", "First Name": "Ada", "Last Name": "Lovelace", "Email": "p1@example.com", "Slack ID": "U0P1",
             # no address or birthday columns: never exportable by hand (Shashwat, 2026-11-24)
             "Optional - Override Hours Spent": "5.00",
-            "Optional - Override Hours Spent Justification": "Ships: 2. Hackatime hours: 1. Approved hours: 5. Well done",
+            "Optional - Override Hours Spent Justification": "Ships: 2. Hackatime hours: 2. Approved hours: 5. Well done",
             "Justification - Hackatime Project Name(s) + Date Range(s)":
                 f"hd-main {opened.month}/{opened.day}/{opened.year}-{shipped.month}/{shipped.day}/{shipped.year}",
             "Justification - Submitter Hackatime ID": "",  # Hackatime isn't connected
@@ -334,14 +356,15 @@ class Export(Week):
         self.assertEqual(len(self.table()), 1)  # the header only
         self.approve(status="rejected")
         self.assertEqual(len(self.table()), 1)
-        ship(self.bo, 0, repo_id=30)
+        ship(self.bo, 0, repo_id=30, hackatime_seconds=2 * 3600)
         reviews.decide(self.bo, self.week, self.boss, "approved", {"30": "3"}, "")
         WeekReview.objects.filter(rsvp=self.bo).update(competition="another-week")
         self.assertEqual(len(self.table()), 1)
 
     def test_a_project_without_a_scored_ship_has_no_playable_url_and_unknown_hours_say_so(self):
         ship(self.bo, 0, repo_id=30, status=Ship.QUEUED)
-        reviews.decide(self.bo, self.week, self.boss, "approved", {"30": "3"}, "")
+        # decide gives no hours to a project without 2 known hours any more; a review saved before that still can
+        WeekReview.objects.create(competition=SLUG, rsvp=self.bo, status=WeekReview.APPROVED, project_hours={"30": "3"})
         row = dict(zip(HEADER, self.table()[1]))
         self.assertEqual(row["Playable URL"], "")
         self.assertEqual(row["Optional - Override Hours Spent Justification"], "Ships: 1. Hackatime hours: unknown. Approved hours: 3.")
@@ -700,13 +723,19 @@ class PersonPage(Pages):
         queue = self.html(self.queue_url)
         self.assertNotIn("<script>alert(1)</script>", queue)
 
-    def test_the_form_starts_with_each_projects_hours_then_the_saved_decision(self):
-        self.story()
+    def test_the_form_starts_with_each_counting_projects_hours_then_the_saved_decision(self):
+        ship(self.ada, 0, repo_id=7, hackatime_seconds=5400)
+        ship(self.ada, 5, repo_id=7, hackatime_seconds=3600)  # 2.5 h across its ships
+        ship(self.ada, 9, repo_id=8, hackatime_seconds=2 * 3600)
+        ship(self.ada, 12, repo_id=9, hackatime_seconds=3600, repo_url="https://github.com/ada/short")
         html = self.html(self.page_url)
-        self.assertIn('name="hours:7"', html)
-        self.assertIn('name="hours:8"', html)
-        self.assertIn('name="hours:7" value="1.5"', html)
-        self.assertIn('name="hours:8" value="0"', html)
+        self.assertIn('name="hours:7" value="2.5"', html)
+        self.assertIn('name="hours:8" value="2"', html)
+        self.assertNotIn('name="hours:9"', html)  # under 2 h: shown, nothing to approve
+        self.assertIn("1 of 2 h, doesn't count", html)
+        self.assertEqual(html.count("Under 2 h, doesn't count"), 1)
+        self.assertIn("1 ship · 1 of 2 h ·", html)
+        self.assertIn("2 ships · 2.5 h ·", html)
         self.assertIn('value="approved" class="radio radio-sm" checked', html)
         self.assertIn("Not reviewed yet", html)
         reviews.decide(self.ada, self.week, self.boss, "changes", {"7": "1", "8": "0.25"}, "Commit more")
@@ -719,7 +748,7 @@ class PersonPage(Pages):
         self.assertIn("by Seba", html)
 
     def test_a_link_style_project_key_works_in_the_form(self):
-        ship(self.ada, 0, repo_url="https://github.com/Ada/Model")
+        ship(self.ada, 0, repo_url="https://github.com/Ada/Model", hackatime_seconds=2 * 3600)
         self.assertIn('name="hours:url:https://github.com/ada/model"', self.html(self.page_url))
         response = self.staff.post(self.page_url, {"status": "approved", "note": "", "hours:url:https://github.com/ada/model": "2"})
         self.assertEqual(response.status_code, 302)
@@ -758,11 +787,11 @@ class Back(Pages):
 class Saving(Pages):
     def setUp(self):
         super().setUp()
-        ship(self.ada, 0, repo_id=7, hackatime_seconds=3600)
-        ship(self.ada, 5, repo_id=8)
-        ship(self.bo, 0, repo_id=9)
+        ship(self.ada, 0, repo_id=7, hackatime_seconds=2 * 3600)
+        ship(self.ada, 5, repo_id=8)  # under 2 h: may only get 0
+        ship(self.bo, 0, repo_id=9, hackatime_seconds=2 * 3600)
         self.cy = person(3, name="Cy")
-        ship(self.cy, 0, repo_id=10)
+        ship(self.cy, 0, repo_id=10, hackatime_seconds=2 * 3600)
 
     def post(self, rsvp=None, hours=None, **data):
         """Ada's form by default, with her two projects' hours."""
@@ -800,6 +829,11 @@ class Saving(Pages):
         self.assertContains(response, "Hours go from 0 to")
         self.assertContains(response, 'value="-3"')
         self.assertContains(response, "words &amp;amp; more")
+        self.assertFalse(WeekReview.objects.exists())
+
+    def test_hours_for_a_project_under_2_hours_are_refused_on_the_page(self):
+        response = self.post(hours={"7": "1", "8": "1"})
+        self.assertContains(response, "a/b has 0 h this week. A project needs 2 h to count, so it gets no hours.")
         self.assertFalse(WeekReview.objects.exists())
 
     def test_a_project_that_is_not_theirs_is_refused_on_the_page(self):

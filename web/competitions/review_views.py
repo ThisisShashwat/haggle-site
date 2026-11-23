@@ -112,7 +112,8 @@ def _shell(competition, current):
     week = f"?week={competition.slug}"
     tabs = (("queue", "Queue", reverse("reviews")), ("projects", "Projects", reverse("review_projects")))
     return {"nav": "admin", "section": "reviews", "competition": competition, "weeks": catalog.all_competitions(), "export": True,
-            "subtabs": [{"label": label, "url": url + week, "active": slug == current} for slug, label, url in tabs]}
+            "subtabs": [{"label": label, "url": url + week, "active": slug == current} for slug, label, url in tabs],
+            "min_hours": haggle.PROJECT_MIN_HOURS}
 
 
 def _queue_url(slug):
@@ -146,8 +147,9 @@ def _held(competition):
 # The decision form -----------------------------------------------------------------------------
 
 def _form(saved, mine):
-    """What the form starts with: the saved decision, or approve with each project's Hackatime hours."""
-    hours = {p.key: hours_text(p.hours) for p in mine}
+    """What the form starts with: the saved decision, or approve with each project's Hackatime hours. A project under
+    the minimum has no hours to approve."""
+    hours = {p.key: hours_text(p.hours) for p in mine if p.counts}
     if saved:
         hours |= {key: value for key, value in saved.project_hours.items() if key in hours}
     return {"status": saved.status if saved else WeekReview.APPROVED, "note": saved.note if saved else "", "hours": hours}
