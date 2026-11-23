@@ -2,7 +2,6 @@ from datetime import timedelta
 from functools import wraps
 
 from config import haggle
-from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import login, logout
 from django.contrib.auth.models import User
@@ -11,7 +10,7 @@ from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.http import HttpResponse
-from django.shortcuts import get_object_or_404, redirect, render
+from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme, urlencode
@@ -19,8 +18,8 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 from django_ratelimit.decorators import ratelimit
 
-from . import dashboard, hackatime_link, hackclub, identity, slack, tracking
-from .models import COUNT_KEY, RSVP, Event, Visitor
+from . import hackatime_link, hackclub, identity, slack, tracking
+from .models import COUNT_KEY, RSVP
 
 
 def is_admin(request):
@@ -141,11 +140,11 @@ def _admin_signed_in(request, person):
     if not hackclub.on_admin_list(ids):
         return render(request, "rsvp/refused.html", status=403)
     _make_admin(request, person, ids)
-    return redirect("dashboard")
+    return redirect("metrics")
 
 
 def _make_admin(request, person, ids):
-    """Sign an allowlisted person in as a Django staff user (dashboard and raw data)."""
+    """Sign an allowlisted person in as a Django staff user (the admin panel and raw data)."""
     user, _ = User.objects.get_or_create(username=person["sub"])
     user.first_name, user.email = person.get("name", "")[:150], person.get("email", "")
     user.is_staff = user.is_superuser = True
@@ -233,30 +232,3 @@ def join_slack(request):
     if back and not errors:
         messages.success(request, "You're in the Slack channels.")
     return redirect(back or "rsvp_done")
-
-
-@admin_only
-def dashboard_view(request):
-    days = request.GET.get("days", "30")
-    days = int(days) if days in dashboard.RANGES else 30
-    # Which headers carry the visitor's IP behind the host's proxy, to set RATELIMIT_IP_META_KEY. Shown, never stored.
-    setup = {key: request.META.get(key, "") for key in
-             ("REMOTE_ADDR", "HTTP_X_REAL_IP", "HTTP_X_FORWARDED_FOR", "HTTP_CF_CONNECTING_IP", "HTTP_X_FORWARDED_PROTO")}
-    setup["RATELIMIT_IP_META_KEY"] = settings.RATELIMIT_IP_HEADER or "(not set: REMOTE_ADDR)"
-    return render(request, "rsvp/dashboard.html", {**dashboard.build(days), "nav": "admin", "setup": setup})
-
-
-@admin_only
-def visitor_view(request, vid):
-    """One visitor's journey. For a signed-in person, every browser they signed in on, merged."""
-    visitor = get_object_or_404(Visitor, pk=vid)
-    browsers = Visitor.objects.filter(hca_id=visitor.hca_id) if visitor.hca_id else Visitor.objects.filter(pk=vid)
-    rsvp = RSVP.objects.filter(hca_id=visitor.hca_id).first() if visitor.hca_id else RSVP.objects.filter(visitor=visitor).first()
-    return render(request, "rsvp/visitor.html", {
-        "nav": "admin",
-        "visitor": visitor,
-        "browsers": browsers.order_by("first_seen"),
-        "first_seen": min(b.first_seen for b in browsers), "last_seen": max(b.last_seen for b in browsers),
-        "rsvp": rsvp,
-        "events": Event.objects.filter(visitor__in=browsers).select_related("visitor")[:1000],
-    })

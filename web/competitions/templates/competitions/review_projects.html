@@ -1,0 +1,15 @@
+{% extends "staff/base.html" %}
+
+{% block title %}Review projects{% endblock %}
+
+{% block panel %}
+{% include "competitions/partials/week_bar.html" %}
+
+<section class="mt-6">
+  <h2 class="text-2xl font-bold">Projects <span class="text-base font-normal text-base-content/50">{{ projects|length }}, held first, then the most flags</span></h2>
+  <div class="mt-4 space-y-4">
+    {% for item in projects %}{% include "competitions/partials/project.html" with fold=True %}
+    {% empty %}<p class="text-base-content/50">Nobody has shipped this week.</p>{% endfor %}
+  </div>
+</section>
+{% endblock %}

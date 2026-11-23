@@ -1,0 +1,4 @@
+<c-vars ship />
+{# A ship's real status for staff (a held ship shows as held, not queued), and why it failed. #}
+<span class="badge badge-soft {% if ship.status == 'held' %}badge-warning{% elif ship.status == 'failed' %}badge-error{% elif ship.status == 'scored' %}badge-success{% endif %}">{{ ship.status }}</span>
+{% if ship.status == "failed" and ship.error_code %}<span class="block text-xs text-base-content/60">{{ ship.error_code }}</span>{% endif %}

@@ -1,6 +1,7 @@
-"""The staff side of the weekly review at /admin/reviews/: the queue (ships held for a person, then one row per person),
-one person with their projects and the decision form, the held-ship buttons, and the CSV for HQ. Every view is
-admin_only, which checks the allowlist on each request, and finds everything by the ids in the URL, in that week."""
+"""The Reviews tab of the admin panel, at /admin/reviews/: the queue (ships held for a person, then one row per person),
+every project of the week with its flags, one person with their projects and the decision form, the held-ship buttons,
+and the CSV for HQ. Every view is admin_only, which checks the allowlist on each request, and finds everything by the
+ids in the URL, in that week."""
 
 from decimal import Decimal
 
@@ -11,7 +12,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from rsvp.models import RSVP
-from rsvp.views import admin_only
+from rsvp.views import _back_to, admin_only
 
 from . import catalog, issues, notify, projects, reviews, ysws
 from .models import Ship, WeekReview, hours_text
@@ -19,10 +20,21 @@ from .models import Ship, WeekReview, hours_text
 
 @admin_only
 def queue(request):
-    competition = _week(request)
+    competition = week_of(request)
     return render(request, "competitions/reviews.html", {
-        "nav": "admin", "competition": competition, "weeks": catalog.all_competitions(),
-        "held": _held(competition), "people": projects.week_people(competition),
+        **_shell(competition, "queue"), "held": _held(competition), "people": projects.week_people(competition),
+    })
+
+
+@admin_only
+def all_projects(request):
+    """Every project of the week with its flags and ships, and the buttons for any held ship."""
+    competition = week_of(request)
+    mine = projects.week_projects(competition)
+    names = _names(mine)
+    done = {r.rsvp_id: r for r in WeekReview.objects.filter(competition=competition.slug)}
+    return render(request, "competitions/review_projects.html", {
+        **_shell(competition, "projects"), "projects": [_shown(p, competition, names) | {"review": done.get(p.owner.pk)} for p in mine],
     })
 
 
@@ -46,7 +58,7 @@ def review(request, rsvp_id, slug):
             return _next(competition)
     names = _names(mine)
     return render(request, "competitions/review.html", {
-        "nav": "admin", "competition": competition, "rsvp": rsvp, "saved": saved, "form": form,
+        **_shell(competition, None), "rsvp": rsvp, "saved": saved, "form": form,
         "inputs": [(project, form["hours"].get(project.key, "")) for project in mine], "most": reviews.week_hours(competition),
         "totals": _totals(mine), "projects": [_shown(project, competition, names) for project in mine],
     })
@@ -67,7 +79,7 @@ def reject(request, pk):
 @admin_only
 def export(request):
     """The week's approved projects as a CSV for HQ. Built a line at a time and streamed, never written to disk."""
-    competition = _week(request)
+    competition = week_of(request)
     response = StreamingHttpResponse(ysws.lines(competition), content_type="text/csv; charset=utf-8")
     response["Content-Disposition"] = f'attachment; filename="haggle-{competition.slug}-approved.csv"'
     response["Cache-Control"] = "no-store"
@@ -81,10 +93,19 @@ def _competition(slug):
     return competition
 
 
-def _week(request):
+def week_of(request):
     """The week in ?week=, else the live one, else the most recent."""
     slug = request.GET.get("week")
     return _competition(slug) if slug else catalog.live() or max(catalog.all_competitions(), key=lambda c: c.opens_at)
+
+
+def _shell(competition, current):
+    """What every Reviews page hands the admin shell: the week, the other weeks, and the section's tabs (the one named
+    `current` lit)."""
+    week = f"?week={competition.slug}"
+    tabs = (("queue", "Queue", reverse("reviews")), ("projects", "Projects", reverse("review_projects")))
+    return {"nav": "admin", "section": "reviews", "competition": competition, "weeks": catalog.all_competitions(), "export": True,
+            "subtabs": [{"label": label, "url": url + week, "active": slug == current} for slug, label, url in tabs]}
 
 
 def _queue_url(slug):
@@ -98,13 +119,14 @@ def _next(competition):
 
 
 def _settle(request, pk, action, done):
+    """Release or reject, then back to the page the button was on (its `next`), else the week's queue."""
     ship = get_object_or_404(Ship.objects.defer("screenshot", "predictions", "log", "demo_log", "predict_py"), pk=pk)
     if action(ship):
         messages.success(request, f"{done} ship #{ship.pk}.")
         notify.finished(Ship.objects.select_related("rsvp").get(pk=ship.pk), [])  # a rejected ship's owner gets the DM
     else:
         messages.error(request, f"Ship #{ship.pk} isn't held any more.")
-    return redirect(_queue_url(ship.competition))
+    return redirect(_back_to(request, request.POST.get("next")) or _queue_url(ship.competition))
 
 
 def _held(competition):
@@ -151,7 +173,7 @@ def _note(finding, names):
 
 def _shown(project, competition, names):
     return {"project": project, "flags": _grouped([_note(f, names) for f in project.flags]),
-            "timeline": _timeline(project, competition, names)}
+            "timeline": _timeline(project, competition, names), "held": [row.ship for row in project.rows if row.ship.status == Ship.HELD]}
 
 
 def _grouped(notes):

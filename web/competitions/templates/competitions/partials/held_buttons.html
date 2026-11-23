@@ -1,0 +1,5 @@
+{# Release and Reject for one held ship, then back to the page they were pressed on. #}
+<div class="mt-1 flex gap-1">
+  <form method="post" action="{% url 'review_release' ship.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn btn-xs btn-success">Release</button></form>
+  <form method="post" action="{% url 'review_reject' ship.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn btn-xs btn-error">Reject</button></form>
+</div>
