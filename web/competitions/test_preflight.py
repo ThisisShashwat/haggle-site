@@ -39,7 +39,8 @@ class Pressing(TestCase):
 
     def form(self, **changes):
         data = {"repo_url": "https://github.com/ada/hour-detective", "description": "A gradient boosted model on log hours, tuned with five fold cross validation and a few features.",
-                "screenshot": SimpleUploadedFile("shot.png", PNG, "image/png"), "hackatime_project": "hour-detective", "lapse": ""}
+                "screenshot": SimpleUploadedFile("shot.png", PNG, "image/png"), "hackatime_project": "hour-detective", "lapse": "",
+                "changes": "Trained on log hours and added two features."}  # only kept from a week's second ship on
         return data | changes
 
     def ship(self, **changes):

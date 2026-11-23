@@ -16,44 +16,68 @@
     {% csrf_token %}
     {% if form.non_field_errors %}<div role="alert" class="alert alert-error mb-6">{{ form.non_field_errors|join:" " }}</div>{% endif %}
     <fieldset {% if blocked %}disabled{% endif %} class="space-y-6">
+      {% if form.last %}
       <label class="block">
-        <span class="font-bold">GitHub repo</span>
-        <span class="input mt-2 w-full {% if form.repo_url.errors %}input-error{% endif %}">{% icon "github" "size-5 opacity-50" %}<input type="url" name="repo_url" value="{{ form.repo_url.value|default:'' }}" placeholder="https://github.com/you/hour-detective" required></span>
-        {% for e in form.repo_url.errors %}<span class="mt-1 block text-sm text-error">{{ e }}</span>{% endfor %}
-        <span class="mt-1 block text-sm text-base-content/60">Public, with a <code>predict.py</code> at the top, and a commit at least every 60 minutes of coding.</span>
+        <span class="font-bold">What did you do since your last ship?</span>
+        <textarea name="changes" rows="3" class="textarea mt-2 w-full {% if form.changes.errors %}textarea-error{% endif %}" required>{{ form.changes.value|default:'' }}</textarea>
+        {% for e in form.changes.errors %}<span class="mt-1 block text-sm text-error">{{ e }}</span>{% endfor %}
       </label>
-      <label class="block">
-        <span class="font-bold">Description</span>
-        <textarea name="description" rows="4" class="textarea mt-2 w-full {% if form.description.errors %}textarea-error{% endif %}" placeholder="What did you build? What did you try, and what worked?" required>{{ form.description.value|default:'' }}</textarea>
-        {% for e in form.description.errors %}<span class="mt-1 block text-sm text-error">{{ e }}</span>{% endfor %}
-      </label>
-      <label class="block">
-        <span class="font-bold">Screenshot</span>
-        <input type="file" name="screenshot" accept="image/png,image/jpeg,image/webp" class="file-input mt-2 w-full {% if form.screenshot.errors %}file-input-error{% endif %}" required>
-        {% for e in form.screenshot.errors %}<span class="mt-1 block text-sm text-error">{{ e }}</span>{% endfor %}
-        <span class="mt-1 block text-sm text-base-content/60">Your code or notebook running. PNG, JPEG or WebP.</span>
-      </label>
-      <div class="block" data-picker data-url="{% url 'hackatime_projects' competition.slug %}">
-        <span class="font-bold">Hackatime projects</span>
-        <input type="hidden" name="hackatime_project" value="{{ form.hackatime_project.value|default:'' }}">
-        <div class="input relative mt-2 h-auto min-h-10 w-full flex-wrap gap-1 py-1 {% if form.hackatime_project.errors %}input-error{% endif %}" data-box>
-          {% icon "clock" "size-5 opacity-50" %}
-          <input type="text" class="min-w-32 grow" placeholder="Search your projects" autocomplete="off" aria-label="Search your Hackatime projects" data-search>
-        </div>
-        <ul class="mt-1 hidden max-h-64 overflow-y-auto rounded-box border border-base-300 bg-base-100 shadow" data-list></ul>
-        {% for e in form.hackatime_project.errors %}<span class="mt-1 block text-sm text-error">{{ e }}</span>{% endfor %}
-        <span class="mt-1 block text-sm text-base-content/60" data-hint>Pick every project you worked on. Each counts from when the week opened, or from its last ship.</span>
+      {% endif %}
+      <div data-field>
+        {% if "repo_url" in form.frozen %}<c-saved-field label="GitHub repo"><span class="wrap-anywhere">{{ form.last.repo_url|cut:"https://" }}</span></c-saved-field>{% endif %}
+        <label class="block" {% if "repo_url" in form.frozen %}hidden{% endif %}>
+          <span class="font-bold">GitHub repo</span>
+          <span class="input mt-2 w-full {% if form.repo_url.errors %}input-error{% endif %}">{% icon "github" "size-5 opacity-50" %}<input type="url" name="repo_url" value="{{ form.repo_url.value|default:'' }}" placeholder="https://github.com/you/hour-detective" required></span>
+          {% for e in form.repo_url.errors %}<span class="mt-1 block text-sm text-error">{{ e }}</span>{% endfor %}
+          <span class="mt-1 block text-sm text-base-content/60">Public, with a <code>predict.py</code> at the top, and a commit at least every 60 minutes of coding.</span>
+        </label>
       </div>
-      <label class="block">
-        <span class="font-bold">Lapse timelapses</span>
-        <textarea name="lapse" rows="2" class="textarea mt-2 w-full {% if form.lapse.errors %}textarea-error{% endif %}" placeholder="https://lapse.hackclub.com/...">{{ form.lapse.value|default:'' }}</textarea>
-        {% for e in form.lapse.errors %}<span class="mt-1 block text-sm text-error">{{ e }}</span>{% endfor %}
-        <span class="mt-1 block text-sm text-base-content/60">Your backup if Hackatime missed notebook time. One link per line.</span>
-      </label>
+      <div data-field>
+        {% if "description" in form.frozen %}<c-saved-field label="Description"><p class="whitespace-pre-line wrap-anywhere">{{ form.last.description }}</p></c-saved-field>{% endif %}
+        <label class="block" {% if "description" in form.frozen %}hidden{% endif %}>
+          <span class="font-bold">Description</span>
+          <textarea name="description" rows="4" class="textarea mt-2 w-full {% if form.description.errors %}textarea-error{% endif %}" placeholder="What did you build? What did you try, and what worked?" required>{{ form.description.value|default:'' }}</textarea>
+          {% for e in form.description.errors %}<span class="mt-1 block text-sm text-error">{{ e }}</span>{% endfor %}
+        </label>
+      </div>
+      <div data-field>
+        {% if "screenshot" in form.frozen %}<c-saved-field label="Screenshot"><img src="{% url 'ship_screenshot' form.last.pk %}" alt="Your last ship's screenshot" class="max-h-48 rounded-box"></c-saved-field>{% endif %}
+        <label class="block" {% if "screenshot" in form.frozen %}hidden{% endif %}>
+          <span class="font-bold">Screenshot</span>
+          <input type="file" name="screenshot" accept="image/png,image/jpeg,image/webp" class="file-input mt-2 w-full {% if form.screenshot.errors %}file-input-error{% endif %}" {% if not form.last %}required{% endif %}>
+          {% for e in form.screenshot.errors %}<span class="mt-1 block text-sm text-error">{{ e }}</span>{% endfor %}
+          <span class="mt-1 block text-sm text-base-content/60">Your code or notebook running. PNG, JPEG or WebP.</span>
+        </label>
+      </div>
+      <div data-field>
+        {% if "hackatime_project" in form.frozen %}<c-saved-field label="Hackatime projects"><span class="flex flex-wrap gap-1">{% for name in form.last.hackatime_projects %}<span class="badge badge-primary">{{ name }}</span>{% endfor %}</span></c-saved-field>{% endif %}
+        <div class="block" data-picker data-url="{% url 'hackatime_projects' competition.slug %}" {% if "hackatime_project" in form.frozen %}hidden{% endif %}>
+          <span class="font-bold">Hackatime projects</span>
+          <input type="hidden" name="hackatime_project" value="{{ form.hackatime_project.value|default:'' }}">
+          <div class="input relative mt-2 h-auto min-h-10 w-full flex-wrap gap-1 py-1 {% if form.hackatime_project.errors %}input-error{% endif %}" data-box>
+            {% icon "clock" "size-5 opacity-50" %}
+            <input type="text" class="min-w-32 grow" placeholder="Search your projects" autocomplete="off" aria-label="Search your Hackatime projects" data-search>
+          </div>
+          <ul class="mt-1 hidden max-h-64 overflow-y-auto rounded-box border border-base-300 bg-base-100 shadow" data-list></ul>
+          {% for e in form.hackatime_project.errors %}<span class="mt-1 block text-sm text-error">{{ e }}</span>{% endfor %}
+          <span class="mt-1 block text-sm text-base-content/60" data-hint>Pick every project you worked on. Each counts from when the week opened, or from its last ship.</span>
+        </div>
+      </div>
+      <div data-field>
+        {% if "lapse" in form.frozen %}<c-saved-field label="Lapse timelapses">{% for link in form.last.lapse.split %}<span class="block break-all">{{ link }}</span>{% empty %}None{% endfor %}</c-saved-field>{% endif %}
+        <label class="block" {% if "lapse" in form.frozen %}hidden{% endif %}>
+          <span class="font-bold">Lapse timelapses</span>
+          <textarea name="lapse" rows="2" class="textarea mt-2 w-full {% if form.lapse.errors %}textarea-error{% endif %}" placeholder="https://lapse.hackclub.com/...">{{ form.lapse.value|default:'' }}</textarea>
+          {% for e in form.lapse.errors %}<span class="mt-1 block text-sm text-error">{{ e }}</span>{% endfor %}
+          <span class="mt-1 block text-sm text-base-content/60">Your backup if Hackatime missed notebook time. One link per line.</span>
+        </label>
+      </div>
+      {% if not form.last %}
       <div class="flex gap-3 rounded-box bg-base-200 p-4 text-sm">
         {% icon "external" "mt-0.5 size-5 shrink-0 text-primary" %}
         <p><b>No playable URL to make.</b> Once your ship is scored, it gets its own page where anyone can play detective against your model. That page is your playable link.</p>
       </div>
+      {% endif %}
     </fieldset>
     <div class="mt-8 flex flex-wrap items-center gap-4">
       <button type="submit" class="btn btn-primary btn-lg" {% if blocked %}disabled{% endif %}>{% icon "cloud-upload" "size-5" %} Ship</button>
@@ -114,4 +138,5 @@
 {% endif %}
 {% endif %}
 <script src="{% static 'js/hackatime_picker.js' %}" defer></script>
+{% if form.last %}<script src="{% static 'js/reship.js' %}" defer></script>{% endif %}
 {% endblock %}

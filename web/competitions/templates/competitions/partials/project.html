@@ -54,9 +54,10 @@
             {% if t.change %}<span class="block text-xs font-bold {% if t.trend == 'better' %}text-success{% else %}text-error{% endif %}">{{ t.change }}</span>{% endif %}
           </td>
         </tr>
-        {% if t.seen or t.staff %}
+        {% if ship.changes or t.seen or t.staff %}
         <tr class="border-b border-base-300">
           <td colspan="7" class="pt-0 text-sm">
+            {% if ship.changes %}<p class="py-0.5 whitespace-pre-line wrap-anywhere"><b>Since the last ship:</b> {{ ship.changes }}</p>{% endif %}
             {% for n in t.seen %}{% include "competitions/partials/finding.html" %}{% endfor %}
             {% for n in t.staff %}{% include "competitions/partials/finding.html" %}{% endfor %}
           </td>

@@ -89,7 +89,7 @@ def draft(rsvp, competition, data):
         screenshot, kind = data["screenshot"]
         for field, value in {**FRESH_DRAFT, "repo_url": data["repo_url"], "description": data["description"],
                              "screenshot": screenshot, "screenshot_type": kind, "hackatime_project": data["hackatime_project"],
-                             "lapse": data["lapse"], "created": timezone.now()}.items():
+                             "lapse": data["lapse"], "changes": data["changes"], "created": timezone.now()}.items():
             setattr(ship, field, value)
         ship.save()
         return ship, None
