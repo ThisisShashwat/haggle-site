@@ -57,7 +57,7 @@ def submit(request, slug):
     mine = list(Ship.objects.filter(rsvp=me, competition=slug).exclude(status=Ship.DRAFT)
                 .defer("screenshot", "predictions", "log", "demo_log", "predict_py")[:20]) if me else []
     return render(request, "competitions/submit.html", tab_context(competition, "submit") | {
-        "form": form, "blocked": blocked, "mine": mine,
+        "form": form, "blocked": blocked, "sign_in_again": blocked == ships.DETAILS_MISSING, "mine": mine,
         "left_today": me and max(0, haggle.SUBMISSIONS_PER_DAY - ships.ships_today(me, competition)),
         "tracked": _tracked(me, competition) if me else None,
         "runner": {"python": haggle.RUNNER_PYTHON, "packages": haggle.RUNNER_PACKAGES, "minutes": haggle.RUN_MINUTES,
