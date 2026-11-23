@@ -93,31 +93,46 @@
 {% endif %}
 
 {% if tryout %}
-<section id="tryout" class="mt-12 max-w-3xl" data-url="{% url 'ship_try' ship.pk %}">
+<section id="tryout" class="mt-12 max-w-3xl" data-url="{% url 'ship_try' ship.pk %}" data-rows="{{ tryout.rows }}" data-bytes="{{ tryout.bytes }}">
   <h2 class="text-2xl font-bold">Try your own project</h2>
-  <p class="mt-1 text-base-content/70">Change any value and press Predict. A fresh machine runs this model on it: about 20 seconds, a minute the first time.</p>
-  <form class="mt-4 space-y-4" data-tryout>
-    {% csrf_token %}
-    <label class="block max-w-xs">
-      <span class="text-sm font-bold">Start from</span>
-      <select class="select mt-1 w-full" data-example>{% for e in tryout.examples %}<option value="{{ forloop.counter0 }}">Public project {{ forloop.counter }}</option>{% endfor %}</select>
-    </label>
-    <div class="grid gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
-      {% for column in tryout.columns %}<label class="block min-w-0"><span class="block truncate font-mono text-xs text-base-content/70" title="{{ column }}">{{ column }}</span><input name="col_{{ column }}" maxlength="100" class="input input-sm mt-1 w-full"></label>{% endfor %}
-    </div>
-    <button class="btn btn-primary">{% icon "cloud-upload" "size-5" %} Predict</button>
-  </form>
-  <details class="mt-4">
-    <summary class="cursor-pointer text-sm font-bold">Or upload a CSV</summary>
-    <form class="mt-3 flex flex-wrap items-center gap-3" data-tryout>
+  <p class="mt-1 text-base-content/70">Upload a CSV and press Predict. A fresh machine runs this model on it: about 20 seconds, a minute the first time.</p>
+  <fieldset class="mt-4 min-w-0 space-y-4">
+    <form class="flex flex-wrap items-end gap-3" data-upload>
       {% csrf_token %}
-      <input type="file" name="csv" accept=".csv,text/csv" class="file-input file-input-sm" required>
-      <button class="btn">Predict</button>
+      <label class="block w-full sm:w-auto">
+        <span class="text-sm font-bold">Upload a CSV</span>
+        <input type="file" name="csv" accept=".csv,text/csv" class="file-input mt-1 w-full sm:w-80" required>
+      </label>
+      <button class="btn btn-primary">{% icon "cloud-upload" "size-5" %} Predict</button>
+      <button type="button" class="btn" data-edit-file hidden>Edit</button>
       <p class="w-full text-sm text-base-content/60">Up to {{ tryout.rows }} rows with test.csv's columns. The project_id column is optional.</p>
     </form>
-  </details>
+    <div class="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-box border border-base-300 p-4">
+      <p class="font-bold">Don't have a CSV yet? Here's one.</p>
+      <div class="flex flex-wrap gap-2">
+        <a class="btn btn-sm" download="sample.csv" data-download>{% icon "download" "size-4" %} Download</a>
+        <button type="button" class="btn btn-sm btn-primary" data-try-sample>Try it</button>
+        <button type="button" class="btn btn-sm" data-edit-sample>Edit</button>
+      </div>
+    </div>
+    <div class="space-y-3" data-editor hidden>
+      <div class="flex flex-wrap items-baseline gap-x-3">
+        <p class="font-bold wrap-anywhere" data-name></p>
+        <p class="text-sm text-base-content/60" data-count></p>
+      </div>
+      <div class="max-h-96 overflow-auto rounded-box border border-base-300">
+        <table class="table table-xs table-pin-rows [&_td]:border [&_td]:border-base-300 [&_td]:p-0 [&_th]:border [&_th]:border-base-300" data-grid></table>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" class="btn btn-primary" data-predict>{% icon "cloud-upload" "size-5" %} Predict</button>
+        <button type="button" class="btn" data-add>{% icon "plus" "size-5" %} Add row</button>
+        <button type="button" class="btn btn-ghost" data-close>Close</button>
+      </div>
+      <template data-remove><button type="button" class="btn btn-ghost btn-xs btn-square" aria-label="Remove row" title="Remove row">{% icon "view-close" "size-4" %}</button></template>
+    </div>
+  </fieldset>
   <div class="mt-6" data-result aria-live="polite"></div>
-  {{ tryout.examples|json_script:"tryout-examples" }}
+  {{ tryout.sample|json_script:"tryout-sample" }}
 </section>
 <script src="{% static 'js/tryout.js' %}" defer></script>
 {% endif %}
