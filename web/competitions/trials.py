@@ -1,8 +1,9 @@
 """Live predictions (docs/17-runner.md, "Live predictions"): anyone may run a project's latest scored ship on rows
 they upload as a CSV (the page uploads a chosen file, a sample, or what was edited in its editor). A runner
 (`vercel_worker.py trials`) runs predict.py on a fresh VM with no network, made from a snapshot of the ship's
-installed code (taken from a VM that never held any data), with the public train.csv and the visitor's rows as test.csv. Only numbers come back. Every try starts a paid VM, so tries are capped per visitor
-(in the view) and per day (here)."""
+installed code (taken from a VM that never held any data), with the public train.csv and the visitor's rows as
+test.csv. Only numbers come back. Every try starts a paid VM, so tries are capped per visitor (in the view) and per
+day (here)."""
 
 import csv
 import io
