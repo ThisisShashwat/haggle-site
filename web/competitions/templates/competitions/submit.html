@@ -54,9 +54,9 @@
         <div class="block" data-picker data-url="{% url 'hackatime_projects' competition.slug %}" {% if "hackatime_project" in form.frozen %}hidden{% endif %}>
           <span class="font-bold">Hackatime projects</span>
           <input type="hidden" name="hackatime_project" value="{{ form.hackatime_project.value|default:'' }}">
-          <div class="input relative mt-2 h-auto min-h-10 w-full flex-wrap gap-1 py-1 {% if form.hackatime_project.errors %}input-error{% endif %}" data-box>
-            {% icon "clock" "size-5 opacity-50" %}
-            <input type="text" class="min-w-32 grow" placeholder="Search your projects" autocomplete="off" aria-label="Search your Hackatime projects" data-search>
+          <div class="input relative mt-2 h-auto min-h-10 w-full flex-wrap items-center gap-1.5 py-1.5 {% if form.hackatime_project.errors %}input-error{% endif %}" data-box>
+            {% icon "clock" "size-5 shrink-0 opacity-50" %}
+            <input type="text" class="h-7! w-auto! min-w-28 flex-1" placeholder="Search your projects" autocomplete="off" aria-label="Search your Hackatime projects" data-search>
           </div>
           <ul class="mt-1 hidden max-h-64 overflow-y-auto rounded-box border border-base-300 bg-base-100 shadow" data-list></ul>
           {% for e in form.hackatime_project.errors %}<span class="mt-1 block text-sm text-error">{{ e }}</span>{% endfor %}
