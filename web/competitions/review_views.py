@@ -130,10 +130,10 @@ def _settle(request, pk, action, done):
     """Release or reject, then back to the page the button was on (its `next`), else the week's queue."""
     ship = get_object_or_404(Ship.objects.defer("screenshot", "predictions", "log", "demo_log", "predict_py"), pk=pk)
     if action(ship):
-        messages.success(request, f"{done} ship #{ship.pk}.")
+        messages.success(request, f"{done} ship #{ship.number} by {ship.rsvp}.")
         notify.finished(Ship.objects.select_related("rsvp").get(pk=ship.pk), [])  # a rejected ship's owner gets the DM
     else:
-        messages.error(request, f"Ship #{ship.pk} isn't held any more.")
+        messages.error(request, f"Ship #{ship.number} by {ship.rsvp} isn't held any more.")
     return redirect(_back_to(request, request.POST.get("next")) or _queue_url(ship.competition))
 
 
@@ -175,8 +175,8 @@ def _names(mine):
 
 
 def _note(finding, names):
-    """A finding as the page shows it: its level, its sentence, and the people it points at."""
-    return {"level": issues.issue(finding).level, "text": issues.text(finding), "ship": finding.get("ship"),
+    """A finding as the page shows it: its level, its sentence, the ship it points at (id and number) and the people it points at."""
+    return {"level": issues.issue(finding).level, "text": issues.text(finding), "ship": finding.get("ship"), "number": finding.get("number"),
             "people": [(pk, names.get(pk, f"#{pk}")) for pk in finding.get("others", [])]}
 
 
@@ -190,7 +190,7 @@ def _grouped(notes):
     lines = {}
     for note in notes:
         line = lines.setdefault((note["level"], note["text"], tuple(note["people"])), note | {"ship": None, "ships": []})
-        line["ships"].append(note["ship"])
+        line["ships"].append((note["ship"], note["number"]))
     return list(lines.values())
 
 

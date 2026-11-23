@@ -10,7 +10,7 @@
     <c-ship-status :ship="ship" />
   </p>
   <h1 class="mt-2 text-3xl font-bold tracking-tight wrap-anywhere sm:text-4xl">{{ ship.rsvp.board_name }}'s model</h1>
-  <p class="mt-2 text-lg text-base-content/70">Ship #{{ ship.pk }}, {{ ship.created|date:"M j" }}. {{ competition.subtitle }}</p>
+  <p class="mt-2 text-lg text-base-content/70">{% if ship.number %}Ship #{{ ship.number }}{% else %}Draft{% endif %}, {{ ship.created|date:"M j" }}. {{ competition.subtitle }}</p>
 </header>
 
 {% if ship.status == "draft" and not ship.checked_at %}

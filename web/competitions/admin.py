@@ -62,11 +62,11 @@ class ExportLogAdmin(admin.ModelAdmin):
 
 @admin.register(Ship)
 class ShipAdmin(admin.ModelAdmin):
-    list_display = ("pk", "rsvp", "competition", "status", "public_score", "private_score", "attempts", "created")
+    list_display = ("pk", "number", "rsvp", "competition", "status", "public_score", "private_score", "attempts", "created")
     list_filter = ("status", "competition", "error_code")
     search_fields = ("repo_url", "rsvp__name", "rsvp__display_name", "rsvp__email")
     exclude = ("screenshot", "predictions")
-    readonly_fields = ("rsvp", "competition", "created", "status", "attempts", "worker", "claimed_at", "finished_at",
+    readonly_fields = ("rsvp", "competition", "created", "number", "status", "attempts", "worker", "claimed_at", "finished_at",
                        "seconds", "commit", "error_code", "error", "install_log", "log", "public_score", "private_score", "demo",
                        "demo_log", "repo_id", "root_commit", "predict_sha", "predict_py", "findings", "ai_status", "checked_at",
                        "hackatime_seconds", "commits_since", "lines_changed", "notified_at")

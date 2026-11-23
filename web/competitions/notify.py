@@ -42,15 +42,15 @@ def _result(ship):
     competition = catalog.get(ship.competition)
     link = f"<{_url(reverse('ship', args=[ship.pk]))}|"
     if ship.status == Ship.FAILED:
-        return f"Your ship #{ship.pk} for {competition.title} didn't run. {slack.escape(ship.error)} {link}See what to fix>"
-    text = (f"Your ship #{ship.pk} for {competition.title} is scored: {ship.public_score:.4f} live "
+        return f"Your ship #{ship.number} for {competition.title} didn't run. {slack.escape(ship.error)} {link}See what to fix>"
+    text = (f"Your ship #{ship.number} for {competition.title} is scored: {ship.public_score:.4f} live "
             f"{competition.metric.name} ({'higher' if competition.metric.higher_is_better else 'lower'} is better).")
     best = leaderboard.best_ship(competition, ship.rsvp)
     entry = best and next((e for e in leaderboard.standings(competition, "public") if e.ship_id == best.pk), None)
     if entry and entry.ship_id == ship.pk:
         text += f" You're #{entry.rank} on the live board."
     elif entry:
-        text += f" Your best is still ship #{entry.ship_id}, #{entry.rank} on the live board."
+        text += f" Your best is still ship #{best.number}, #{entry.rank} on the live board."
     return f"{text} Coins come once a person reviews your projects after the week closes. {link}Play against your model>"
 
 
@@ -63,7 +63,7 @@ def _held(ship):
 
 
 def _who(ship):
-    return f"<{_url(reverse('ship', args=[ship.pk]))}|ship #{ship.pk}> by {slack.code(ship.rsvp.name or ship.rsvp.board_name)}"
+    return f"<{_url(reverse('ship', args=[ship.pk]))}|ship #{ship.number}> by {slack.code(ship.rsvp.name or ship.rsvp.board_name)}"
 
 
 def _texts(findings):

@@ -57,7 +57,8 @@ def _ship_id():
 class Ship(models.Model):
     """One press of Ship. It starts as a draft while the pre-flight checks run (docs/19-ship-checks.md), then is
     queued, or held for a person when the AI is certain the code is malicious (the owner still sees "queued").
-    Its id is random, so newest and oldest go by `created`, never by id."""
+    Its id is random and only ever appears in a URL: people read `number`, each person's own count from 1 for each
+    week. Newest and oldest go by `created`, never by id."""
 
     DRAFT, HELD = "draft", "held"
     QUEUED, RUNNING, SCORED, FAILED = "queued", "running", "scored", "failed"
@@ -68,6 +69,7 @@ class Ship(models.Model):
     competition = models.CharField(max_length=50, db_index=True)
     rsvp = models.ForeignKey(RSVP, on_delete=models.CASCADE, related_name="ships")
     created = models.DateTimeField(default=timezone.now, db_index=True)
+    number = models.PositiveIntegerField(null=True, blank=True)  # the owner's nth shipped ship of the week (#1 first); a draft has none
     repo_url = models.URLField(max_length=200)
     description = models.TextField(max_length=2000)
     screenshot = models.BinaryField()

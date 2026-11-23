@@ -69,7 +69,7 @@ def forget(ship):
 
 
 def go(ship, competition):
-    """Queue a checked draft. Returns None, or why it can't go. Held when the AI is certain it's malicious."""
+    """Queue a checked draft and number it. Returns None, or why it can't go. Held when the AI is certain it's malicious."""
     with transaction.atomic():
         RSVP.objects.select_for_update().get(pk=ship.rsvp_id)
         ship.refresh_from_db()
@@ -82,7 +82,8 @@ def go(ship, competition):
             return reason or "Fix the problems marked as blockers first."
         ship.status = Ship.HELD if hold(ship.findings) else Ship.QUEUED
         ship.created = timezone.now()  # the queue and the daily count go by when it was shipped, not checked
-        ship.save(update_fields=["status", "created"])
+        ship.number = ships.next_number(ship.rsvp, competition)  # a held ship was shipped too
+        ship.save(update_fields=["status", "created", "number"])
     notify.shipped(ship)
     return None
 
@@ -134,7 +135,7 @@ def _same_commit(ship):
     """The same commit as an earlier ship of theirs gives the same result. One that broke on our side may go again."""
     earlier = (Ship.objects.filter(rsvp=ship.rsvp, competition=ship.competition, commit=ship.commit)
                .exclude(pk=ship.pk).exclude(status=Ship.DRAFT).exclude(error_code="runner_error").order_by("-created").first())
-    return [_f("same_commit", ship=earlier.pk, commit=ship.commit[:7])] if earlier else []
+    return [_f("same_commit", ship=earlier.pk, number=earlier.number, commit=ship.commit[:7])] if earlier else []
 
 
 def _against_others(ship, competition, snap):

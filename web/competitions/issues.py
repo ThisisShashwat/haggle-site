@@ -36,7 +36,7 @@ CATALOG = {
     "no_predict": Issue(BLOCK, "There's no predict.py at the top of your repo."),
     "predict_elsewhere": Issue(BLOCK, "predict.py must sit at the top of your repo, named exactly predict.py. We found {path}."),
     "predict_syntax": Issue(BLOCK, "predict.py has a syntax error on line {line}: {message}."),
-    "same_commit": Issue(BLOCK, "Nothing changed since ship #{ship} (commit {commit}). Commit and push your changes first."),
+    "same_commit": Issue(BLOCK, "Nothing changed since ship #{number} (commit {commit}). Commit and push your changes first."),
     "repo_too_big": Issue(BLOCK, "Your repo is {mb} MB. We can run up to 1 GB, installed packages included."),
     "repo_large": Issue(TIP, "Your repo is {mb} MB. Big repos are slow to copy, and the limit is 1 GB with packages."),
     "lfs_files": Issue(FIX, "Your repo uses Git LFS, and LFS files aren't downloaded when we run it. Commit the model normally (under 100 MB) or train it in predict.py."),

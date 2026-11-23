@@ -290,7 +290,7 @@ class AfterTheRun(Running):
         self.assertEqual(ship.status, Ship.SCORED)
         text = self.dm.call_args.args[1]
         self.assertEqual(self.dm.call_args.args[0], "U0ADA")
-        self.assertIn(f"Your ship #{ship.pk}", text)
+        self.assertIn("Your ship #1 ", text)
         self.assertIn("You're #1 on the live board.", text)
         self.assertIsNotNone(ship.notified_at)
 

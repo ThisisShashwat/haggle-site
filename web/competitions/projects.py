@@ -31,7 +31,7 @@ class Project:
     rows: list[ShipRow]  # oldest first
     commits: int  # sum of the known commits
     best: Ship | None  # the best scored ship
-    flags: list  # staff flags of every ship, each with its ship id under "ship"
+    flags: list  # staff flags of every ship, each with its ship's id under "ship" and number under "number"
     same_as: list[str]  # repo links of this person's other projects that share its code
 
     @property
@@ -119,7 +119,7 @@ def _project(key, ships, competition):
         owner=ships[-1].rsvp, key=key, repo_url=ships[-1].repo_url, rows=rows,
         commits=sum(r.ship.commits_since or 0 for r in rows),
         best=_pick(competition)((r.ship for r in rows if _scored(r.ship)), key=lambda s: s.public_score, default=None),
-        flags=[{**flag, "ship": ship.pk} for ship in ships for flag in issues.staff_flags(ship.findings)],
+        flags=[{**flag, "ship": ship.pk, "number": ship.number} for ship in ships for flag in issues.staff_flags(ship.findings)],
         same_as=list(dict.fromkeys(f["repo"] for ship in ships for f in ship.findings if f["code"] == "same_code_own" and f.get("repo"))),
     )
 
