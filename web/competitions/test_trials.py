@@ -42,6 +42,13 @@ class Trials(TestCase):
         with override_settings(LIVE_PREDICTIONS=False):
             self.assertFalse(trials.available(newer))
 
+    def test_the_latest_ship_goes_by_time_not_id(self):
+        older = make_ship(self.ada, status=Ship.SCORED, repo_id=70, id=9_999_999_999, created=timezone.now() - timedelta(minutes=5))
+        newer = make_ship(self.ada, status=Ship.SCORED, repo_id=70, id=1_000_000_000)
+        self.assertEqual((trials.available(older), trials.available(newer)), (False, True))
+        self.assertEqual(self.client.post(f"/ships/{newer.pk}/try/", {"col_num_commits": "4"}).status_code, 200)
+        self.assertEqual(self.client.post(f"/ships/{older.pk}/try/", {"col_num_commits": "4"}).status_code, 404)
+
     def test_the_ship_page_shows_the_form_only_where_it_is_offered(self):
         self.assertContains(self.client.get(f"/ships/{self.ship.pk}/"), "Try your own project")
         with override_settings(LIVE_PREDICTIONS=False):
