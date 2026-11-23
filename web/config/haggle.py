@@ -54,7 +54,8 @@ AI_MODEL = "anthropic/claude-haiku-5.5"
 AI_FALLBACKS = (
     ("horizon", "https://horizon-api.dino.icu/v1", "deepseek/deepseek-v4.1-flash"),
     ("kavyansh", "https://ai.kavyansh.org/v1", "claude-sonnet-4-5"),
-    ("devansh", "https://llm.devanshx.com/v1", "deepseek/deepseek-v4.1-flash"),
+    ("devansh", "https://llm.devanshx.com/v1", "deepseek/deepseek-v4.1-flash"),  # tested 2026-11-24: schema and images, under 2 s
+    ("devansh", "https://llm.devanshx.com/v1", "google/gemini-3.5-flash"),  # the same service's other working model, about 3 s
 )
 AI_TIMEOUT = 20  # seconds one service gets
 AI_TOTAL_SECONDS = 25  # all of them together; the check goes on without the AI after this

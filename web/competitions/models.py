@@ -120,6 +120,11 @@ class Ship(models.Model):
         return self.QUEUED if self.status == self.HELD else self.status
 
     @property
+    def tracked_hours(self):
+        """Hackatime's hours for this ship, to a tenth, or None when Hackatime didn't say."""
+        return None if self.hackatime_seconds is None else (Decimal(self.hackatime_seconds) / 3600).quantize(Decimal("0.1"))
+
+    @property
     def short_commit(self):
         return self.commit[:7]
 

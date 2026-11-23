@@ -65,6 +65,7 @@
     <div class="mt-8 flex flex-wrap items-center gap-4">
       <button type="submit" class="btn btn-primary btn-lg" {% if blocked %}disabled{% endif %}>{% icon "cloud-upload" "size-5" %} Ship</button>
       <p class="text-sm text-base-content/60">{% if me and left_today is not None %}{{ left_today }} of {{ daily_limit }} ships left today. {% else %}{{ daily_limit }} ships a day. {% endif %}Scored in a few minutes.</p>
+      <p class="w-full text-sm text-base-content/60">Ship as often as you like, up to {{ daily_limit }} a day. Once the week closes and every ship is in, a person reviews your projects and you get coins for the hours they approve.</p>
     </div>
   </form>
 
@@ -85,19 +86,21 @@
 <h2 class="mt-14 text-xl font-bold">Your ships</h2>
 <div class="mt-4 overflow-x-auto rounded-box border border-base-300">
   <table class="table">
-    <thead><tr><th>Ship</th><th>Status</th><th class="text-right">Live {{ competition.metric.name }}</th><th>Shipped</th></tr></thead>
+    <thead><tr><th>Ship</th><th>Status</th><th class="text-right">Live {{ competition.metric.name }}</th><th class="text-right">Hackatime</th><th>Shipped</th></tr></thead>
     <tbody>
       {% for s in mine %}
       <tr class="hover:bg-base-200">
         <td><a href="{% url 'ship' s.pk %}" class="link font-bold">#{{ s.pk }}</a>{% if s.commit %} <span class="font-mono text-xs text-base-content/50">{{ s.short_commit }}</span>{% endif %}</td>
         <td><c-ship-status :ship="s" />{% if s.error %}<span class="mt-1 block max-w-md text-xs text-base-content/60">{{ s.error|truncatechars:140 }}</span>{% endif %}</td>
         <td class="text-right font-bold tabular-nums">{% if s.public_score is not None %}{{ s.public_score|floatformat:4 }}{% else %}-{% endif %}</td>
+        <td class="whitespace-nowrap text-right tabular-nums">{% if s.tracked_hours is not None %}{{ s.tracked_hours|hours }} h{% else %}-{% endif %}</td>
         <td class="whitespace-nowrap text-base-content/60">{{ s.created|date:"M j, H:i" }} UTC</td>
       </tr>
       {% endfor %}
     </tbody>
   </table>
 </div>
+{% if tracked is not None %}<p class="mt-3 text-sm text-base-content/60">Hackatime tracked <b>{{ tracked|hours }} h</b> across your ships this week. Each ship counts the time since your last ship on the same Hackatime project.</p>{% endif %}
 {% endif %}
 {% endif %}
 {% endblock %}

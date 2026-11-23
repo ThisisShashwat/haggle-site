@@ -45,7 +45,7 @@ def _result(ship):
         text += f" You're #{entry.rank} on the live board."
     elif entry:
         text += f" Your best is still ship #{entry.ship_id}, #{entry.rank} on the live board."
-    return f"{text} {link}Play against your model>"
+    return f"{text} Coins come once a person reviews your projects after the week closes. {link}Play against your model>"
 
 
 def _alert(ship, findings):

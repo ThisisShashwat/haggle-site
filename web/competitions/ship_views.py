@@ -1,6 +1,7 @@
 """Pages about ships: the Ship tab (form and your ships), a ship's playable page, and its screenshot."""
 
 import logging
+from decimal import Decimal
 
 from django.contrib import messages
 from django.http import Http404, HttpResponse, JsonResponse
@@ -56,6 +57,7 @@ def submit(request, slug):
     return render(request, "competitions/submit.html", tab_context(competition, "submit") | {
         "form": form, "blocked": blocked, "mine": mine,
         "left_today": me and max(0, haggle.SUBMISSIONS_PER_DAY - ships.ships_today(me, competition)),
+        "tracked": _tracked(me, competition) if me else None,
         "runner": {"python": haggle.RUNNER_PYTHON, "packages": haggle.RUNNER_PACKAGES, "minutes": haggle.RUN_MINUTES,
                    "install_minutes": haggle.INSTALL_MINUTES, "memory": haggle.RUN_MEMORY},
     })
@@ -149,6 +151,14 @@ def _demo_projects(ship, competition):
          "truth": float(row[competition.target_column]), "guess": ship.demo[row[competition.id_column]]}
         for row in scoring.read_demo(key.demo_csv()) if row[competition.id_column] in ship.demo
     ]
+
+
+def _tracked(me, competition):
+    """Hackatime hours across this person's ships this week (each ship counts the time since the last one on the same
+    project, so they add up), or None when Hackatime never answered."""
+    seconds = [s for s in Ship.objects.filter(rsvp=me, competition=competition.slug).exclude(status=Ship.DRAFT)
+               .values_list("hackatime_seconds", flat=True) if s is not None]
+    return (Decimal(sum(seconds)) / 3600).quantize(Decimal("0.1")) if seconds else None
 
 
 def _tryout(ship, competition):
