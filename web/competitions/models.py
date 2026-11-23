@@ -49,15 +49,22 @@ class AnswerKey(models.Model):
         return gzip.decompress(bytes(self.demo)).decode()
 
 
+def _ship_id():
+    """A random 10-digit id, so ship pages can't be found by counting."""
+    return 10**9 + secrets.randbelow(9 * 10**9)
+
+
 class Ship(models.Model):
     """One press of Ship. It starts as a draft while the pre-flight checks run (docs/19-ship-checks.md), then is
-    queued, or held for a person when the AI is certain the code is malicious (the owner still sees "queued")."""
+    queued, or held for a person when the AI is certain the code is malicious (the owner still sees "queued").
+    Its id is random, so newest and oldest go by `created`, never by id."""
 
     DRAFT, HELD = "draft", "held"
     QUEUED, RUNNING, SCORED, FAILED = "queued", "running", "scored", "failed"
     STATUSES = [(DRAFT, "Draft"), (HELD, "Held"), (QUEUED, "Queued"), (RUNNING, "Running"), (SCORED, "Scored"), (FAILED, "Failed")]
     IN_FLIGHT = (HELD, QUEUED, RUNNING)  # one at a time per person
 
+    id = models.BigIntegerField(primary_key=True, default=_ship_id, editable=False)
     competition = models.CharField(max_length=50, db_index=True)
     rsvp = models.ForeignKey(RSVP, on_delete=models.CASCADE, related_name="ships")
     created = models.DateTimeField(default=timezone.now, db_index=True)
@@ -109,6 +116,11 @@ class Ship(models.Model):
 
     def __str__(self):
         return f"Ship {self.pk} by {self.rsvp} ({self.status})"
+
+    def save(self, *args, **kwargs):
+        while self._state.adding and Ship.objects.filter(pk=self.pk).exists():
+            self.pk = _ship_id()  # taken (each ship has a 1 in 9 billion chance): draw again
+        super().save(*args, **kwargs)
 
     @property
     def finished(self):

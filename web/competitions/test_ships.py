@@ -474,3 +474,33 @@ class ReviewFixes(TestCase):
             self.assertContains(self.client.get("/competitions/hour-detective/submit/"), "Shipping is invite-only on this test site.")
         with override_settings(SHIP_ONLY={"victim@example.com"}):
             self.assertNotContains(self.client.get("/competitions/hour-detective/submit/"), "invite-only")
+
+
+class RandomIds(TestCase):
+    """Ship ids are random, so nobody can walk through ships by counting. Newest and oldest go by `created`."""
+
+    def setUp(self):
+        self.ada = RSVP.objects.create(email="ada@example.com", hca_id="ident!ada", signed_in_at=timezone.now())
+
+    def test_a_new_ship_gets_a_random_10_digit_id(self):
+        first, second = make_ship(self.ada), make_ship(self.ada)
+        self.assertEqual([len(str(first.pk)), len(str(second.pk))], [10, 10])
+        self.assertNotEqual(second.pk, first.pk + 1)
+
+    def test_a_taken_id_is_drawn_again(self):
+        taken = make_ship(self.ada)
+        with mock.patch("competitions.models._ship_id", return_value=1_234_567_890):
+            ship = make_ship(self.ada, id=taken.pk)
+        self.assertEqual((ship.pk, Ship.objects.count()), (1_234_567_890, 2))
+
+    def test_the_pages_work_and_the_next_number_is_nothing(self):
+        ship = make_ship(self.ada, status=Ship.SCORED, public_score=0.5)
+        self.assertContains(self.client.get(f"/ships/{ship.pk}/"), f"Ship #{ship.pk}")
+        self.assertEqual(self.client.get(f"/ships/{ship.pk}/screenshot/").content, PNG)
+        self.assertEqual(self.client.get(f"/ships/{ship.pk + 1}/").status_code, 404)
+
+    def test_the_oldest_queued_ship_runs_first_whatever_its_id(self):
+        make_key()
+        older = make_ship(self.ada, id=9_999_999_999, created=timezone.now() - timedelta(minutes=5))
+        make_ship(self.ada, id=1_000_000_000)
+        self.assertEqual(ships.claim("worker").pk, older.pk)

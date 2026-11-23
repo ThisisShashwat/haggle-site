@@ -44,7 +44,7 @@ class Pressing(TestCase):
 
     def ship(self, **changes):
         response = self.client.post(URL, self.form(**changes))
-        ship = Ship.objects.filter(rsvp=self.rsvp).order_by("-pk").first()
+        ship = Ship.objects.filter(rsvp=self.rsvp).order_by("-created").first()
         self.assertRedirects(response, f"/ships/{ship.pk}/", fetch_redirect_response=False)
         return ship
 
