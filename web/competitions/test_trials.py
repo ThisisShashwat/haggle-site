@@ -1,0 +1,134 @@
+"""Live predictions (trials.py): who may try, what a visitor may send, the limits, and the runner's side."""
+
+import csv
+import io
+from datetime import timedelta
+from unittest import mock
+
+from django.core.cache import cache
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase, override_settings
+from django.utils import timezone
+
+from config import haggle
+from rsvp.models import RSVP
+
+from . import scoring, trials
+from .models import Ship, Trial
+from .test_ships import AUTH, TOKEN, competition, make_key, make_ship
+
+ON = override_settings(LIVE_PREDICTIONS=True, RUNNER_TOKEN=TOKEN)
+
+
+def upload(text):
+    return SimpleUploadedFile("mine.csv", text.encode(), content_type="text/csv")
+
+
+@ON
+class Trials(TestCase):
+    def setUp(self):
+        cache.clear()
+        make_key()
+        self.ada = RSVP.objects.create(email="ada@example.com", hca_id="ident!ada", signed_in_at=timezone.now())
+        self.ship = make_ship(self.ada, status=Ship.SCORED, repo_id=7, commit="a" * 40)
+
+    def test_only_a_project_s_latest_scored_ship_offers_it(self):
+        self.assertTrue(trials.available(self.ship))
+        newer = make_ship(self.ada, status=Ship.SCORED, repo_id=7, commit="b" * 40)
+        self.assertFalse(trials.available(self.ship))
+        self.assertTrue(trials.available(newer))
+        self.assertTrue(trials.available(make_ship(self.ada, status=Ship.SCORED, repo_id=8)))  # another project
+        self.assertFalse(trials.available(make_ship(self.ada, status=Ship.FAILED, repo_id=9)))
+        with override_settings(LIVE_PREDICTIONS=False):
+            self.assertFalse(trials.available(newer))
+
+    def test_the_ship_page_shows_the_form_only_where_it_is_offered(self):
+        self.assertContains(self.client.get(f"/ships/{self.ship.pk}/"), "Try your own project")
+        with override_settings(LIVE_PREDICTIONS=False):
+            self.assertNotContains(self.client.get(f"/ships/{self.ship.pk}/"), "Try your own project")
+
+    def test_the_form_becomes_one_row_with_test_csv_s_columns(self):
+        rows = trials.rows_from_form({"col_num_commits": "12", "col_lines_of_code": "900", "col_hours_spent": "999"}, competition())
+        table = list(csv.DictReader(io.StringIO(rows)))
+        self.assertEqual(list(table[0]), ["project_id", "num_commits", "lines_of_code", "project_category"])
+        self.assertEqual(table[0]["project_id"], "your-project")
+        self.assertEqual(table[0]["num_commits"], "12")
+
+    def test_an_upload_is_checked_and_tidied(self):
+        rows = trials.rows_from_upload(b"num_commits,lines_of_code,project_category,extra\n3,40,game,x\n5,90,web,y\n", competition())
+        table = list(csv.DictReader(io.StringIO(rows)))
+        self.assertEqual([r["project_id"] for r in table], ["row-1", "row-2"])
+        self.assertNotIn("extra", table[0])
+        for bad, says in ((b"num_commits\n3\n", "missing"), (b"num_commits,lines_of_code,project_category\n", "no rows"),
+                          (b"project_id,num_commits,lines_of_code,project_category\na,1,1,g\na,2,2,g\n", "share"),
+                          (b"num_commits,lines_of_code,project_category\n" + b"1,1,g\n" * (haggle.TRIAL_ROWS + 1), "Up to")):
+            with self.assertRaisesMessage(scoring.Invalid, says):
+                trials.rows_from_upload(bad, competition())
+
+    def test_a_visitor_starts_a_try_and_polls_it(self):
+        answer = self.client.post(f"/ships/{self.ship.pk}/try/", {"col_num_commits": "4"}).json()
+        self.assertEqual(self.client.get(answer["url"]).json()["status"], "queued")
+        answer = self.client.post(f"/ships/{self.ship.pk}/try/", {"csv": upload("num_commits\n3\n")})
+        self.assertEqual(answer.status_code, 400)
+        self.assertIn("missing", answer.json()["error"])
+
+    def test_tries_are_capped_per_visitor_and_per_day(self):
+        for _ in range(10):
+            self.client.post(f"/ships/{self.ship.pk}/try/", {"col_num_commits": "4"})
+        self.assertEqual(self.client.post(f"/ships/{self.ship.pk}/try/", {"col_num_commits": "4"}).status_code, 429)
+        cache.clear()
+        with mock.patch.object(haggle, "TRIALS_PER_DAY", Trial.objects.count()):
+            answer = self.client.post(f"/ships/{self.ship.pk}/try/", {"col_num_commits": "4"})
+        self.assertEqual(answer.status_code, 400)
+        self.assertIn("busy today", answer.json()["error"])
+
+    def test_no_try_on_a_ship_that_doesn_t_offer_it(self):
+        make_ship(self.ada, status=Ship.SCORED, repo_id=7)
+        self.assertEqual(self.client.post(f"/ships/{self.ship.pk}/try/", {"col_num_commits": "4"}).status_code, 404)
+
+    def test_a_try_nobody_picks_up_fails_in_time(self):
+        trial = trials.start(self.ship, trials.rows_from_form({}, competition()))
+        Trial.objects.filter(pk=trial.pk).update(created=timezone.now() - timedelta(minutes=haggle.TRIAL_WAIT_MINUTES + 1))
+        self.assertEqual(trials.status(trial)["status"], "failed")
+
+    def run_one(self, report):
+        """Claim a try through the runner API and report on it."""
+        trial = trials.start(self.ship, trials.rows_from_form({"col_num_commits": "4"}, competition()))
+        job = self.client.post("/runner/trials/claim/", "{}", content_type="application/json", **AUTH).json()
+        self.assertEqual((job["id"], job["commit"], job["run_seconds"]), (trial.pk, "a" * 40, haggle.TRIAL_SECONDS))
+        self.assertIn("your-project", job["rows"])
+        answer = self.client.post("/runner/trials/result/", {"id": trial.pk} | report, content_type="application/json", **AUTH).json()
+        trial.refresh_from_db()
+        return trial, answer
+
+    def test_the_runner_s_guesses_reach_the_visitor(self):
+        trial, answer = self.run_one({"predictions": "project_id,hours_spent\nyour-project,12.345\n"})
+        self.assertEqual((trial.status, trial.guesses, answer["delete"]), ("done", [["your-project", 12.35]], []))
+
+    def test_a_failure_says_why_in_our_words(self):
+        trial, _ = self.run_one({"error": "crashed", "detail": "KeyError on line 4 of predict.py"})
+        self.assertEqual(trial.status, "failed")
+        self.assertIn("crashed on your rows. KeyError on line 4", trial.error)
+        trial, _ = self.run_one({"error": "install_failed"})
+        self.assertEqual(trial.error, trials.ERRORS["setup"])
+        trial, _ = self.run_one({"predictions": "project_id,hours_spent\nsomeone-else,3\n"})
+        self.assertEqual(trial.status, "failed")
+
+    def test_a_project_keeps_one_snapshot(self):
+        older = make_ship(self.ada, status=Ship.SCORED, repo_id=7, snapshot_id="snap_older000001")
+        Ship.objects.filter(pk=older.pk).update(created=self.ship.created - timedelta(days=1))
+        _, answer = self.run_one({"snapshot_id": "snap_newer0000001", "predictions": "project_id,hours_spent\nyour-project,2\n"})
+        self.assertEqual(answer["delete"], ["snap_older000001"])
+        self.ship.refresh_from_db()
+        older.refresh_from_db()
+        self.assertEqual((self.ship.snapshot_id, older.snapshot_id), ("snap_newer0000001", ""))
+
+    def test_a_broken_try_drops_the_snapshot_so_the_next_makes_a_fresh_one(self):
+        Ship.objects.filter(pk=self.ship.pk).update(snapshot_id="snap_maybebroken01")
+        _, answer = self.run_one({"error": "runner_error"})
+        self.assertEqual(answer["delete"], ["snap_maybebroken01"])
+        self.ship.refresh_from_db()
+        self.assertEqual(self.ship.snapshot_id, "")
+
+    def test_the_runner_api_needs_the_token(self):
+        self.assertEqual(self.client.post("/runner/trials/claim/", "{}", content_type="application/json").status_code, 404)

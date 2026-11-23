@@ -3,8 +3,9 @@
 import logging
 
 from django.contrib import messages
-from django.http import Http404, HttpResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_GET, require_POST
 from django_ratelimit.core import is_ratelimited
 from django_ratelimit.decorators import ratelimit
@@ -12,9 +13,9 @@ from django_ratelimit.decorators import ratelimit
 from config import haggle
 from rsvp import identity
 
-from . import catalog, issues, preflight, scoring, ships
+from . import catalog, issues, preflight, scoring, ships, trials
 from .forms import ShipForm
-from .models import AnswerKey, Ship
+from .models import AnswerKey, Ship, Trial
 from .views import competition_or_404, tab_context
 
 
@@ -72,6 +73,7 @@ def ship(request, pk):
         "nav": "competitions", "competition": competition, "ship": ship, "owner": owner,
         "final": competition.status == "finished",
         "projects": _demo_projects(ship, competition) if ship.status == Ship.SCORED else [],
+        "tryout": _tryout(ship, competition),
         "checklist": [{"level": issues.issue(f).level, "text": issues.text(f)} for f in issues.for_person(ship.findings)] if owner else [],
         "blocked": issues.blocked(ship.findings),
     })
@@ -147,3 +149,35 @@ def _demo_projects(ship, competition):
          "truth": float(row[competition.target_column]), "guess": ship.demo[row[competition.id_column]]}
         for row in scoring.read_demo(key.demo_csv()) if row[competition.id_column] in ship.demo
     ]
+
+
+def _tryout(ship, competition):
+    """What the live-prediction form needs, or None when this ship doesn't offer it (trials.available)."""
+    if not trials.available(ship):
+        return None
+    header = trials.columns(competition)
+    return {"columns": [c for c in header if c != competition.id_column], "examples": trials.examples(competition),
+            "rows": haggle.TRIAL_ROWS, "seconds": haggle.TRIAL_SECONDS}
+
+
+@require_POST
+def try_ship(request, pk):
+    """Start a live prediction on a visitor's rows (the form's fields, or an uploaded CSV). JSON: where to poll."""
+    ship = get_object_or_404(Ship.objects.defer("predictions", "log", "screenshot", "predict_py"), pk=pk)
+    competition = catalog.get(ship.competition)
+    if competition is None or not trials.available(ship):
+        raise Http404("No live predictions here")
+    if is_ratelimited(request, group="trial", key="ip", rate=haggle.TRIALS_PER_VISITOR, increment=True):
+        return JsonResponse({"error": "That's a lot of tries. Try again in an hour."}, status=429)
+    try:
+        upload = request.FILES.get("csv")
+        rows = trials.rows_from_upload(upload.read(haggle.TRIAL_BYTES + 1), competition) if upload else trials.rows_from_form(request.POST, competition)
+        trial = trials.start(ship, rows)
+    except scoring.Invalid as problem:
+        return JsonResponse({"error": str(problem)}, status=400)
+    return JsonResponse({"url": reverse("trial", args=[trial.key])})
+
+
+@require_GET
+def trial_status(request, key):
+    return JsonResponse(trials.status(get_object_or_404(Trial, key=key)))

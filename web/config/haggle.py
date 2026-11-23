@@ -21,6 +21,16 @@ RUN_MINUTES = 10  # predict.py must finish within this (the runner enforces it; 
 INSTALL_MINUTES = 5  # cloning plus pip install of requirements.txt
 RUN_MEMORY = "2 GB"  # shown on the Ship tab; the runner's RUN_MEMORY env sets the real limit
 STUCK_MINUTES = 45  # a ship running longer than this goes back in the queue (the runner died); above install plus two runs
+
+# Live predictions on a ship's page (competitions/trials.py, docs/17-runner.md "Live predictions"). Every try starts a
+# paid Vercel VM; switched on with LIVE_PREDICTIONS=1 in .env, where a runner runs `vercel_worker.py trials`.
+TRIAL_SECONDS = 120  # predict.py's limit on a visitor's rows
+TRIAL_ROWS = 50  # rows a visitor may upload at once
+TRIAL_BYTES = 200_000
+TRIALS_PER_VISITOR = "10/h"  # per IP (never stored)
+TRIALS_PER_DAY = 300  # across the whole site, a cap on what visitors can spend
+TRIAL_WAIT_MINUTES = 3  # a try nobody picked up by then fails ("no machine free")
+TRIAL_STUCK_MINUTES = 10  # a try running longer fails: room for a first-time setup (install) plus the run
 SCREENSHOT_MAX_MB = 3
 # What the runner image has installed, shown on the Ship tab. Must match runner/image/requirements.txt.
 RUNNER_PYTHON = "3.13"

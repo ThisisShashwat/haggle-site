@@ -119,6 +119,10 @@ TAILWIND_CLI_VERSION = "2.10.34"  # tailwind-cli-extra: Tailwind 4.3.3 + daisyUI
 TAILWIND_CLI_SRC_CSS = "styles/app.css"
 TAILWIND_CLI_DIST_CSS = "css/app.css"
 
+# Live predictions on ship pages (competitions/trials.py): every try starts a paid Vercel VM, so off unless a
+# runner runs `vercel_worker.py trials` against this site.
+LIVE_PREDICTIONS = os.environ.get("LIVE_PREDICTIONS") == "1"
+
 # Hack Club Auth (auth.hackclub.com, OpenID Connect). Create an app there; its redirect URI is /auth/callback/.
 HCA_METADATA_URL = os.environ.get("HCA_METADATA_URL", "https://auth.hackclub.com/.well-known/openid-configuration")
 AUTHLIB_OAUTH_CLIENTS = {

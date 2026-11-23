@@ -3,6 +3,7 @@ lives in catalog.py; rows here point at it by slug. The rules for moving a ship 
 scoring.py, the staff's side of the weekly review in reviews.py."""
 
 import gzip
+import secrets
 from decimal import Decimal
 
 from django.conf import settings
@@ -98,6 +99,9 @@ class Ship(models.Model):
     commits_since = models.PositiveIntegerField(null=True, blank=True)  # since the project's last ship (or in the week, for its first)
     lines_changed = models.PositiveIntegerField(null=True, blank=True)  # since the project's last ship
     notified_at = models.DateTimeField(null=True, blank=True)  # when the owner got the Slack DM about the result
+    # A Vercel snapshot of this ship's installed code, made for live predictions from a VM that never held data.
+    # Only a project's latest scored ship keeps one (trials.py).
+    snapshot_id = models.CharField(max_length=64, blank=True, editable=False)
 
     class Meta:
         ordering = ["-created"]
@@ -157,6 +161,29 @@ class WeekReview(models.Model):
         """Approved hours minus the weekly fee, never below 0. None unless approved."""
         return max(self.total_hours - haggle.WEEKLY_FEE_HOURS, 0) if self.status == self.APPROVED else None
 
+
+
+def _trial_key():
+    return secrets.token_urlsafe(16)
+
+
+class Trial(models.Model):
+    """A visitor's own rows run through a ship's predict.py on a fresh machine with no network (trials.py)."""
+
+    QUEUED, RUNNING, DONE, FAILED = "queued", "running", "done", "failed"
+
+    ship = models.ForeignKey(Ship, on_delete=models.CASCADE, related_name="trials")
+    key = models.CharField(max_length=32, unique=True, default=_trial_key)  # in the status URL, so tries can't be listed
+    rows = models.TextField()  # the visitor's test.csv, checked and capped
+    status = models.CharField(max_length=10, default=QUEUED)
+    guesses = models.JSONField(default=list)  # [[project id, hours], ...] in the visitor's order
+    error = models.CharField(max_length=300, blank=True)
+    created = models.DateTimeField(default=timezone.now, db_index=True)
+    claimed_at = models.DateTimeField(null=True, blank=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    def __str__(self):
+        return f"Trial {self.pk} of ship {self.ship_id} ({self.status})"
 
 def hours_text(value):
     """Hours as a sentence shows them: 7.5, 10, 6.25."""
