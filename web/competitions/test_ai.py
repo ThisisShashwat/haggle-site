@@ -1,12 +1,16 @@
 """The AI check (ai.py): only allowed codes, files and lines survive; it fails open; it never sends a hidden run."""
 
 import json
+import threading
+import time
 from unittest import mock
 
 import requests
 from django.test import SimpleTestCase, override_settings
 
-from . import ai, catalog
+from config import haggle
+
+from . import ai, catalog, preflight
 
 WEEK = catalog.get("hour-detective")
 PREDICT = "import pandas as pd\nmodel = load()\npd.DataFrame().to_csv('predictions.csv')\n"
@@ -90,6 +94,27 @@ class Review(SimpleTestCase):
             response.json.return_value = {"choices": [{"message": {"content": json.dumps(content)}}]}
             with mock.patch.object(ai.requests, "post", return_value=response):
                 self.assertEqual(_review(), ("ok", []))
+
+
+@override_settings(AI_API_KEY="test-key", AI_FALLBACK_KEYS={"horizon": "community-key"})
+class Limits(SimpleTestCase):
+    def test_a_provider_that_trickles_can_t_hold_the_request_past_the_total(self):
+        """requests' timeout bounds each read; a slow drip of bytes would pass it. The whole chain has a wall clock."""
+        release = threading.Event()
+        with mock.patch.object(haggle, "AI_TOTAL_SECONDS", 2.5), mock.patch.object(ai.requests, "post", side_effect=lambda *a, **k: release.wait(10)):
+            started = time.monotonic()
+            self.assertEqual(_review(), ("failed", []))
+            elapsed = time.monotonic() - started
+        release.set()
+        self.assertLess(elapsed, 5)
+
+    def test_a_fallback_s_answer_is_never_certain(self):
+        certain = _answer([_item("suspicious_code", kind="mining", certain=True)])
+        with mock.patch.object(ai.requests, "post", side_effect=[requests.HTTPError("402"), certain]) as post:
+            _, found = _review()
+        self.assertIn("horizon", post.call_args.args[0])
+        self.assertEqual(found, [{"code": "suspicious_code", "by": "ai", "file": "predict.py", "line": 2, "kind": "mining", "certain": False}])
+        self.assertFalse(preflight.hold(found))  # a staff flag, but the ship is not held
 
 
 class Off(SimpleTestCase):

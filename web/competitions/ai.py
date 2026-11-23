@@ -12,7 +12,9 @@ ship goes on without it. It never sees hidden rows, the hidden run's output, oth
 
 import base64
 import json
+import queue
 import secrets
+import threading
 import time
 
 import requests
@@ -118,25 +120,59 @@ def _ask(codes, parts, nonce, targets):
         {"role": "user", "content": parts},
     ]
     try:
-        return OK, _clean(_post(messages, _schema(codes, list(targets))), codes, targets)
+        name, answer = _post(messages, _schema(codes, list(targets)))
+        return OK, _uncertain_unless_ours(name, _clean(answer, codes, targets))
     except Exception:  # fail open on anything: a broken answer must never cost a ship or a result
         return FAILED, []
 
 
+def _uncertain_unless_ours(name, findings):
+    """A community fallback's answer never holds a ship by itself (preflight.hold): its suspicious_code stays as a
+    staff flag, never certain. Only Hack Club AI's can be."""
+    if name != "hackclub":
+        for finding in findings:
+            if "certain" in finding:
+                finding["certain"] = False
+    return findings
+
+
 def _post(messages, schema):
-    """The first usable answer from providers(), in order. Each runs on daily credits that run out and refill at
-    different times, so one that refuses, errs, times out or answers nonsense hands over to the next, all within
-    AI_TOTAL_SECONDS. Raises when none answered."""
+    """(provider name, answer): the first usable answer from providers(), in order. Each runs on daily credits that
+    run out and refill at different times, so one that refuses, errs, times out or answers nonsense hands over to the
+    next, all within AI_TOTAL_SECONDS of wall clock. Raises when none answered."""
     ends, problems = time.monotonic() + haggle.AI_TOTAL_SECONDS, []
     for name, url, key, model in providers():
         left = ends - time.monotonic()
         if left < 2:
             break
+        seconds = min(haggle.AI_TIMEOUT, left)
         try:
-            return _answer(url, key, model, messages, schema, min(haggle.AI_TIMEOUT, left))
+            return name, _within(seconds, _answer, url, key, model, messages, schema, seconds)
         except Exception as problem:
             problems.append(f"{name}: {problem}"[:200])
     raise RuntimeError("no AI answered: " + "; ".join(problems))
+
+
+def _within(seconds, call, *args):
+    """call(*args), or TimeoutError after `seconds` of wall clock. requests' timeout bounds each read, not the whole
+    call, so a provider sending a byte now and then could hold the web request for minutes. A late call is left to
+    finish in its own daemon thread, its answer unused."""
+    answer = queue.Queue(maxsize=1)
+
+    def target():
+        try:
+            answer.put((True, call(*args)))
+        except BaseException as problem:
+            answer.put((False, problem))
+
+    threading.Thread(target=target, daemon=True).start()
+    try:
+        ok, value = answer.get(timeout=seconds)
+    except queue.Empty:
+        raise TimeoutError(f"no answer within {seconds:.0f} s") from None
+    if not ok:
+        raise value
+    return value
 
 
 def _answer(url, key, model, messages, schema, timeout):
