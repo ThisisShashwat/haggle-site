@@ -121,6 +121,7 @@ class WithoutAKey(Signed):
             self.assertNotIn(secret, raw_table())
 
 
+@override_settings(HCA_PII_SCOPES=False)
 class Keys(Signed):
     def test_a_new_key_goes_first_the_old_one_still_reads_and_rotation_retires_it(self):
         with self.settings(PII_KEYS=[KEY]):
@@ -188,6 +189,7 @@ class Claims(SimpleTestCase):
         self.assertEqual(pii.from_claims({**PERSON, "birthdate": "2009-04-01"}), {"birthdate": "2009-04-01"})
 
 
+@override_settings(HCA_PII_SCOPES=False)
 class Scopes(TestCase):
     def redirect_scope(self, url):
         with mock.patch("rsvp.hackclub.oauth.hackclub.authorize_redirect", return_value=TO_HACK_CLUB) as authorize:

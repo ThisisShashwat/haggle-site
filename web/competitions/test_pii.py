@@ -125,7 +125,7 @@ class Export(Week):
         self.assertEqual((row["First Name"], row["Last Name"], row["GitHub Username"], row["Birthday"]), ("Ada", "Lovelace", "ada", ""))
 
 
-@override_settings(PII_KEYS=[KEY])
+@override_settings(PII_KEYS=[KEY], HCA_PII_SCOPES=False)
 class Gate(Week):
     def setUp(self):
         super().setUp()
