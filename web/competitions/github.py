@@ -1,17 +1,29 @@
 """Facts about a ship's public GitHub repo, from GitHub's public API. It works without a token at a low rate limit;
 GITHUB_TOKEN raises it. The owner and name come from a repo link the Ship form already checked, and the request
-URLs are built here."""
+URLs are built here. `repo_facts` is the hours check's quick look. `snapshot`, `compare` and `commits_since` are the
+pre-flight's: they read the repo at one pinned commit, so the code we check is the code we run."""
 
 import re
-from datetime import UTC
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from urllib.parse import quote
 
+import requests
 from django.conf import settings
 
 from . import outbound
 
 REPO = re.compile(r"https://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)")
+FULL_NAME = re.compile(r"([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)")
+MOVED = re.compile(r"https://api\.github\.com/repositories/\d+")  # where GitHub says a renamed repo went
+SHA = re.compile(r"[0-9a-f]{40}")
 API = "https://api.github.com/repos/{}/{}"
 UNKNOWN = {"public": None, "empty": None, "commits": None, "readme": None}
+BAD_SHAPE = (KeyError, IndexError, TypeError, ValueError, AttributeError)  # what reading a JSON answer of the wrong shape raises
+MAX_FILE_BYTES = 300_000
+MAX_READMES = 5  # a repo can hold any number of files named readme*; these are read in name order
+READ = ("predict.py", "requirements.txt", ".gitattributes", ".gitignore")  # the top-level files read, besides the READMEs
 
 
 def repo_facts(repo_url, start, end):
