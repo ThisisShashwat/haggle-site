@@ -17,7 +17,7 @@ from config import haggle
 from rsvp import dashboard
 from rsvp.models import RSVP
 
-from . import catalog, issues, leaderboard, projects, reviews, staff_ships, ysws
+from . import catalog, issues, leaderboard, projects, reviews, ships, staff_ships, ysws
 from .models import Ship, WeekReview
 from .test_ships import PNG, week_around_now
 
@@ -34,6 +34,8 @@ def ship(rsvp, minutes=0, **fields):
     """A ship made `minutes` after the test's start. Scored by default, with a live score of 0.8."""
     if fields.setdefault("status", Ship.SCORED) == Ship.SCORED:
         fields.setdefault("public_score", 0.8)
+    if fields["status"] != Ship.DRAFT:
+        fields.setdefault("number", ships.next_number(rsvp, catalog.get(SLUG)))
     return Ship.objects.create(**{
         "competition": SLUG, "rsvp": rsvp, "created": BASE + timedelta(minutes=minutes), "repo_url": "https://github.com/a/b",
         "description": "x" * 30, "screenshot": PNG, "screenshot_type": "image/png", "hackatime_project": "hd"} | fields)
@@ -549,10 +551,10 @@ class QueuePage(Pages):
         other = ship(self.bo, status=Ship.HELD)
         release = f"/admin/reviews/ship/{held.pk}/release/"
         response = self.staff.post(release, follow=True)
-        self.assertContains(response, f"Released ship #{held.pk}.")
+        self.assertContains(response, f"Released ship #{held.number} by {self.ada}.")
         self.assertEqual(response.redirect_chain[-1][0], self.queue_url)
         self.assertContains(self.staff.post(release, follow=True), "isn&#x27;t held any more")
-        self.assertContains(self.staff.post(f"/admin/reviews/ship/{other.pk}/reject/", follow=True), f"Rejected ship #{other.pk}.")
+        self.assertContains(self.staff.post(f"/admin/reviews/ship/{other.pk}/reject/", follow=True), f"Rejected ship #{other.number} by {self.bo}.")
         self.assertEqual((Ship.objects.get(pk=held.pk).status, Ship.objects.get(pk=other.pk).status), (Ship.QUEUED, Ship.FAILED))
         self.assertEqual(self.staff.post("/admin/reviews/ship/99999/release/").status_code, 404)
 

@@ -63,8 +63,12 @@ def make_key():
 
 
 def make_ship(rsvp, **fields):
-    return Ship.objects.create(**{"competition": "hour-detective", "rsvp": rsvp, "repo_url": "https://github.com/a/b", "description": "x" * 30,
-                                  "screenshot": PNG, "screenshot_type": "image/png", "hackatime_project": "hd"} | fields)
+    """A shipped ship (queued unless told otherwise), numbered like go() would; a draft has no number."""
+    fields = {"competition": "hour-detective", "rsvp": rsvp, "repo_url": "https://github.com/a/b", "description": "x" * 30,
+              "screenshot": PNG, "screenshot_type": "image/png", "hackatime_project": "hd"} | fields
+    if fields.get("status") != Ship.DRAFT:
+        fields.setdefault("number", ships.next_number(rsvp, catalog.get(fields["competition"])))
+    return Ship.objects.create(**fields)
 
 
 def predictions(guess=lambda project_id: 5.0, drop=0, extra_column=False, rows=HIDDEN):
@@ -512,7 +516,7 @@ class RandomIds(TestCase):
 
     def test_the_pages_work_and_the_next_number_is_nothing(self):
         ship = make_ship(self.ada, status=Ship.SCORED, public_score=0.5)
-        self.assertContains(self.client.get(f"/ships/{ship.pk}/"), f"Ship #{ship.pk}")
+        self.assertContains(self.client.get(f"/ships/{ship.pk}/"), "Ship #1")
         self.assertEqual(self.client.get(f"/ships/{ship.pk}/screenshot/").content, PNG)
         self.assertEqual(self.client.get(f"/ships/{ship.pk + 1}/").status_code, 404)
 
