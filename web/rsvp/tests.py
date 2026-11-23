@@ -7,7 +7,7 @@ from django.http import HttpResponseRedirect
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
-from . import hackatime_link
+from . import dashboard, hackatime_link
 from .models import RSVP, Event, Visitor
 
 CHROME = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36"
@@ -308,6 +308,9 @@ class Dashboard(TestCase):
             self.assertEqual(page.status_code, 200)
         self.assertContains(page, "Saw the prizes")
         self.assertContains(self.client.get("/admin/metrics/health/"), "Server setup check")
+        for view in dashboard.VIEWS:
+            self.assertEqual(self.client.get(f"/admin/metrics/{view}/").status_code, 200, view)
+        self.assertEqual(self.client.get("/admin/people/").status_code, 200)
         visitor = Visitor.objects.get()
         self.assertContains(self.client.get(f"/admin/visitors/{visitor.id}/"), "pageview")
         self.client.post("/t/", json.dumps({"name": "pageview", "path": "/"}), content_type="text/plain")
