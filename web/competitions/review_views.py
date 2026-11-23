@@ -150,8 +150,17 @@ def _note(finding, names):
 
 
 def _shown(project, competition, names):
-    return {"project": project, "flags": [_note(f, names) for f in project.flags],
+    return {"project": project, "flags": _grouped([_note(f, names) for f in project.flags]),
             "timeline": _timeline(project, competition, names)}
+
+
+def _grouped(notes):
+    """One line per distinct flag in a project's header, with every ship that raised it."""
+    lines = {}
+    for note in notes:
+        line = lines.setdefault((note["level"], note["text"], tuple(note["people"])), note | {"ship": None, "ships": []})
+        line["ships"].append(note["ship"])
+    return list(lines.values())
 
 
 def _timeline(project, competition, names):

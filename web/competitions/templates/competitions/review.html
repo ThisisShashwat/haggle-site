@@ -21,14 +21,14 @@
   <a href="{% url 'reviews' %}?week={{ competition.slug }}" class="btn btn-ghost btn-sm">All reviews</a>
 </section>
 
-<div class="mt-8 grid gap-10 lg:grid-cols-[1fr_340px]">
+<div class="mt-8 grid gap-10 2xl:grid-cols-[1fr_340px]">
   <div class="min-w-0 space-y-8">
     {% for item in projects %}
     {% with project=item.project %}
     <section class="rounded-box border border-base-300">
       <div class="p-5">
         <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-          <h2 class="text-xl font-bold break-all"><a href="{{ project.repo_url }}" target="_blank" rel="noopener noreferrer" class="link">{{ project.repo_url|cut:"https://github.com/" }}</a></h2>
+          <h2 class="text-xl font-bold wrap-anywhere"><a href="{{ project.repo_url }}" target="_blank" rel="noopener noreferrer" class="link">{{ project.repo_url|cut:"https://github.com/" }}</a></h2>
           <p class="text-sm tabular-nums text-base-content/70">
             {{ project.rows|length }} ship{{ project.rows|length|pluralize }} · {{ project.hours|hours }} h · {{ project.commits }} commit{{ project.commits|pluralize }} ·
             best {% if project.best %}<a href="{% url 'ship' project.best.pk %}" class="link">{{ project.best.public_score|floatformat:4 }}</a>{% else %}none{% endif %}
@@ -39,7 +39,7 @@
       </div>
       <div class="overflow-x-auto border-t border-base-300">
         <table class="table table-sm">
-          <thead><tr><th>Ship</th><th>When</th><th>Gap</th><th>Commit</th><th class="text-right">Hours</th><th>Status</th><th class="text-right">Live {{ competition.metric.name }}</th><th>They saw</th><th>Staff</th></tr></thead>
+          <thead><tr><th>Ship</th><th>When</th><th>Gap</th><th>Commit</th><th class="text-right">Hours</th><th>Status</th><th class="text-right">Live {{ competition.metric.name }}</th></tr></thead>
           <tbody>
             {% for t in item.timeline %}
             {% with ship=t.row.ship %}
@@ -61,9 +61,15 @@
                 {% if ship.public_score is not None %}{{ ship.public_score|floatformat:4 }}{% else %}-{% endif %}
                 {% if t.change %}<span class="block text-xs font-bold {% if t.trend == 'better' %}text-success{% else %}text-error{% endif %}">{{ t.change }}</span>{% endif %}
               </td>
-              <td>{% for n in t.seen %}{% include "competitions/partials/finding.html" %}{% endfor %}</td>
-              <td>{% for n in t.staff %}{% include "competitions/partials/finding.html" %}{% endfor %}</td>
             </tr>
+            {% if t.seen or t.staff %}
+            <tr class="border-b border-base-300">
+              <td colspan="7" class="pt-0 text-sm">
+                {% for n in t.seen %}{% include "competitions/partials/finding.html" %}{% endfor %}
+                {% for n in t.staff %}{% include "competitions/partials/finding.html" %}{% endfor %}
+              </td>
+            </tr>
+            {% endif %}
             {% endwith %}
             {% endfor %}
           </tbody>
@@ -74,7 +80,7 @@
     {% endfor %}
   </div>
 
-  <aside class="card h-fit border border-base-300 lg:sticky lg:top-4">
+  <aside class="card h-fit max-w-xl border border-base-300 2xl:sticky 2xl:top-4">
     <div class="card-body gap-4 p-5">
       <p class="text-sm text-base-content/60">
         {% if saved %}{{ saved.get_status_display }} · {{ saved.reviewed_at|date:"M j, H:i" }} by {% firstof saved.reviewed_by.first_name saved.reviewed_by.username "someone" %}{% else %}Not reviewed yet{% endif %}
