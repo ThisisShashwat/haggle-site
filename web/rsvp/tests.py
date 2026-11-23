@@ -81,15 +81,15 @@ class SignUp(TestCase):
         with mock.patch("rsvp.hackclub.redirect_to_signin", return_value=TO_HACK_CLUB):
             response = self.client.post("/rsvp/", {"email": " Ada@Example.com "})
         self.assertEqual(response.url, TO_HACK_CLUB.url)
-        with mock.patch("rsvp.hackclub.finish_signin", return_value=person), mock.patch("rsvp.slack.log_signup") as log:
+        with mock.patch("rsvp.hackclub.finish_signin", return_value=person), mock.patch("rsvp.slack.post_staff") as staff:
             response = self.client.get("/auth/callback/?code=x&state=y")
-        return response, log
+        return response, staff
 
     def join_from(self, next_url, person=PERSON):
         with mock.patch("rsvp.hackclub.redirect_to_signin", return_value=TO_HACK_CLUB):
             response = self.client.get("/join/", {"next": next_url})
         self.assertEqual(response.url, TO_HACK_CLUB.url)  # straight to Hack Club, no email step
-        with mock.patch("rsvp.hackclub.finish_signin", return_value=person), mock.patch("rsvp.slack.log_signup"):
+        with mock.patch("rsvp.hackclub.finish_signin", return_value=person):
             return self.client.get("/auth/callback/?code=x&state=y")
 
     def test_join_goes_to_hack_club_and_back_to_the_same_page(self):
@@ -116,7 +116,7 @@ class SignUp(TestCase):
         rsvp = RSVP.objects.get()
         self.assertEqual((rsvp.email, rsvp.name, rsvp.slack_id, rsvp.hca_id), ("ada@example.com", "Ada Lovelace", "U0ADA", "ident!abc123"))
         self.assertEqual(rsvp.visitor.hca_id, "ident!abc123")
-        log.assert_called_once_with(rsvp, 1)
+        log.assert_not_called()  # sign-ups don't post to Slack any more (Shashwat, 2026-11-24)
         page = self.client.get("/rsvp/done/").content.decode()
         self.assertIn("Thanks, Ada!", page)
         self.assertNotIn("Add me to the Slack channels", page)  # no bot token here, so a link instead
@@ -205,16 +205,6 @@ class SignUp(TestCase):
                 mock.patch.object(WebClient, "conversations_invite", side_effect=lambda **kw: calls.append(("invite", kw))):
             self.assertEqual(invite("U0ADA"), [])
         self.assertEqual(calls, [("join", {"channel": "C1"}), ("invite", {"channel": "C1", "users": "U0ADA"})])
-
-    @override_settings(SLACK_BOT_TOKEN="xoxb-test", SLACK_LOG_CHANNEL="C2")
-    def test_sign_up_log_joins_then_posts(self):
-        from slack_sdk import WebClient
-        from .slack import log_signup
-        calls = []
-        with mock.patch.object(WebClient, "conversations_join", side_effect=lambda **kw: calls.append(("join", kw))), \
-                mock.patch.object(WebClient, "chat_postMessage", side_effect=lambda **kw: calls.append(("post", kw))):
-            log_signup(RSVP(name="Ada Lovelace", slack_id="U0ADA"), 7)
-        self.assertEqual(calls, [("join", {"channel": "C2"}), ("post", {"channel": "C2", "text": "RSVP #7: Ada Lovelace (<@U0ADA> `U0ADA`)"})])
 
     def test_no_slack_linked(self):
         self.rsvp_and_sign_in({k: v for k, v in PERSON.items() if k != "slack_id"})

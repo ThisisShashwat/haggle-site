@@ -442,7 +442,7 @@ class ReviewFixes(TestCase):
         mallory = {"sub": "ident!m", "name": "Mal Lory", "email": "mal@example.com", "slack_id": ""}
         with mock.patch("rsvp.hackclub.redirect_to_signin", return_value=HttpResponseRedirect("/signin")):
             self.client.post("/rsvp/", {"email": "never@example.com"})
-        with mock.patch("rsvp.hackclub.finish_signin", return_value=mallory), mock.patch("rsvp.slack.log_signup"):
+        with mock.patch("rsvp.hackclub.finish_signin", return_value=mallory):
             self.client.get("/auth/callback/?code=x&state=y")
         stranger.refresh_from_db()
         self.assertIsNone(stranger.hca_id)

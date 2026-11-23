@@ -63,7 +63,11 @@ class PressShip(Pressing):
         self.assertEqual(ship.commits_since, 4)
         self.assertTrue(ship.predict_sha and "read_csv" in ship.predict_py)
         self.assertEqual([f for f in ship.findings if f["code"] not in ("lapse_minutes",)], [])
-        self.staff.assert_not_called()
+        text = self.staff.call_args.args[0]  # one line for staff on every ship (Shashwat, 2026-11-24), no alerts on it
+        self.assertEqual(self.staff.call_count, 1)
+        self.assertIn(":ship: Shipped:", text)
+        self.assertIn("`ada/hour-detective`, 3.0 h on Hackatime.", text)
+        self.assertNotIn("Flagged", text)
 
     def test_a_missing_repo_is_a_blocker_and_uses_no_ship(self):
         testing.offline(self, snap=testing.snapshot(status="missing", commit="", tree=[], files={}))
@@ -411,6 +415,7 @@ class TestServer(Pressing):
         make_ship(other, status=Ship.SCORED, repo_id=101, public_score=0.7)
         ship = self.ship()
         text = self.staff.call_args.args[0]
-        self.assertTrue(text.startswith("[test server] Flagged:"))
+        self.assertTrue(text.startswith("[test server] :ship: Shipped:"))
+        self.assertIn("Flagged:", text)
         self.assertIn(f"<https://haggle.example.test/ships/{ship.pk}/|", text)
 

@@ -47,20 +47,6 @@ def invite(slack_id):
     return errors
 
 
-def log_signup(rsvp, number):
-    """Post the new sign-up's name and Slack id to the private log channel."""
-    client = _client()
-    if not (client and settings.SLACK_LOG_CHANNEL):
-        return
-    who = f"<@{rsvp.slack_id}> `{rsvp.slack_id}`" if rsvp.slack_id else "no Slack id"
-    try:
-        _join(client, settings.SLACK_LOG_CHANNEL)
-        client.chat_postMessage(channel=settings.SLACK_LOG_CHANNEL, text=f"RSVP #{number}: {rsvp.name} ({who})")
-    except Exception as error:  # never let Slack break someone's sign-up
-        log.warning("Slack sign-up log failed: %r", error)
-
-
-
 def dm(slack_id, text):
     """A direct message from the bot (needs im:write). Never raises: Slack being down must not break scoring."""
     _post(slack_id, text)

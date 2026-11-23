@@ -179,7 +179,6 @@ def _rsvp_signed_in(request, person):
                    verification=rsvp.verification_status, ysws_eligible=bool(rsvp.ysws_eligible))
     if new:
         cache.delete(COUNT_KEY)
-        slack.log_signup(rsvp, RSVP.objects.filter(signed_in_at__isnull=False).count())
     ids = hackclub.identifiers(person)
     if hackclub.on_admin_list(ids):
         _make_admin(request, person, ids)  # admins get the Admin tab straight away, and the shorter admin session
