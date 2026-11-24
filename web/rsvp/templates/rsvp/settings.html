@@ -17,6 +17,7 @@
     <span class="flex-1 font-bold">Hackatime</span>
     {% if person.hackatime_connected_at %}
     <span class="badge badge-soft badge-success">{% icon "checkmark" "size-4" %} Connected</span>
+    <a href="{% url 'hackatime_connect' %}?next={{ request.path|urlencode }}" class="btn btn-sm" data-track="hackatime-reconnect-settings">Reconnect</a>
     {% else %}
     <a href="{% url 'hackatime_connect' %}?next={{ request.path|urlencode }}" class="btn btn-primary" data-track="hackatime-connect-settings">Connect</a>
     {% endif %}
@@ -27,6 +28,7 @@
     <span class="flex-1 font-bold">Slack</span>
     {% if person.slack_joined_at %}
     <span class="badge badge-soft badge-success">{% icon "checkmark" "size-4" %} In #haggle</span>
+    <c-slack-join :way="slack_way" track="rejoin-slack-settings" look="btn btn-sm" label="Rejoin #haggle" />
     {% else %}
     <c-slack-join :way="slack_way" track="join-slack-settings" />
     {% endif %}

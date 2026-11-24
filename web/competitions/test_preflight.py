@@ -244,7 +244,7 @@ class GoalBar(Pressing):
     def page(self):
         return self.client.get(URL).content.decode()
 
-    def test_every_project_adds_up_and_the_ones_under_2_hours_are_named(self):
+    def test_every_project_adds_up_and_none_is_listed_by_name(self):
         shipped = {"status": Ship.SCORED, "public_score": 0.7}
         make_ship(self.rsvp, repo_id=7, repo_url="https://github.com/ada/model", hackatime_seconds=3600, **shipped)
         make_ship(self.rsvp, repo_id=7, repo_url="https://github.com/ada/model", hackatime_seconds=800, status=Ship.FAILED)  # 1.22 h in all
@@ -256,28 +256,32 @@ class GoalBar(Pressing):
         self.assertIn(self.TOTAL.format("6.3", 10), page)  # 22,759 seconds, drafts and other people left out
         self.assertIn("width: 63%", page)
         self.assertIn("left: 20.0%", page)
-        self.assertIn("2 h to count", page)
-        self.assertIn("ada/model</b>: 1.2 h, needs 2 h to count", page)
-        self.assertIn("ada/almost</b>: 1.9 h, needs 2 h to count", page)  # never rounded up to the minimum
-        self.assertNotIn("ada/big</b>:", page)
-        self.assertNotIn("ada/draft", page)
-        self.assertNotIn("bo/theirs", page)
+        self.assertIn("2 h to count", page)  # one mark on the bar, no line per project (Shashwat: "no need to show that project wise thing")
+        self.assertNotIn("needs 2 h to count", page)
+        self.assertNotIn("1.2 h, needs", page)
 
-    def test_one_project_needs_no_list_and_the_mark_says_when_it_counts(self):
+    def test_the_mark_says_when_it_counts(self):
         make_ship(self.rsvp, repo_id=7, repo_url="https://github.com/ada/model", hackatime_seconds=5400, status=Ship.SCORED, public_score=0.7)
         page = self.page()
         self.assertIn(self.TOTAL.format("1.5", 10), page)
-        self.assertNotIn("ada/model</b>:", page)
         self.assertIn("2 h to count", page)
         Ship.objects.update(hackatime_seconds=9000)
         self.assertIn("2 h: counts", self.page())
 
     def test_before_any_ship_the_bar_is_empty_and_never_the_old_small_target(self):
         page = self.page()
+        self.assertIn("Your personal goal</p>", page)
         self.assertIn(self.TOTAL.format("0", 10), page)
         self.assertIn("width: 0%", page)
         self.assertNotIn("Your projects", page)
         self.assertNotIn("by the end of the week to count", page)
+
+    def test_the_goal_buttons_hide_behind_an_edit_button_until_it_is_opened(self):
+        page = self.page()
+        self.assertRegex(page, r'(?s)<details class="group">\s*<summary[^>]*>.*?Edit.*?</summary>\s*<form method="post" action="/goal/"')  # closed: no `open`
+        self.assertIn(self.TOTAL.format("0", 10), page)  # still 10 h until they pick one, and the total shows without opening
+        self.assertEqual(page.count('name="hours"'), 4)  # the 5, 10, 20 and 30 h buttons are in the page, inside the closed details
+        self.assertNotIn("<details open", page)
 
     def test_signed_out_there_is_no_bar(self):
         self.client.logout()
@@ -319,6 +323,61 @@ class GoalBar(Pressing):
         self.assertEqual(response.status_code, 302)
         self.assertTrue(response["Location"].startswith("/join/"))
         self.assertEqual(RSVP.objects.get(pk=self.rsvp.pk).goal_hours, 20)
+
+
+class WaitingText(Pressing):
+    """What a ship's own page tells its owner while it waits: leave if you like, with the Slack DM promised only when
+    notify.py will really send one (the bot is set up and the person has a Slack id)."""
+
+    LEAVE = "Feel free to leave."
+    DM = "You'll get a Slack DM when it's done."
+
+    def page(self, status=Ship.QUEUED):
+        return self.client.get(f"/ships/{make_ship(self.rsvp, status=status).pk}/").content.decode()
+
+    @override_settings(SLACK_BOT_TOKEN="xoxb-test")
+    def test_with_a_slack_id_and_the_bot_the_owner_is_promised_the_dm(self):
+        for status in (Ship.QUEUED, Ship.RUNNING):
+            with self.subTest(status):
+                page = self.page(status)
+                self.assertIn("This page refreshes by itself. Most ships take a few minutes.", page)
+                self.assertIn(f"{self.LEAVE} {self.DM}", page)
+
+    @override_settings(SLACK_BOT_TOKEN="xoxb-test")
+    def test_no_slack_id_means_no_dm_promise(self):
+        RSVP.objects.filter(pk=self.rsvp.pk).update(slack_id="")
+        page = self.page()
+        self.assertIn(f"{self.LEAVE} Your result will be here, and under Your ships on the Ship tab.", page)
+        self.assertNotIn("DM", page)
+
+    @override_settings(SLACK_BOT_TOKEN="")
+    def test_no_bot_means_no_dm_promise(self):
+        page = self.page()
+        self.assertIn(f"{self.LEAVE} Your result will be here", page)
+        self.assertNotIn("DM", page)
+
+    @override_settings(SLACK_BOT_TOKEN="xoxb-test")
+    def test_anyone_else_just_sees_that_it_refreshes(self):
+        url = f"/ships/{make_ship(self.rsvp).pk}/"
+        for who in ("a signed-out visitor", "another person"):
+            with self.subTest(who):
+                self.client.logout()
+                if who == "another person":
+                    other = RSVP.objects.create(email="b@example.com", name="Bo", hca_id="ident!b", slack_id="U0BO", signed_in_at=timezone.now())
+                    session = self.client.session
+                    session[identity.KEY], session["me"] = other.pk, {"name": "Bo", "number": 2}
+                    session.save()
+                page = self.client.get(url).content.decode()
+                self.assertIn("This page refreshes by itself.", page)
+                self.assertNotIn("Feel free to leave", page)
+                self.assertNotIn("DM", page)
+
+
+class ShipTabAside(Pressing):
+    def test_the_first_ship_link_says_it_is_a_guide_and_has_a_guide_icon(self):
+        page = self.client.get(URL).content.decode()
+        self.assertRegex(page, r'(?s)<a href="/guides/first-ship/"[^>]*>\s*<svg[^>]*>.*?</svg>\s*Guide: your first ship</a>')
+        self.assertNotIn(">Your first ship</a>", page)
 
 
 @override_settings(RUNNER_TOKEN=TOKEN, AI_API_KEY="")

@@ -9,7 +9,7 @@ from django.test import SimpleTestCase, override_settings
 
 from . import github, hackatime, lapse, outbound
 
-START, END = datetime(2026, 11, 20, tzinfo=UTC), datetime(2026, 11, 29, 23, 59, tzinfo=UTC)
+START, END = datetime(2026, 11, 20, tzinfo=UTC), datetime(2026, 12, 2, 23, 59, tzinfo=UTC)
 
 
 class Reply:
@@ -66,7 +66,7 @@ class HackatimeToken(SimpleTestCase):
         self.assertEqual((stats.status, stats.seconds, stats.trust), ("ok", 5400, "green"))
         (method, url), kwargs = call.call_args_list[0]
         self.assertEqual(url, "https://hackatime.hackclub.com/api/v1/authenticated/projects")
-        self.assertEqual(kwargs["params"], {"start": "2026-11-20T00:00:00Z", "end": "2026-11-29T23:59:00Z", "projects": "haggle"})
+        self.assertEqual(kwargs["params"], {"start": "2026-11-20T00:00:00Z", "end": "2026-12-02T23:59:00Z", "projects": "haggle"})
         self.assertEqual(kwargs["headers"], {"Authorization": "Bearer tok"})
 
     def test_only_the_asked_for_project_counts_whatever_else_comes_back(self):
@@ -108,7 +108,7 @@ class Hackatime(SimpleTestCase):
         (method, url), kwargs = call.call_args
         self.assertEqual((method, url), ("GET", "https://hackatime.hackclub.com/api/v1/users/U0ADA/stats"))
         self.assertEqual(kwargs["params"], {"features": "projects", "start_date": "2026-11-20T00:00:00Z",
-                                            "end_date": "2026-11-29T23:59:00Z", "filter_by_project": "a,b c"})
+                                            "end_date": "2026-12-02T23:59:00Z", "filter_by_project": "a,b c"})
 
     def test_a_slack_id_cannot_change_the_path(self):
         with answer(Reply(body={"total_seconds": 1})) as call:
@@ -185,7 +185,7 @@ class GitHub(SimpleTestCase):
         urls = [(c.args[0], c.args[1]) for c in call.call_args_list]
         self.assertEqual(urls, [("GET", "https://api.github.com/repos/ada/model"), ("GET", "https://api.github.com/repos/ada/model/commits"),
                                 ("HEAD", "https://api.github.com/repos/ada/model/readme")])
-        self.assertEqual(call.call_args_list[1].kwargs["params"], {"since": "2026-11-20T00:00:00Z", "until": "2026-11-29T23:59:00Z", "per_page": 1})
+        self.assertEqual(call.call_args_list[1].kwargs["params"], {"since": "2026-11-20T00:00:00Z", "until": "2026-12-02T23:59:00Z", "per_page": 1})
 
     def test_one_commit_has_no_last_page_and_zero_commits_is_zero(self):
         self.assertEqual(self.facts(Reply(body={"private": False}), Reply(body=[{"sha": "x"}]), Reply(404))[0],

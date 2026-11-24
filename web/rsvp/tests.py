@@ -346,9 +346,9 @@ class Connecting:
         session["person"], session["me"] = self.me.pk, {"name": "Ada", "number": 1}
         session.save()
 
-    def connect(self, me):
+    def connect(self, me, back="/competitions/"):
         with mock.patch("rsvp.hackatime_link.oauth.hackatime.authorize_redirect", return_value=HttpResponseRedirect("https://hackatime.hackclub.com/oauth/authorize")):
-            self.client.get("/hackatime/connect/?next=/competitions/")
+            self.client.get(f"/hackatime/connect/?next={back}")
         with mock.patch("rsvp.hackatime_link.oauth.hackatime.authorize_access_token", return_value={"access_token": "secret-token"}),                 mock.patch("rsvp.hackatime_link.oauth.hackatime.get") as get:
             get.return_value.json.return_value = me
             return self.client.get("/hackatime/callback/?code=x&state=y")
@@ -370,6 +370,20 @@ class HackatimeLink(Connecting, TestCase):
         self.assertEqual(self.me.hackatime_id, "42")
         self.assertNotIn("secret-token", self.me.hackatime_token)
         self.assertEqual(hackatime_link.token_of(self.me), "secret-token")
+
+    def test_reconnecting_from_settings_gets_a_fresh_token_and_comes_back_to_settings(self):
+        """The Reconnect button on Settings is the ordinary connect flow, with next=/settings/."""
+        RSVP.objects.filter(pk=self.me.pk).update(display_name="Ada")
+        self.sign_in()
+        hackatime_link.link(self.me, {"id": 42, "slack_id": "U0ADA"}, "old-token")
+        self.me.refresh_from_db()
+        before = self.me.hackatime_connected_at
+        response = self.connect({"id": 42, "slack_id": "U0ADA"}, back="/settings/")
+        self.assertRedirects(response, "/settings/", fetch_redirect_response=False)
+        self.me.refresh_from_db()
+        self.assertEqual((self.me.hackatime_id, hackatime_link.token_of(self.me)), ("42", "secret-token"))
+        self.assertGreater(self.me.hackatime_connected_at, before)
+        self.assertContains(self.client.get("/settings/"), "Hackatime connected.")
 
     def test_someone_else_s_hackatime_is_refused(self):
         self.sign_in()
@@ -555,7 +569,44 @@ class Onboarding(Connecting, TestCase):
         self.assertContains(page, "Join #haggle")
         RSVP.objects.filter(pk=self.me.pk).update(hackatime_connected_at=timezone.now(), slack_joined_at=timezone.now())
         page = self.client.get("/settings/")
-        self.assertNotContains(page, "/hackatime/connect/")
         self.assertContains(page, "Connected")
-        self.assertNotContains(page, "Join #haggle")
         self.assertContains(page, "In #haggle")
+        self.assertNotContains(page, "Join #haggle")  # people already in get Rejoin instead
+        self.assertNotContains(page, ">Connect<")
+
+    def test_settings_offer_reconnecting_hackatime_to_people_who_are_connected(self):
+        RSVP.objects.filter(pk=self.me.pk).update(hackatime_connected_at=timezone.now())
+        page = self.client.get("/settings/")
+        self.assertRegex(page.content.decode(), r'<a href="/hackatime/connect/\?next=/settings/" class="btn btn-sm"[^>]*>Reconnect</a>')  # the same connect flow, back here
+
+    def test_settings_offer_rejoining_slack_to_people_who_are_in(self):
+        RSVP.objects.filter(pk=self.me.pk).update(slack_joined_at=timezone.now())
+        page = self.client.get("/settings/")
+        self.assertContains(page, "In #haggle")
+        self.assertContains(page, 'action="/rsvp/slack/"')
+        self.assertContains(page, 'name="next" value="/settings/"')
+        self.assertRegex(page.content.decode(), r"(?s)<button class=\"btn btn-sm\"[^>]*>.*?</svg> Rejoin #haggle</button>")
+        with mock.patch("rsvp.slack.invite", return_value=[]) as invite:
+            response = self.client.post("/rsvp/slack/", {"next": "/settings/"}, follow=True)
+        invite.assert_called_once_with("U0ADA")  # the join flow runs again even though they are in, so the bot re-adds them
+        self.assertRedirects(response, "/settings/")
+        self.assertContains(response, "You&#x27;re in the Slack channels.")
+        self.me.refresh_from_db()
+        self.assertIsNotNone(self.me.slack_joined_at)
+
+    def test_a_failed_rejoin_says_so_and_keeps_them_in(self):
+        joined = timezone.now()
+        RSVP.objects.filter(pk=self.me.pk).update(slack_joined_at=joined)
+        with mock.patch("rsvp.slack.invite", return_value=["not_in_channel"]):
+            response = self.client.post("/rsvp/slack/", {"next": "/settings/"}, follow=True)
+        self.assertContains(response, "Couldn&#x27;t add you automatically.")
+        self.me.refresh_from_db()
+        self.assertEqual(self.me.slack_joined_at, joined)
+
+    def test_rejoin_follows_how_they_can_join(self):
+        RSVP.objects.filter(pk=self.me.pk).update(slack_joined_at=timezone.now())
+        with override_settings(SLACK_BOT_TOKEN=""):  # no bot: only a link to the channel
+            page = self.client.get("/settings/")
+        self.assertContains(page, "Open #haggle")
+        self.assertNotContains(page, "Rejoin #haggle")
+        self.assertNotContains(page, 'action="/rsvp/slack/"')

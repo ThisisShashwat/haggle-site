@@ -159,7 +159,7 @@
   <span class="loading loading-spinner loading-lg text-primary"></span>
   <div>
     <p class="font-bold">{% if ship.status == "running" %}Running predict.py now.{% else %}In the queue.{% endif %}</p>
-    <p class="text-sm text-base-content/60">This page refreshes by itself. Most ships take a few minutes.</p>
+    <p class="text-sm text-base-content/60">This page refreshes by itself. Most ships take a few minutes.{% if owner %} Feel free to leave. {% if dm %}You'll get a Slack DM when it's done.{% else %}Your result will be here, and under Your ships on the Ship tab.{% endif %}{% endif %}</p>
   </div>
 </div>
 {% endif %}
