@@ -17,7 +17,7 @@ from config import haggle
 from rsvp import identity
 from rsvp.models import RSVP
 
-from . import catalog, issues, lookups, preflight, projects, scoring, ships, trials
+from . import catalog, issues, lapse, lookups, preflight, projects, scoring, ships, trials
 from .forms import ShipForm
 from .models import AnswerKey, Ship, Trial
 from .views import competition_or_404, tab_context
@@ -246,3 +246,22 @@ def hackatime_projects(request, slug):
     found = lookups.hackatime_projects(me, competition)
     return JsonResponse({"projects": None if found is None else
                          [{"name": name, "hours": round(seconds / 3600, 1)} for name, seconds in found]})
+
+
+@require_GET
+@ratelimit(key=_person_key, rate="60/m", block=True)
+def lapse_check(request):
+    """One link from a Lapse row of the Ship form: the timelapse's real recorded minutes and whether Lapse lists the
+    signed-in person as its owner, or that Lapse can't find it (`not_found`) or didn't answer (`unavailable`). The
+    owner's Slack id itself is never sent. ShipForm checks again on Ship."""
+    me = _me(request)
+    if me is None:
+        raise Http404("Sign in first")
+    found = lapse.parse(request.GET.get("link", ""))
+    if found is None:
+        return JsonResponse({"status": "invalid"}, status=400)
+    timelapse = lookups.timelapse(found)
+    if timelapse.status != "ok":
+        return JsonResponse({"status": timelapse.status})
+    return JsonResponse({"status": "ok", "minutes": round(timelapse.seconds / 60),
+                         "mine": bool(me.slack_id) and timelapse.owner == me.slack_id})

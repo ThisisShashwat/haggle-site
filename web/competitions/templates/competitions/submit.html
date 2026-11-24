@@ -64,7 +64,7 @@
           <span class="mt-1 block text-sm text-base-content/60" data-hint data-failed="We couldn't list your Hackatime projects. Reload the page in a minute." data-empty="No Hackatime time this week yet. Code with Hackatime on, then reload the page.">Pick every project you worked on. Each counts from when the week opened, or from its last ship.</span>
         </div>
       </div>
-      <div data-lapse>
+      <div data-lapse data-check="{% url 'lapse_check' %}">
         <label for="lapse-links" class="block font-bold">Lapse timelapses</label>
         {# Without JavaScript this box is the field; lapse.js hides it and keeps it filled from the rows below. #}
         <textarea id="lapse-links" name="lapse" rows="2" class="textarea mt-2 w-full {% if form.lapse.errors %}textarea-error{% endif %}" placeholder="https://lapse.hackclub.com/timelapse/..." data-lapse-value>{{ form.lapse.value|default:'' }}</textarea>
@@ -74,17 +74,23 @@
             <div class="mt-3 space-y-2" data-lapse-saved></div>
           </details>
           <div class="space-y-2" data-lapse-new></div>
-          <button type="button" class="btn btn-sm" data-lapse-add>{% icon "plus" "size-4" %} Add link</button>
         </div>
         {% for e in form.lapse.errors %}<span class="mt-1 block text-sm text-error">{{ e }}</span>{% endfor %}
         <span class="mt-1 block text-sm text-base-content/60">Your backup if Hackatime missed notebook time. One Lapse link per row.</span>
+        {# lapse.js keeps this button at the end of the last new row. #}
+        <button type="button" class="btn btn-sm shrink-0" data-lapse-add hidden>{% icon "plus" "size-4" %} Add link</button>
         <template data-lapse-row>
           <div data-row>
-            <div class="flex items-center gap-2">
-              <input type="url" class="input w-full" placeholder="https://lapse.hackclub.com/timelapse/..." aria-label="Lapse timelapse link">
+            <div class="flex items-center gap-2" data-line>
+              <span class="input w-full">
+                <input type="url" class="grow" placeholder="https://lapse.hackclub.com/timelapse/..." aria-label="Lapse timelapse link">
+                <span class="hidden shrink-0 text-sm tabular-nums text-base-content/60" data-minutes></span>
+              </span>
               <button type="button" class="btn btn-ghost btn-sm btn-square" aria-label="Remove link" title="Remove link" data-remove>{% icon "view-close" "size-4" %}</button>
             </div>
             <p class="mt-1 hidden text-sm text-error" data-bad>Not a Lapse timelapse link. It looks like https://lapse.hackclub.com/timelapse/...</p>
+            <p class="mt-1 hidden text-sm text-error" data-missing>Not found on Lapse. A new timelapse shows up once Lapse has processed it.</p>
+            <p class="mt-1 hidden text-sm text-base-content/70" data-theirs>Lapse doesn't show this timelapse as yours.</p>
           </div>
         </template>
         {% if form.last %}{{ form.last.lapse.split|json_script:"lapse-saved" }}{% endif %}

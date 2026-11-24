@@ -95,12 +95,18 @@ class ShipForm(forms.Form):
         return [theirs[name.lower()] for name in picked]
 
     def clean_lapse(self):
-        """Lapse timelapse links only (the checks read nothing else), each once, up to MAX_LAPSE_LINKS."""
+        """Lapse timelapse links only (the checks read nothing else), each once, up to MAX_LAPSE_LINKS, and none that
+        Lapse can't find. When Lapse is down they all go through: it's an optional backup."""
         links = list(dict.fromkeys(self.cleaned_data["lapse"].split()))
         if any(lapse.parse(link) is None for link in links):
             raise forms.ValidationError("Each link must be a Lapse timelapse, like https://lapse.hackclub.com/timelapse/...")
         if len(links) > MAX_LAPSE_LINKS:
             raise forms.ValidationError(f"Up to {MAX_LAPSE_LINKS} links.")
+        found = lookups.timelapses([lapse.parse(link) for link in links])
+        missing = [link for link, timelapse in zip(links, found) if timelapse.status == "not_found"]
+        if missing:
+            raise forms.ValidationError(f"Not found on Lapse: {' '.join(missing)}. A new timelapse shows up once Lapse has "
+                                        "processed it. Remove the link or try again later.")
         return "\n".join(links)
 
     def clean_changes(self):
