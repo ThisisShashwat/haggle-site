@@ -78,6 +78,21 @@ class Review(SimpleTestCase):
         self.assertNotIn("readme_thin", schema["properties"]["findings"]["items"]["properties"]["code"]["enum"])
         self.assertEqual(found, [])
 
+    def test_a_starter_readme_is_not_also_called_thin(self):
+        with mock.patch.object(ai.requests, "post", return_value=_answer([_item("readme_thin", file="README.md", line=1)])) as post:
+            _, found = _review(found=[{"code": "readme_template", "by": "rule"}])
+        schema = post.call_args.kwargs["json"]["response_format"]["json_schema"]["schema"]
+        self.assertNotIn("readme_thin", schema["properties"]["findings"]["items"]["properties"]["code"]["enum"])
+        self.assertEqual(found, [])
+
+    def test_the_model_is_told_banners_and_title_cards_are_not_the_project_running(self):
+        with mock.patch.object(ai.requests, "post", return_value=_answer([])) as post:
+            _review()
+        system = post.call_args.kwargs["json"]["messages"][0]["content"]
+        line = next(line for line in system.splitlines() if line.startswith("- screenshot_unrelated:"))
+        for word in ("banner, logo or title card", "notebook", "chart", "results", "terminal"):
+            self.assertIn(word, line)
+
     def test_participant_text_sits_inside_nonce_markers(self):
         with mock.patch.object(ai.requests, "post", return_value=_answer([])) as post:
             _review()

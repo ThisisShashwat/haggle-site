@@ -46,6 +46,7 @@ CATALOG = {
     "data_committed": Issue(TIP, "{name} is in your repo. We put our own train.csv and test.csv next to predict.py, so yours gets replaced."),
     "readme_missing": Issue(TIP, "There's no README. Hack Club needs one that says what your project is and how to run it.", flag=True),
     "readme_thin": Issue(TIP, "Your README doesn't say how to run your project. Add the steps."),
+    "readme_template": Issue(FIX, "Your README is still the starter template. Say what your model does and how to run it."),
     "one_commit": Issue(TIP, "Your repo has only one commit. Hack Club wants to see your history, not one upload.", flag=True),
 
     # predict.py and requirements.txt
@@ -81,6 +82,8 @@ CATALOG = {
 
     # The description and the screenshot
     "description_short": Issue(TIP, "Say what your model does and what you tried, in at least 15 words."),
+    "description_unfinished": Issue(TIP, "Your description says it's unfinished. Describe what your model does now; you can ship again later."),
+    "changes_short": Issue(TIP, "Say what you built or tried and what took the time."),
     "description_unrelated": Issue(TIP, "Your description doesn't seem to be about this project.", flag=True),
     "screenshot_unrelated": Issue(TIP, "Your screenshot doesn't seem to show this project. Show your notebook, a chart or your results.", flag=True),
     "screenshot_private": Issue(FIX, "Your screenshot may show a password, a token, an email or other private details, and ship pages are public. Crop or replace it."),

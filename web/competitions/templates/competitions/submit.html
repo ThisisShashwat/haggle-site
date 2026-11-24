@@ -22,6 +22,7 @@
         <span class="font-bold">What did you do since your last ship?</span>
         <textarea name="changes" rows="3" class="textarea mt-2 w-full {% if form.changes.errors %}textarea-error{% endif %}" required>{{ form.changes.value|default:'' }}</textarea>
         {% for e in form.changes.errors %}<span class="mt-1 block text-sm text-error">{{ e }}</span>{% endfor %}
+        <span class="mt-1 block text-sm text-base-content/60">What you built or tried, and what took the time.</span>
       </label>
       {% endif %}
       <div data-field>

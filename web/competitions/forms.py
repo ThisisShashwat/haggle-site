@@ -5,7 +5,7 @@ from django import forms
 
 from config import haggle
 
-from . import lapse, lookups
+from . import images, lapse, lookups
 from .models import names
 
 MAX_PROJECTS = 10
@@ -70,6 +70,8 @@ class ShipForm(forms.Form):
             kind = "image/webp"
         if kind is None:
             raise forms.ValidationError("The screenshot must be a PNG, JPEG or WebP image.")
+        if images.animated(data, kind):
+            raise forms.ValidationError("Use a still screenshot, not an animation.")
         return data, kind
 
     def clean_hackatime_project(self):

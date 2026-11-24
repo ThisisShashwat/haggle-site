@@ -135,6 +135,30 @@ class Repo(Rules):
         for hint in ("PREDICT.PY", "Pip Install", "PYTHON", "Requirements"):
             self.assertEqual(self.repo(readme=" ".join(["word"] * 30) + " " + hint), [], hint)
 
+    def test_a_starter_template_readme(self):
+        for opening in ("# Getting Started with Create React App\n\nThis project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).\n",
+                        "# React + Vite\n\nThis template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.\n",
+                        "# React + TypeScript + Vite\n\nThis template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.\n",
+                        "This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).\n\n## Getting Started\n",
+                        "# Welcome to your Lovable project\n\n## Project info\n\n**URL**: https://lovable.dev/projects/abc\n",
+                        "# Welcome to your Expo app \U0001f44b\n\nThis is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).\n"):
+            self.assertEqual(self.repo(readme=opening), [{"code": "readme_template", "by": "rule"}], opening)
+
+    def test_the_template_opening_is_read_loosely(self):
+        for readme in ("\n\n  # GETTING STARTED WITH CREATE REACT APP\n", "Welcome to your Lovable project\n=====\n", "## **Welcome to your Lovable project**\n",
+                       "# welcome to your lovable project"):
+            self.assertEqual(codes(self.repo(readme=readme)), ["readme_template"], readme)
+
+    def test_a_starter_readme_that_was_written_in_is_not_a_template(self):
+        kept = "# React + Vite\n\nMy model of project hours. Run python predict.py after pip install -r requirements.txt, it writes predictions.csv.\n"
+        self.assertEqual(self.repo(readme=kept + "More words. " * 15), [])
+        self.assertEqual(codes(self.repo(readme=kept)), ["readme_thin"])  # written in, but under 30 words: the old rule
+
+    def test_the_template_is_only_the_opening_line(self):
+        for readme in ("# Hour Detective\n\nSee the Getting Started with Create React App page. " * 3, "My dashboard is React + Vite. " * 20,
+                       "# My model\n\nWelcome to your Lovable project, said nobody.\n"):
+            self.assertEqual(codes(self.repo(readme=readme)), ["readme_thin"], readme)
+
     def test_one_commit(self):
         self.assertEqual(codes(self.repo(total_commits=1)), ["one_commit"])
         self.assertEqual(self.repo(total_commits=2), [])
@@ -548,6 +572,38 @@ class Description(Rules):
     def test_long_enough(self):
         self.assertEqual(rules.description_findings(" ".join(["w"] * 15)), [])
         self.assertEqual(rules.description_findings("A model of hours.\n" * 10), [])
+
+    def test_unfinished(self):
+        padding = " the model guesses hours from commits and lines of code, tuned with cross validation."
+        for text in ("Work in progress:" + padding, "work-in-progress." + padding, "WIP" + padding, "Wip: " + padding, "It is not finished." + padding,
+                     "Unfinished." + padding, "Coming soon: more features." + padding, "Still working on features." + padding,
+                     "TODO: add features." + padding, "Still\nworking   on it." + padding, padding + " Todo."):
+            self.assertEqual(self.sound(rules.description_findings(text)), [{"code": "description_unfinished", "by": "rule"}], text)
+
+    def test_ordinary_words_are_not_unfinished(self):
+        padding = " the model guesses hours from commits and lines of code, tuned with cross validation."
+        for text in ("I'm improving the model." + padding, "Wipe the cache, swipe left, wiper blades." + padding, "Training finishes in a minute." + padding,
+                     "Finished and shipped." + padding, "A to do list app, to-do items and progress bars." + padding, "Working on a fix, still tuning." + padding,
+                     "Wipro and wipeout and towipe." + padding):
+            self.assertEqual(rules.description_findings(text), [], text)
+
+    def test_short_and_unfinished_both_show(self):
+        self.assertEqual(codes(self.sound(rules.description_findings("WIP"))), ["description_short", "description_unfinished"])
+
+
+class Changes(Rules):
+    def test_under_eight_words_is_short(self):
+        self.assertEqual(self.sound(rules.changes_findings("More features.")), [{"code": "changes_short", "by": "rule"}])
+        self.assertEqual(codes(self.sound(rules.changes_findings("one two three four five six seven"))), ["changes_short"])
+        self.assertEqual(codes(self.sound(rules.changes_findings("fixed\nthe\nbug"))), ["changes_short"])
+
+    def test_eight_words_is_enough(self):
+        self.assertEqual(rules.changes_findings("one two three four five six seven eight"), [])
+        self.assertEqual(rules.changes_findings("Added lag features and spent most of the time on encoding."), [])
+
+    def test_nothing_to_say_is_the_first_ship_not_a_short_answer(self):
+        for none in ("", None, "   "):
+            self.assertEqual(rules.changes_findings(none), [], repr(none))
 
 
 class Pip(Rules):

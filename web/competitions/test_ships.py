@@ -216,6 +216,19 @@ class ShipFlow(TestCase):
                 self.assertContains(response, problem)
         self.assertFalse(Ship.objects.exists())
 
+    def test_an_animated_screenshot_is_refused_and_a_still_webp_is_not(self):
+        self.sign_in()
+        apng = b"\x89PNG\r\n\x1a\n" + (8).to_bytes(4, "big") + b"acTL" + b"\0" * 12
+        animated_webp = b"RIFF\0\0\0\0WEBPVP8X" + (10).to_bytes(4, "little") + b"\x02" + b"\0" * 9
+        for name, data, kind in (("a.png", apng, "image/png"), ("a.webp", animated_webp, "image/webp")):
+            with self.subTest(name):
+                response = self.client.post("/competitions/hour-detective/submit/", self.form(screenshot=SimpleUploadedFile(name, data, kind)))
+                self.assertContains(response, "Use a still screenshot, not an animation.")
+        self.assertFalse(Ship.objects.exists())
+        still = b"RIFF\0\0\0\0WEBPVP8 " + (3).to_bytes(4, "little") + b"\1\2\3\0"
+        self.client.post("/competitions/hour-detective/submit/", self.form(screenshot=SimpleUploadedFile("a.webp", still, "image/webp")))
+        self.assertEqual(Ship.objects.get().screenshot_type, "image/webp")
+
     def test_lapse_links_are_kept_once_each_in_order(self):
         self.sign_in()
         a, b = "https://lapse.hackclub.com/timelapse/a", "https://lapse.hackclub.com/timelapse/b-2?t=4"

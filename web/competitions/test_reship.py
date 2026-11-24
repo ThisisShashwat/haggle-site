@@ -51,6 +51,7 @@ class Reship(Pressing):
     def test_the_form_starts_from_the_last_ship_each_field_frozen(self):
         page = self.page()
         self.assertIn("What did you do since your last ship?", page)
+        self.assertIn("What you built or tried, and what took the time.", page)
         self.assertEqual(page.count("data-edit>Edit</button>"), 4)  # Lapse has its own rows instead
         self.assertIn("github.com/ada/hour-detective</span>", page)
         self.assertIn('name="repo_url" value="https://github.com/ada/hour-detective"', page)
@@ -67,6 +68,7 @@ class Reship(Pressing):
         Ship.objects.all().delete()
         page = self.page()
         self.assertNotIn("What did you do since your last ship?", page)
+        self.assertNotIn("What you built or tried", page)
         self.assertNotIn("data-edit", page)
         self.assertRegex(page, REQUIRED_FILE)
         self.assertIn("No playable URL to make", page)
@@ -111,6 +113,19 @@ class Reship(Pressing):
             with self.subTest(repr(empty)):
                 self.assertContains(self.again(changes=empty), "This field is required.")
         self.assertEqual(Ship.objects.count(), 1)
+
+    def test_a_short_answer_is_a_tip_and_eight_words_are_enough(self):
+        self.again(changes="one two three four five six seven")
+        ship = self.latest()
+        self.assertEqual((ship.status, self.codes(ship)), (Ship.DRAFT, ["changes_short"]))
+        self.assertContains(self.client.get(f"/ships/{ship.pk}/"), "Say what you built or tried and what took the time.")
+        self.again(changes="one two three four five six seven eight")  # the same draft, checked again
+        ship.refresh_from_db()
+        self.assertEqual((ship.status, self.codes(ship)), (Ship.QUEUED, []))
+
+    def test_the_first_ship_of_the_week_is_never_told_to_say_more(self):
+        Ship.objects.all().delete()
+        self.assertEqual(self.codes(self.ship(changes="Few words")), [])
 
     def test_another_persons_ship_is_never_used(self):
         bo = RSVP.objects.create(email="b@example.com", name="Bo", hca_id="ident!b", slack_id="U0BO", display_name="Bo",
