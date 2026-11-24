@@ -7,12 +7,13 @@ from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.utils import timezone
+from django.utils.html import escape
 
 from config import haggle
 from rsvp import identity, slack
 from rsvp.models import RSVP
 
-from . import ai, catalog, hackatime, issues, testing
+from . import ai, catalog, hackatime, issues, ship_views, testing
 from .models import Ship
 from .test_ships import AUTH, DEMO, PNG, TOKEN, make_key, make_ship, predictions, week_around_now
 
@@ -532,6 +533,14 @@ class ReviewFixes(Pressing):
         self.assertContains(page, "Connect Hackatime to ship")
         self.assertContains(page, "/hackatime/connect/")
         self.client.post(URL, self.form())
+        self.assertFalse(Ship.objects.filter(rsvp=self.rsvp).exists())
+
+    def test_too_many_checks_promises_no_time(self):
+        testing.offline(self)
+        with mock.patch.object(ship_views, "_too_many_checks", return_value=True):
+            page = self.client.post(URL, self.form()).content.decode()
+        self.assertIn(escape(f"That's {haggle.PREFLIGHTS_PER_DAY} checks in a day. Try again later."), page)
+        self.assertNotIn("tomorrow", page)
         self.assertFalse(Ship.objects.filter(rsvp=self.rsvp).exists())
 
     def test_the_picker_lists_this_week_s_projects_with_hours(self):

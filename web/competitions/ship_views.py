@@ -42,7 +42,7 @@ def _too_many_checks(request):
     return is_ratelimited(request, group="preflight", key=_person_key, rate=f"{haggle.PREFLIGHTS_PER_DAY}/d", increment=True)
 
 
-TOO_MANY_CHECKS = f"That's {haggle.PREFLIGHTS_PER_DAY} checks today. Try again tomorrow."
+TOO_MANY_CHECKS = f"That's {haggle.PREFLIGHTS_PER_DAY} checks in a day. Try again later."
 
 
 def _send_for_details(me, blocked):
