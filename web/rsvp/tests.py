@@ -332,6 +332,19 @@ class Dashboard(TestCase):
             self.assertContains(self.client.get("/admin/metrics/"), "more than one page can hold")
         self.assertNotContains(self.client.get("/admin/metrics/"), "more than one page can hold")
 
+    def test_a_range_is_built_once_for_all_its_tabs(self):
+        """Reading the events is the slow part, so one read serves every tab of a range until the cache expires."""
+        self.sign_in_admin(ADMIN)
+        shared = {"BACKEND": "django.core.cache.backends.locmem.LocMemCache", "LOCATION": "metrics-test"}
+        with override_settings(CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}, "metrics": shared}), \
+             mock.patch.object(dashboard, "_build_range", wraps=dashboard._build_range) as built:
+            self.assertContains(self.client.get("/admin/metrics/"), "Numbers as of")
+            for view in ("traffic", "audience", "health", "feed"):
+                self.assertEqual(self.client.get(f"/admin/metrics/{view}/").status_code, 200, view)
+            self.assertEqual(built.call_count, 1)
+            self.client.get("/admin/metrics/?days=7")
+            self.assertEqual(built.call_count, 2)  # another range is another read
+
 
 class ClientIp(TestCase):
     """Rate limits behind a proxy: the configured header, its last address, or the direct peer when it is missing."""

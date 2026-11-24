@@ -12,6 +12,7 @@
 {% if capped_from %}
 <p class="mt-2 text-right text-sm text-warning">This range has more than {{ max_events|intcomma }} events, more than one page can hold, so these numbers start at {{ capped_from|date:"j M H:i" }} UTC.</p>
 {% endif %}
+<p class="mt-1 text-right text-sm text-base-content/50">Numbers as of {{ built_at|date:"H:i" }} UTC, kept for {{ cache_minutes }} minutes.</p>
 {% endif %}
 
 {% if kpis %}

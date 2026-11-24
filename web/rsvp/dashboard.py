@@ -1,6 +1,8 @@
-"""Numbers for the admin metrics, computed from the Event, Visitor and RSVP tables, one sub-tab (VIEWS) at a time.
-The events are aggregated in Python, about 1.5 KiB of memory each, so one page reads at most MAX_EVENTS of them and
-each worker builds one page at a time. Without those limits a 30-day page OOM-killed the site (2026-11-24)."""
+"""Numbers for the admin metrics, computed from the Event, Visitor and RSVP tables.
+The events are aggregated in Python, about 1.5 KiB of memory each, so one range reads at most MAX_EVENTS of them and
+each worker builds one range at a time. Without those limits a 30-day page OOM-killed the site (2026-11-24).
+Reading the events is the slow part (about 20 s on Orchard), so a range's sub-tabs (VIEWS) are all built from one
+read and kept for CACHE_SECONDS in the "metrics" cache, which every worker shares."""
 
 import threading
 from collections import Counter, defaultdict
@@ -9,15 +11,17 @@ from functools import cached_property
 from statistics import mean, median
 from zoneinfo import ZoneInfo
 
+from django.core.cache import caches
 from django.db.models import Min, Q
 from django.utils import timezone
 
 from .models import RSVP, Event, Visitor
 
-# About 90 MiB per page. The web container has 768 MiB for 3 workers that idle near 350 MiB together, and a worker
-# keeps most of a page's memory after it, so three workers that each built one page still fit.
+# About 90 MiB per range. The web container has 768 MiB for 3 workers that idle near 350 MiB together, and a worker
+# keeps most of a range's memory after it, so three workers that each built one range still fit.
 MAX_EVENTS = 60_000
-_building = threading.Lock()  # one page at a time per worker, so a worker's threads never add their pages up
+CACHE_SECONDS = 600
+_building = threading.Lock()  # one range at a time per worker, so a worker's threads never add their ranges up
 RANGES = {"1": "24 hours", "7": "7 days", "30": "30 days", "0": "All time"}
 VIEWS = {  # the sub-tabs of the metrics page, in order
     "overview": "Overview", "traffic": "Traffic", "journeys": "Journeys", "sources": "Sources", "activity": "Activity",
@@ -618,24 +622,36 @@ def _panel_health(d):
     return {"tables": [_speed(d.events), *_problems(d.events)]}
 
 
-def _panel_feed(d):
-    return {"feed": Event.objects.select_related("visitor")[:80]}
-
-
-PANELS = {
+PANELS = {  # every sub-tab but the live feed, which is never cached
     "overview": _panel_overview, "traffic": _panel_traffic, "journeys": _panel_journeys, "sources": _panel_sources,
     "activity": _panel_activity, "returning": _panel_returning, "signups": _panel_signups, "audience": _panel_audience,
-    "health": _panel_health, "feed": _panel_feed,
+    "health": _panel_health,
 }
 
 
 def build(days, view):
     """The numbers for one sub-tab of the metrics page, over the last `days` days (0 for all time)."""
+    if view == "feed":
+        return _page(days, {"feed": Event.objects.select_related("visitor")[:80]})
+    key = f"range-{days}"
+    pages = caches["metrics"].get(key)
+    if pages is None:
+        pages = _build_range(days)
+        caches["metrics"].set(key, pages, CACHE_SECONDS)
+    return pages[view]
+
+
+def _build_range(days):
+    """Every cached sub-tab of one range, from one read of the events."""
     data = Data(days)
     with _building:
-        page = PANELS[view](data)
+        pages = {view: panel(data) for view, panel in PANELS.items()}
+    return {view: _page(days, {**page, "capped_from": data.capped_from, "built_at": data.now}) for view, page in pages.items()}
+
+
+def _page(days, page):
     charts = page.setdefault("charts", [])
     for i, chart in enumerate(charts):
         chart["id"] = i
-    return {"days": str(days), "ranges": RANGES, "range_label": RANGES[str(days)], "capped_from": data.capped_from,
-            "max_events": MAX_EVENTS, **page}
+    return {"days": str(days), "ranges": RANGES, "range_label": RANGES[str(days)], "max_events": MAX_EVENTS,
+            "cache_minutes": CACHE_SECONDS // 60, **page}

@@ -1,5 +1,6 @@
 import os
 import sys
+import tempfile
 from pathlib import Path
 
 import dj_database_url
@@ -83,6 +84,14 @@ WSGI_APPLICATION = "config.wsgi.application"
 
 # Postgres in production via DATABASE_URL (postgres://user:password@host:5432/name); SQLite when it is unset.
 DATABASES = {"default": dj_database_url.config(default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}", conn_max_age=600)}
+
+# "default" is Django's own default, one per worker. "metrics" holds the admin metrics pages in a temp folder, so the
+# container's gunicorn workers share them (rsvp/dashboard.py); tests keep nothing between pages.
+CACHES = {
+    "default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"},
+    "metrics": {"BACKEND": "django.core.cache.backends.dummy.DummyCache"} if "test" in sys.argv else
+               {"BACKEND": "django.core.cache.backends.filebased.FileBasedCache", "LOCATION": Path(tempfile.gettempdir()) / "haggle-metrics"},
+}
 
 LANGUAGE_CODE = "en-us"
 TIME_ZONE = "UTC"
