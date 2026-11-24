@@ -69,6 +69,8 @@ class Week1Pages(TestCase):
         self.assertContains(rules, "More than 60 minutes of coding without a commit")
         self.assertContains(rules, "Hackatime is required")
         self.assertContains(rules, "https://lapse.hackclub.com")
+        self.assertContains(rules, "Your first ship each week needs at least 30 minutes on it")  # FIRST_SHIP_MINUTES
+        self.assertContains(rules, "counts only with 2 hours across its ships that week")  # PROJECT_MIN_HOURS
         ship = self.client.get("/competitions/hour-detective/submit/")
         for text in ("What we run", "project_id,hours_spent", "Join haggle to ship.", "No playable URL to make", "Screenshot", "Hackatime project", "Lapse timelapses"):
             self.assertContains(ship, text)

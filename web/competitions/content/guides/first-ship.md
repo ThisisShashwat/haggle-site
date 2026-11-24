@@ -1,11 +1,13 @@
 A **ship** is your project, sent to us to score. It counts when it has all four, following Hack Club's [shipping rules](https://hackclub.gitbook.io/ysws-project-submission-guidelines/BLBRN8LIfoCZhFV6oMNR):
 
-1. A **public GitHub repo** with a `predict.py` we can run, a README that says how to set it up and run it, and a commit every 30 minutes or so. More than 60 minutes of coding without a commit gets the ship disqualified.
-2. A **description**: what you built, what you tried, what worked.
-3. A **screenshot** of your project running. No GIFs or videos.
-4. Your **Hackatime project**, with the hours tracked in VS Code ([how](/guides/setup/)). Hackatime is required: hours it didn't track don't count. Add your [Lapse](https://lapse.hackclub.com) timelapses too, as a backup.
+1. A **public GitHub repo** with a `predict.py` we can run, a README that says what your model does and how to run it (not the starter template), and a commit every 30 minutes or so. More than 60 minutes of coding without a commit gets the ship disqualified.
+2. A **description**: what your model does now, what you tried, what worked.
+3. A **screenshot** of your project running: your notebook, a chart or your results. A still image, no GIFs or videos. Ship pages are public, so keep anything private out of it.
+4. Your **Hackatime projects**, with the hours tracked in VS Code ([how](/guides/setup/)). Connect Hackatime on the Ship tab, then pick your projects from the list. Hackatime is required: hours it didn't track don't count. Add your [Lapse](https://lapse.hackclub.com) timelapse links too, as a backup. Publish them on Lapse first: we check each link there.
 
-You don't build a website. Once your ship is scored, it gets its own page where anyone can play detective against your model, and that page is your **playable URL**.
+**Hours.** Your first ship each week needs at least 30 minutes on Hackatime. Ships after it need none. A project (one GitHub repo) counts only with 2 hours across its ships that week.
+
+You don't build a website. Once your ship is scored, it gets its own page where anyone can play detective against your model or try it on their own data, and that page is your **playable URL**.
 
 ### What predict.py does
 
@@ -24,4 +26,9 @@ One row for every project in `test.csv`, each run done within 10 minutes, on CPU
 2. Explore the data and train a model in a notebook. Check your score on part of `train.csv` you held back.
 3. Put your best model in `predict.py`. To try it, save a few rows of `train.csv` without the answer columns as `test.csv` and run `python predict.py`.
 4. Put the folder on GitHub as a **public** repo: [Git and GitHub in VS Code](https://code.visualstudio.com/docs/sourcecontrol/overview).
-5. Write your README, take a screenshot, and fill in the **Ship** tab. Your ship is scored in a few minutes, and its page tells you if anything went wrong.
+5. Write your README, take a screenshot, and fill in the **Ship** tab. We check your repo first and list anything to fix. Push a fix and press **Check again**, or press **Change the form**: everything you typed is still there.
+6. Your ship is scored in a few minutes. You'll get a Slack DM when it's done, and its page tells you if anything went wrong.
+
+### After your first ship
+
+Ship as often as you like, up to 5 a day. From your second ship on, the form starts from your last one: say what you built or tried since, and what took the time. Once the week closes and every ship is in, a person reviews your projects, and you get coins for the hours they approve.

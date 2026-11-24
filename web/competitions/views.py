@@ -110,6 +110,7 @@ def tab_context(competition, tab):
     """What every competition tab's template needs."""
     return {"nav": "leaderboard" if tab == "leaderboard" else "competitions", "competition": competition, "tab": tab,
             "daily_limit": haggle.SUBMISSIONS_PER_DAY, "fee_hours": haggle.WEEKLY_FEE_HOURS,
+            "first_ship_minutes": haggle.FIRST_SHIP_MINUTES, "project_min_hours": haggle.PROJECT_MIN_HOURS,
             "podium_unlock": haggle.PODIUM_UNLOCK_HOURS, "shipping_opens": haggle.SHIPPING_OPENS,
             "data_repo": haggle.DATA_REPO}
 

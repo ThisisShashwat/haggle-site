@@ -881,4 +881,5 @@ class Cleanup(TestCase):
         self.assertNotIn("/hours/", response.content.decode())
         self.assertEqual(self.client.get("/competitions/hour-detective/hours/").status_code, 404)
         rules = self.client.get("/competitions/hour-detective/rules/").content.decode()
-        self.assertIn("Your hours come from Hackatime automatically each time you ship. Once the week closes and every ship is in, a person reviews your projects.", rules)
+        self.assertIn("Your hours come from Hackatime automatically each time you ship.", rules)
+        self.assertIn("Once the week closes and every ship is in, a person reviews your projects.", rules)
