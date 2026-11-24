@@ -2,6 +2,8 @@ import re
 
 from django import forms
 
+from config import haggle
+
 from .models import RSVP
 
 NAME = re.compile(r"[A-Za-z0-9 ._-]{2,30}")  # ASCII only: Unicode lookalikes could pass for a top player or staff
@@ -25,3 +27,9 @@ class NameForm(forms.Form):
         if others.filter(display_name__iexact=name).exists():
             raise forms.ValidationError("Someone already has that name. Pick another.")
         return name
+
+
+class GoalForm(forms.Form):
+    """A weekly hours goal: above the hours a project needs to count, so that mark always sits inside the bar."""
+
+    hours = forms.IntegerField(min_value=haggle.PROJECT_MIN_HOURS + 1, max_value=haggle.GOAL_MAX_HOURS)

@@ -20,7 +20,7 @@ from django.views.decorators.http import require_POST
 from django_ratelimit.decorators import ratelimit
 
 from . import hackatime_link, hackclub, identity, pii, slack, tracking
-from .forms import NameForm
+from .forms import GoalForm, NameForm
 from .models import COUNT_KEY, RSVP
 
 
@@ -140,6 +140,23 @@ def settings_page(request):
         messages.success(request, "Saved.")
         return redirect("settings")
     return render(request, "rsvp/settings.html", {"nav": "settings", "form": form, "person": me, "slack_way": slack.way_in(me)})
+
+
+@require_POST
+@ratelimit(key="ip", rate=haggle.RATE_LIMITS["rsvp"], block=True)
+def set_goal(request):
+    """The weekly hours goal from the Ship tab's bar: a goal button, or a typed number (which wins), then back."""
+    back = _back_to(request, request.POST.get("next")) or "/"
+    me = identity.signed_in(request)
+    if me is None:
+        return redirect(f"{reverse('join')}?{urlencode({'next': back})}")
+    form = GoalForm({"hours": request.POST.get("custom") or request.POST.get("hours")})
+    if form.is_valid():
+        me.goal_hours = form.cleaned_data["hours"]
+        me.save(update_fields=["goal_hours"])
+    else:
+        messages.error(request, f"Pick a goal from {haggle.PROJECT_MIN_HOURS + 1} to {haggle.GOAL_MAX_HOURS} hours.")
+    return redirect(back)
 
 
 @require_POST

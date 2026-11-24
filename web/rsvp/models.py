@@ -2,6 +2,8 @@ from django.core.cache import cache
 from django.db import models
 from django.utils import timezone
 
+from config import haggle
+
 COUNT_KEY = "rsvp-count"
 
 
@@ -77,17 +79,23 @@ class RSVP(models.Model):
     hackatime_connected_at = models.DateTimeField(null=True, blank=True)
     hackatime_slack_id = models.CharField(max_length=32, blank=True, help_text="The Hackatime account's Slack id when it was connected.")
     # First and last name, birthday, address and GitHub username for Hack Club HQ, encrypted with PII_KEY
-    # (rsvp/pii.py). Never shown, never in the admin; only the YSWS export decrypts it.
+    # (rsvp/pii.py). Never shown, never in the admin, never exported by hand (docs/20-pii.md).
     pii = models.TextField(blank=True, editable=False)
     # With HCA_PII_SCOPES on, the Ship tab sends someone missing those details to Hack Club sign-in once; this stops a
-    # loop for an account that simply has no address. Cleared when their details are deleted.
+    # loop for an account that simply has no address.
     pii_asked_at = models.DateTimeField(null=True, blank=True, help_text="When the Ship tab sent them to Hack Club sign-in for their address and birthday.")
+    goal_hours = models.PositiveSmallIntegerField(null=True, blank=True, help_text="Their weekly hours goal on the Ship tab; empty is GOAL_HOURS.")
 
     class Meta:
         verbose_name = "RSVP"
 
     def __str__(self):
         return self.name or self.email
+
+    @property
+    def goal(self):
+        """The hours they want to ship each week: their own pick, else everyone's starting goal."""
+        return self.goal_hours or haggle.GOAL_HOURS
 
     @property
     def board_name(self):

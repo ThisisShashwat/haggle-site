@@ -78,7 +78,7 @@ def submit(request, slug):
         "form": form, "blocked": blocked, "sign_in_again": blocked == ships.DETAILS_MISSING, "mine": mine, "person": me,
         "left_today": me and max(0, haggle.SUBMISSIONS_PER_DAY - ships.ships_today(me, competition)),
         "tracked": _tracked(me, competition) if me else None,
-        "my_projects": _progress(me, competition) if me else [], "min_hours": haggle.PROJECT_MIN_HOURS,
+        "goal": _goal(me, competition) if me else None,
         "runner": {"python": haggle.RUNNER_PYTHON, "packages": haggle.RUNNER_PACKAGES, "minutes": haggle.RUN_MINUTES,
                    "install_minutes": haggle.INSTALL_MINUTES, "memory": haggle.RUN_MEMORY},
     })
@@ -185,11 +185,22 @@ def _tracked(me, competition):
     return (Decimal(sum(seconds)) / 3600).quantize(Decimal("0.1")) if seconds else None
 
 
-def _progress(me, competition):
-    """This person's projects this week with their Hackatime hours so far (to a tenth, never rounded up) and whether
-    each has the hours a project needs to count at review."""
-    return [{"repo_url": p.repo_url, "hours": (Decimal(p.seconds) / 3600).quantize(Decimal("0.1"), ROUND_DOWN), "counts": p.counts}
-            for p in projects.for_person(me, competition)]
+def _goal(me, competition):
+    """The Ship tab's goal bar: this week's Hackatime hours across all their projects against the goal they picked,
+    with the mark a project needs to count. With two or more projects, the ones still under that mark are named, since
+    the bar's total can pass it while each project is short."""
+    mine = projects.for_person(me, competition)
+    hours, goal = _tenths(sum(p.seconds for p in mine)), me.goal
+    return {"hours": hours, "goal": goal, "hit": hours >= goal, "fill": min(100, int(hours * 100 / goal)),
+            "mark": round(haggle.PROJECT_MIN_HOURS * 100 / goal, 1), "min_hours": haggle.PROJECT_MIN_HOURS,
+            "counted": bool(mine) and all(p.counts for p in mine),
+            "short": [{"repo_url": p.repo_url, "hours": _tenths(p.seconds)} for p in mine if not p.counts] if len(mine) > 1 else [],
+            "choices": haggle.GOAL_CHOICES, "lowest": haggle.PROJECT_MIN_HOURS + 1, "highest": haggle.GOAL_MAX_HOURS}
+
+
+def _tenths(seconds):
+    """Hours to a tenth, never rounded up, so a project just under the minimum never shows as having it."""
+    return (Decimal(seconds) / 3600).quantize(Decimal("0.1"), ROUND_DOWN)
 
 
 def _tryout(ship, competition):

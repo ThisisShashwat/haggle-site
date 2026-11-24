@@ -51,6 +51,9 @@ PREFLIGHTS_PER_DAY = 20  # pre-flight checks a day per person (each reads GitHub
 # week need none; and a project (one GitHub repo) counts at review only with this many hours across its ships that week.
 FIRST_SHIP_MINUTES = 30
 PROJECT_MIN_HOURS = 2
+GOAL_HOURS = 10  # the weekly goal on the Ship tab's bar until a person picks their own (it carries over week to week)
+GOAL_CHOICES = (5, 10, 20, 30)  # the goal buttons; any whole number from PROJECT_MIN_HOURS + 1 to GOAL_MAX_HOURS can be typed
+GOAL_MAX_HOURS = 100
 # On Hack Club AI (AI_BASE_URL): the cheapest model there that reads images and follows a JSON schema ($0.10 in, $0.50
 # out per million tokens on 2026-11-24), about a tenth of a cent a check, so about 2,500 checks in its $3 a day.
 AI_MODEL = "anthropic/claude-haiku-5.5"

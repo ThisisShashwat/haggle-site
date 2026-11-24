@@ -11,6 +11,7 @@
   {% if not person %}<a href="{% url 'join' %}?next={{ request.get_full_path|urlencode }}" class="btn btn-primary btn-sm">Join</a>{% elif sign_in_again %}<a href="{% url 'join' %}?details=1&next={{ request.get_full_path|urlencode }}" class="btn btn-primary btn-sm">Sign in again</a>{% elif not person.hackatime_connected_at %}<a href="{% url 'hackatime_connect' %}?next={{ request.get_full_path|urlencode }}" class="btn btn-primary btn-sm">Connect Hackatime</a>{% elif not person.display_name %}<a href="{% url 'pick_name' %}?next={{ request.get_full_path|urlencode }}" class="btn btn-primary btn-sm">Pick a name</a>{% endif %}
 </div>
 {% endif %}
+{% if goal %}{% include "competitions/partials/goal.html" %}{% endif %}
 <div class="grid gap-10 lg:grid-cols-[1fr_340px]">
   <form class="min-w-0" method="post" enctype="multipart/form-data">
     {% csrf_token %}
@@ -114,23 +115,6 @@
     </div>
   </aside>
 </div>
-
-{% if my_projects %}
-<h2 class="mt-14 text-xl font-bold">Your projects</h2>
-<ul class="mt-4 space-y-2">
-  {% for p in my_projects %}
-  <li class="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-box border border-base-300 px-4 py-3">
-    <span class="min-w-0 font-bold wrap-anywhere">{{ p.repo_url|cut:"https://github.com/" }}</span>
-    {% if p.counts %}
-    <span class="badge badge-soft badge-success whitespace-nowrap">{{ p.hours|hours }} h: counts</span>
-    {% else %}
-    <progress class="progress progress-primary w-24" value="{{ p.hours }}" max="{{ min_hours }}"></progress>
-    <span class="text-sm"><b class="tabular-nums">{{ p.hours|hours }} of {{ min_hours }} h</b>: needs {{ min_hours }} h by the end of the week to count</span>
-    {% endif %}
-  </li>
-  {% endfor %}
-</ul>
-{% endif %}
 
 {% if mine %}
 <h2 class="mt-10 text-xl font-bold">Your ships</h2>

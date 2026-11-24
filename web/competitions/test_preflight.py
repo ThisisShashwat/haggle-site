@@ -235,10 +235,16 @@ class FirstShipMinimum(Pressing):
 
 
 @override_settings(RUNNER_TOKEN=TOKEN, AI_API_KEY="")
-class ProjectProgress(Pressing):
-    """The Ship tab shows each project (repo) of the week with its hours so far against the 2 a project needs."""
+class GoalBar(Pressing):
+    """The Ship tab's big bar: the week's Hackatime hours across all projects against the person's own goal (10 h until
+    they pick), with a mark at the 2 h a project needs to count. Never a small bar that makes 2 h look like the target."""
 
-    def test_each_project_shows_its_hours_against_the_2_hours(self):
+    TOTAL = '<b class="text-3xl tabular-nums">{}</b> <span class="text-lg">of <b class="tabular-nums">{} h</b> shipped this week</span>'
+
+    def page(self):
+        return self.client.get(URL).content.decode()
+
+    def test_every_project_adds_up_and_the_ones_under_2_hours_are_named(self):
         shipped = {"status": Ship.SCORED, "public_score": 0.7}
         make_ship(self.rsvp, repo_id=7, repo_url="https://github.com/ada/model", hackatime_seconds=3600, **shipped)
         make_ship(self.rsvp, repo_id=7, repo_url="https://github.com/ada/model", hackatime_seconds=800, status=Ship.FAILED)  # 1.22 h in all
@@ -246,15 +252,73 @@ class ProjectProgress(Pressing):
         make_ship(self.rsvp, repo_id=9, repo_url="https://github.com/ada/almost", hackatime_seconds=2 * 3600 - 1, **shipped)
         make_ship(self.rsvp, repo_id=10, repo_url="https://github.com/ada/draft", hackatime_seconds=9000, status=Ship.DRAFT)
         make_ship(RSVP.objects.create(email="b@example.com", name="Bo", hca_id="ident!b"), repo_id=11, repo_url="https://github.com/bo/theirs", hackatime_seconds=60, **shipped)
-        page = self.client.get(URL)
-        self.assertContains(page, "<b class=\"tabular-nums\">1.2 of 2 h</b>: needs 2 h by the end of the week to count", html=False)
-        self.assertContains(page, "3.1 h: counts")
-        self.assertContains(page, "1.9 of 2 h</b>")  # never rounded up to the minimum
-        self.assertNotContains(page, "ada/draft")
-        self.assertNotContains(page, "bo/theirs")
+        page = self.page()
+        self.assertIn(self.TOTAL.format("6.3", 10), page)  # 22,759 seconds, drafts and other people left out
+        self.assertIn("width: 63%", page)
+        self.assertIn("left: 20.0%", page)
+        self.assertIn("2 h to count", page)
+        self.assertIn("ada/model</b>: 1.2 h, needs 2 h to count", page)
+        self.assertIn("ada/almost</b>: 1.9 h, needs 2 h to count", page)  # never rounded up to the minimum
+        self.assertNotIn("ada/big</b>:", page)
+        self.assertNotIn("ada/draft", page)
+        self.assertNotIn("bo/theirs", page)
 
-    def test_no_ships_no_projects(self):
-        self.assertNotContains(self.client.get(URL), "Your projects")
+    def test_one_project_needs_no_list_and_the_mark_says_when_it_counts(self):
+        make_ship(self.rsvp, repo_id=7, repo_url="https://github.com/ada/model", hackatime_seconds=5400, status=Ship.SCORED, public_score=0.7)
+        page = self.page()
+        self.assertIn(self.TOTAL.format("1.5", 10), page)
+        self.assertNotIn("ada/model</b>:", page)
+        self.assertIn("2 h to count", page)
+        Ship.objects.update(hackatime_seconds=9000)
+        self.assertIn("2 h: counts", self.page())
+
+    def test_before_any_ship_the_bar_is_empty_and_never_the_old_small_target(self):
+        page = self.page()
+        self.assertIn(self.TOTAL.format("0", 10), page)
+        self.assertIn("width: 0%", page)
+        self.assertNotIn("Your projects", page)
+        self.assertNotIn("by the end of the week to count", page)
+
+    def test_signed_out_there_is_no_bar(self):
+        self.client.logout()
+        self.assertNotIn("shipped this week", self.page())
+
+    def test_a_goal_button_sets_the_goal_and_shows_as_picked(self):
+        response = self.client.post("/goal/", {"hours": "20", "custom": "", "next": URL})
+        self.assertRedirects(response, URL, fetch_redirect_response=False)
+        self.assertEqual(RSVP.objects.get(pk=self.rsvp.pk).goal_hours, 20)
+        page = self.page()
+        self.assertIn(self.TOTAL.format("0", 20), page)
+        self.assertIn('value="20" class="btn btn-sm btn-primary" aria-pressed="true"', page)
+        self.assertIn("left: 10.0%", page)
+
+    def test_a_typed_goal_wins_over_the_button_enter_presses(self):
+        self.client.post("/goal/", {"hours": "5", "custom": "15", "next": URL})
+        self.assertEqual(RSVP.objects.get(pk=self.rsvp.pk).goal, 15)
+        self.assertIn('placeholder="Other" aria-label="Your own goal in hours" value="15"', self.page())
+
+    def test_a_goal_at_or_under_the_minimum_or_over_the_top_is_refused(self):
+        for bad in ("2", "0", "-5", "101", "abc", "", "7.5"):
+            with self.subTest(bad):
+                response = self.client.post("/goal/", {"custom": bad, "next": URL}, follow=True)
+                self.assertContains(response, "Pick a goal from 3 to 100 hours.")
+        self.assertIsNone(RSVP.objects.get(pk=self.rsvp.pk).goal_hours)
+
+    def test_hitting_the_goal_says_so_and_fills_the_bar(self):
+        self.client.post("/goal/", {"hours": "5", "next": URL})
+        make_ship(self.rsvp, repo_id=7, repo_url="https://github.com/ada/model", hackatime_seconds=6 * 3600, status=Ship.SCORED, public_score=0.7)
+        page = self.page()
+        self.assertIn("Goal hit. Raise it?", page)
+        self.assertIn("width: 100%", page)
+
+    def test_only_a_signed_in_post_back_to_this_site(self):
+        self.assertEqual(self.client.get("/goal/").status_code, 405)
+        self.assertRedirects(self.client.post("/goal/", {"hours": "20", "next": "https://evil.example/"}), "/", fetch_redirect_response=False)
+        self.client.logout()
+        response = self.client.post("/goal/", {"hours": "30", "next": URL})
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response["Location"].startswith("/join/"))
+        self.assertEqual(RSVP.objects.get(pk=self.rsvp.pk).goal_hours, 20)
 
 
 @override_settings(RUNNER_TOKEN=TOKEN, AI_API_KEY="")

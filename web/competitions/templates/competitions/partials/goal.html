@@ -1,0 +1,26 @@
+{# The Ship tab's goal bar: Hackatime hours shipped this week against the goal the person picked, with the mark a project needs to count. #}
+<section class="mb-8 rounded-box border border-base-300 p-5" aria-label="Your goal this week">
+  <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+    <p><b class="text-3xl tabular-nums">{{ goal.hours|hours }}</b> <span class="text-lg">of <b class="tabular-nums">{{ goal.goal }} h</b> shipped this week</span></p>
+    {% if goal.hit %}<p class="font-bold text-success">Goal hit. Raise it?</p>{% endif %}
+  </div>
+  <div class="relative mt-4 pb-6">
+    <div class="h-5 overflow-hidden rounded-full bg-base-300" role="progressbar" aria-label="Hours shipped this week" aria-valuemin="0" aria-valuemax="{{ goal.goal }}" aria-valuenow="{{ goal.hours }}">
+      <div class="h-full rounded-full bg-primary" style="width: {{ goal.fill }}%"></div>
+    </div>
+    <div class="absolute top-0 h-5 border-l-2 border-base-content/70" style="left: {{ goal.mark }}%"></div>
+    <span class="absolute top-6 whitespace-nowrap text-xs {% if goal.counted %}font-bold text-success{% else %}text-base-content/60{% endif %}" style="left: {{ goal.mark }}%">{{ goal.min_hours }} h{% if goal.counted %}: counts{% else %} to count{% endif %}</span>
+  </div>
+  {% for p in goal.short %}<p class="text-sm text-base-content/70"><b class="wrap-anywhere">{{ p.repo_url|cut:"https://github.com/" }}</b>: {{ p.hours|hours }} h, needs {{ goal.min_hours }} h to count</p>{% endfor %}
+  <form method="post" action="{% url 'set_goal' %}" class="mt-3 flex flex-wrap items-center gap-2">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+    <span class="mr-1 text-sm font-bold">Your goal</span>
+    {% for h in goal.choices %}<button name="hours" value="{{ h }}" class="btn btn-sm {% if h == goal.goal %}btn-primary{% else %}btn-soft{% endif %}"{% if h == goal.goal %} aria-pressed="true"{% endif %}>{{ h }} h</button>{% endfor %}
+    <label class="input input-sm w-28 {% if goal.goal not in goal.choices %}input-primary{% endif %}">
+      <input type="number" name="custom" min="{{ goal.lowest }}" max="{{ goal.highest }}" step="1" placeholder="Other" aria-label="Your own goal in hours" {% if goal.goal not in goal.choices %}value="{{ goal.goal }}"{% endif %}>
+      <span class="text-base-content/50">h</span>
+    </label>
+    <button class="btn btn-sm btn-ghost">Set</button>
+  </form>
+</section>
