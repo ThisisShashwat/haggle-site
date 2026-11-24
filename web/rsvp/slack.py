@@ -55,6 +55,11 @@ def invite(slack_id):
     return errors
 
 
+def can_dm(rsvp):
+    """`dm` can really reach this person: the bot is set up and their Hack Club account has a Slack id."""
+    return bool(settings.SLACK_BOT_TOKEN and rsvp.slack_id)
+
+
 def dm(slack_id, text):
     """A direct message from the bot (needs im:write). Never raises: Slack being down must not break scoring."""
     _post(slack_id, text)

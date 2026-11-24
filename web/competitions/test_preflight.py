@@ -324,6 +324,54 @@ class GoalBar(Pressing):
         self.assertEqual(RSVP.objects.get(pk=self.rsvp.pk).goal_hours, 20)
 
 
+class WaitingText(Pressing):
+    """What a ship's own page tells its owner while it waits: leave if you like, with the Slack DM promised only when
+    notify.py will really send one (the bot is set up and the person has a Slack id)."""
+
+    LEAVE = "Feel free to leave."
+    DM = "You'll get a Slack DM when it's done."
+
+    def page(self, status=Ship.QUEUED):
+        return self.client.get(f"/ships/{make_ship(self.rsvp, status=status).pk}/").content.decode()
+
+    @override_settings(SLACK_BOT_TOKEN="xoxb-test")
+    def test_with_a_slack_id_and_the_bot_the_owner_is_promised_the_dm(self):
+        for status in (Ship.QUEUED, Ship.RUNNING):
+            with self.subTest(status):
+                page = self.page(status)
+                self.assertIn("This page refreshes by itself. Most ships take a few minutes.", page)
+                self.assertIn(f"{self.LEAVE} {self.DM}", page)
+
+    @override_settings(SLACK_BOT_TOKEN="xoxb-test")
+    def test_no_slack_id_means_no_dm_promise(self):
+        RSVP.objects.filter(pk=self.rsvp.pk).update(slack_id="")
+        page = self.page()
+        self.assertIn(f"{self.LEAVE} Your result will be here, and under Your ships on the Ship tab.", page)
+        self.assertNotIn("DM", page)
+
+    @override_settings(SLACK_BOT_TOKEN="")
+    def test_no_bot_means_no_dm_promise(self):
+        page = self.page()
+        self.assertIn(f"{self.LEAVE} Your result will be here", page)
+        self.assertNotIn("DM", page)
+
+    @override_settings(SLACK_BOT_TOKEN="xoxb-test")
+    def test_anyone_else_just_sees_that_it_refreshes(self):
+        url = f"/ships/{make_ship(self.rsvp).pk}/"
+        for who in ("a signed-out visitor", "another person"):
+            with self.subTest(who):
+                self.client.logout()
+                if who == "another person":
+                    other = RSVP.objects.create(email="b@example.com", name="Bo", hca_id="ident!b", slack_id="U0BO", signed_in_at=timezone.now())
+                    session = self.client.session
+                    session[identity.KEY], session["me"] = other.pk, {"name": "Bo", "number": 2}
+                    session.save()
+                page = self.client.get(url).content.decode()
+                self.assertIn("This page refreshes by itself.", page)
+                self.assertNotIn("Feel free to leave", page)
+                self.assertNotIn("DM", page)
+
+
 @override_settings(RUNNER_TOKEN=TOKEN, AI_API_KEY="")
 class Running(TestCase):
     """Setup and helpers for a run's result; no tests of its own."""

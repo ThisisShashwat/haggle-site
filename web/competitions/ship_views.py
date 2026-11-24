@@ -15,7 +15,7 @@ from django_ratelimit.core import is_ratelimited
 from django_ratelimit.decorators import ratelimit
 
 from config import haggle
-from rsvp import hackatime_link, identity
+from rsvp import hackatime_link, identity, slack
 from rsvp.models import RSVP
 
 from . import catalog, hackatime, issues, preflight, projects, scoring, ships, trials
@@ -97,6 +97,7 @@ def ship(request, pk):
         "final": competition.status == "finished",
         "projects": _demo_projects(ship, competition) if ship.status == Ship.SCORED else [],
         "tryout": _tryout(ship, competition),
+        "dm": owner and slack.can_dm(ship.rsvp),
         "checklist": [{"level": issues.issue(f).level, "text": issues.text(f)} for f in issues.for_person(ship.findings)] if owner else [],
         "blocked": issues.blocked(ship.findings),
     })
