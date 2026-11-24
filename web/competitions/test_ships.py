@@ -118,6 +118,7 @@ class Scoring(TestCase):
         for text, problem in (
             (predictions(extra_column=True), "exactly two columns"),
             (predictions(drop=3), "has 97 rows but needs 100"),
+            (predictions(drop=99), "has 1 row but needs 100"),
             (predictions().replace("p004,", "zzz,"), "don't match test.csv"),
             (predictions(lambda i: -1), "0 or more"),
             (predictions(lambda i: "nan"), "0 or more"),

@@ -12,7 +12,7 @@ from config import haggle
 from rsvp import identity, slack
 from rsvp.models import RSVP
 
-from . import ai, catalog, hackatime, testing
+from . import ai, catalog, hackatime, issues, testing
 from .models import Ship
 from .test_ships import AUTH, DEMO, PNG, TOKEN, make_key, make_ship, predictions, week_around_now
 
@@ -180,6 +180,8 @@ class PressShip(Pressing):
         testing.offline(self, seconds=6 * 3600, commits=(2, 50))
         ship = self.ship()
         self.assertIn({"code": "few_commits", "by": "rule", "hours": "6.0", "commits": 2}, ship.findings)
+        self.assertIn("and 2 commits.", issues.text({"code": "few_commits", "hours": "6.0", "commits": 2}))
+        self.assertIn("and 1 commit.", issues.text({"code": "few_commits", "hours": "2.0", "commits": 1}))
 
     def test_no_time_on_a_first_ship_names_the_project(self):
         testing.offline(self, seconds=0)
