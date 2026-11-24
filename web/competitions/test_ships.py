@@ -238,7 +238,8 @@ class ShipFlow(TestCase):
         self.sign_in()
         with mock.patch.object(haggle, "WEEK_1", week_over()):
             self.client.post("/competitions/hour-detective/submit/", self.form())
-            self.assertContains(self.client.get("/competitions/hour-detective/submit/"), "Closed")
+            self.assertContains(self.client.get("/competitions/hour-detective/submit/"), "Shipping is closed for this week.")
+            self.assertEqual(ships.why_not(self.rsvp, competition()), "Shipping is closed for this week.")  # the tab and the buttons agree
         self.assertFalse(Ship.objects.exists())
 
     # The runner API ----------------------------------------------------------------------------
