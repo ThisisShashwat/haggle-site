@@ -103,6 +103,11 @@ PODIUM_LADDER = (
     (1000, "#2 and #3 win a Raspberry Pi 500, #1 gets 2 tickets", "pi-500.jpg", False),  # draft, hidden
 )
 PODIUM_UNLOCK_HOURS = PODIUM_LADDER[0][0]
+
+# Invites (Shashwat, 2026-11-25): every INVITES_PER_COIN people who sign up through your link (new sign-ups only) and
+# get more than INVITE_MIN_HOURS approved, across all weeks, earn you 1 free coin.
+INVITES_PER_COIN = 3
+INVITE_MIN_HOURS = 2
 PODIUM = (  # in podium order 2, 1, 3: (place, colour, height)
     (2, "bg-hc-cyan text-white", "h-28"),
     (1, "bg-hc-yellow text-hc-black", "h-40"),

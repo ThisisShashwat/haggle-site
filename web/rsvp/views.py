@@ -1,6 +1,7 @@
 from datetime import timedelta
 from functools import wraps
 
+from competitions import invites
 from config import haggle
 from django.contrib import messages
 from django.contrib.auth import login, logout
@@ -136,7 +137,7 @@ def pick_name(request):
 
 
 def settings_page(request):
-    """A signed-in person's settings: their leaderboard name, Hackatime and Slack."""
+    """A signed-in person's settings: their leaderboard name, Hackatime, Slack and their invite link."""
     me = identity.signed_in(request)
     if me is None:
         return _sign_in_first(request)
@@ -144,7 +145,21 @@ def settings_page(request):
     if saved:
         messages.success(request, "Saved.")
         return redirect("settings")
-    return render(request, "rsvp/settings.html", {"nav": "settings", "form": form, "person": me, "slack_way": slack.way_in(me)})
+    joined, counted, coins = invites.progress(me)
+    return render(request, "rsvp/settings.html", {
+        "nav": "settings", "form": form, "person": me, "slack_way": slack.way_in(me),
+        "invite_link": request.build_absolute_uri(reverse("invite", args=[me.ensure_invite_code()])),
+        "invites": {"joined": joined, "counted": counted, "coins": coins, "per_coin": haggle.INVITES_PER_COIN,
+                    "min_hours": haggle.INVITE_MIN_HOURS}})
+
+
+def invite(request, code):
+    """Someone's invite link: remember whose it was until this browser signs in, then go home. It only counts if that
+    sign-in is the person's first ever (_rsvp_signed_in), so people already in haggle never count."""
+    inviter = RSVP.objects.filter(invite_code=code, signed_in_at__isnull=False).first()
+    if inviter and not identity.known(request):
+        request.session["invited_by"] = inviter.pk
+    return redirect("home")
 
 
 @require_POST
@@ -238,6 +253,7 @@ def _rsvp_signed_in(request, person):
     """Attach the Hack Club profile to the RSVP. A returning person keeps their first RSVP. A participant gets a fresh
     session: an admin login left on this browser (a shared or school laptop) must never carry over to them."""
     back = request.session.pop("after_signin", None)
+    inviter = request.session.pop("invited_by", None)
     known = RSVP.objects.filter(hca_id=person["sub"]).first()
     pending = RSVP.objects.filter(pk=request.session.pop("pending_rsvp", None), hca_id__isnull=True).first()
     if pending and pending.email.lower() != (person.get("email") or "").lower():
@@ -255,6 +271,8 @@ def _rsvp_signed_in(request, person):
     pii.write(rsvp, pii.from_claims(person))  # first and last name, birthday, address: encrypted, or not kept without PII_KEY
     rsvp.visitor = rsvp.visitor or browser
     rsvp.signed_in_at = rsvp.signed_in_at or timezone.now()
+    if new and inviter:  # only a first ever sign-in counts as an invite: new sign-ups only (Shashwat, 2026-11-25)
+        rsvp.invited_by = RSVP.objects.filter(pk=inviter, signed_in_at__isnull=False).exclude(pk=rsvp.pk).first()
     rsvp.save()
     tracking.track(request, "auth_done", new=new, has_slack=bool(rsvp.slack_id),
                    verification=rsvp.verification_status, ysws_eligible=bool(rsvp.ysws_eligible))

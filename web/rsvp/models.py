@@ -1,3 +1,5 @@
+import secrets
+
 from django.core.cache import cache
 from django.db import models
 from django.utils import timezone
@@ -85,6 +87,11 @@ class RSVP(models.Model):
     # loop for an account that simply has no address.
     pii_asked_at = models.DateTimeField(null=True, blank=True, help_text="When the Ship tab sent them to Hack Club sign-in for their address and birthday.")
     goal_hours = models.PositiveSmallIntegerField(null=True, blank=True, help_text="Their weekly hours goal on the Ship tab; empty is GOAL_HOURS.")
+    # Invites (docs/03-decisions.md, "Invites"): their link is /i/<invite_code>/, made the first time Settings shows it.
+    # invited_by is set only on a first ever sign-in that came through someone's link, and never changes after.
+    invite_code = models.CharField(max_length=16, unique=True, null=True, blank=True, editable=False)
+    invited_by = models.ForeignKey("self", null=True, blank=True, on_delete=models.SET_NULL, related_name="invitees",
+                                   help_text="Whose invite link they signed up through.")
 
     class Meta:
         verbose_name = "RSVP"
@@ -101,6 +108,13 @@ class RSVP(models.Model):
     def board_name(self):
         """What the leaderboard shows: the name they picked, else their first name. Never the email."""
         return self.display_name or (self.name.split(" ")[0] if self.name else "Anonymous")
+
+    def ensure_invite_code(self):
+        """Their invite code, made and saved the first time it's needed. 48 random bits, so links can't be guessed."""
+        if not self.invite_code:
+            self.invite_code = secrets.token_urlsafe(6)
+            self.save(update_fields=["invite_code"])
+        return self.invite_code
 
 
 def signed_up_count():

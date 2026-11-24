@@ -14,6 +14,7 @@ urlpatterns = [
     path("hackatime/callback/", views.hackatime_callback, name="hackatime_callback"),
     path("name/", views.pick_name, name="pick_name"),
     path("settings/", views.settings_page, name="settings"),
+    path("i/<slug:code>/", views.invite, name="invite"),
     path("goal/", views.set_goal, name="set_goal"),
     path("auth/admin/", views.admin_signin, name="admin_signin"),
     path("auth/logout/", LogoutView.as_view(next_page="/"), name="logout"),

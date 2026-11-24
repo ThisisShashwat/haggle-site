@@ -11,8 +11,9 @@ admin.site.has_permission = is_admin
 class RSVPAdmin(admin.ModelAdmin):
     """The encrypted PII and the Hackatime token are not editable fields, so no page here shows them (rsvp/pii.py)."""
 
-    list_display = ("name", "email", "slack_id", "created", "signed_in_at", "slack_joined_at")
+    list_display = ("name", "email", "slack_id", "created", "signed_in_at", "slack_joined_at", "invited_by")
     search_fields = ("name", "email", "hca_email", "slack_id", "hca_id")
+    raw_id_fields = ("invited_by",)
 
 
 @admin.register(Visitor)
