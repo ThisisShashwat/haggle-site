@@ -1,4 +1,5 @@
 import json
+from datetime import timedelta
 from unittest import mock
 
 from cryptography.fernet import Fernet
@@ -314,6 +315,22 @@ class Dashboard(TestCase):
         self.assertContains(self.client.get(f"/admin/visitors/{visitor.id}/"), "pageview")
         self.client.post("/t/", json.dumps({"name": "pageview", "path": "/"}), content_type="text/plain")
         self.assertEqual(Event.objects.count(), 6)  # admins are never tracked
+
+    def test_metrics_read_only_the_newest_events_and_say_so(self):
+        """A page holds at most MAX_EVENTS events in memory (more OOM-killed the site), and says where its numbers start."""
+        visitor = Visitor.objects.create(id="v1")
+        now = timezone.now()
+        for minutes in (30, 20, 10):
+            Event.objects.create(visitor=visitor, session=f"s{minutes}", name="pageview", path="/", data={"pv": f"p{minutes}"},
+                                 created=now - timedelta(minutes=minutes))
+        self.sign_in_admin(ADMIN)
+        with mock.patch.object(dashboard, "MAX_EVENTS", 2):
+            data = dashboard.Data(30)
+            self.assertEqual([e["session"] for e in data.events], ["s20", "s10"])
+            self.assertEqual(data.capped_from, now - timedelta(minutes=20))
+            self.assertEqual(data.starts, {"v1": [now - timedelta(minutes=m) for m in (30, 20, 10)]})  # all time
+            self.assertContains(self.client.get("/admin/metrics/"), "more than one page can hold")
+        self.assertNotContains(self.client.get("/admin/metrics/"), "more than one page can hold")
 
 
 class ClientIp(TestCase):

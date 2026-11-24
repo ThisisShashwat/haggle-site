@@ -1,17 +1,23 @@
 """Numbers for the admin metrics, computed from the Event, Visitor and RSVP tables, one sub-tab (VIEWS) at a time.
-Everything is aggregated in Python, which is fine up to a few hundred thousand events."""
+The events are aggregated in Python, about 1.5 KiB of memory each, so one page reads at most MAX_EVENTS of them and
+each worker builds one page at a time. Without those limits a 30-day page OOM-killed the site (2026-11-24)."""
 
+import threading
 from collections import Counter, defaultdict
 from datetime import timedelta
 from functools import cached_property
 from statistics import mean, median
 from zoneinfo import ZoneInfo
 
-from django.db.models import Q
+from django.db.models import Min, Q
 from django.utils import timezone
 
 from .models import RSVP, Event, Visitor
 
+# About 90 MiB per page. The web container has 768 MiB for 3 workers that idle near 350 MiB together, and a worker
+# keeps most of a page's memory after it, so three workers that each built one page still fit.
+MAX_EVENTS = 60_000
+_building = threading.Lock()  # one page at a time per worker, so a worker's threads never add their pages up
 RANGES = {"1": "24 hours", "7": "7 days", "30": "30 days", "0": "All time"}
 VIEWS = {  # the sub-tabs of the metrics page, in order
     "overview": "Overview", "traffic": "Traffic", "journeys": "Journeys", "sources": "Sources", "activity": "Activity",
@@ -92,13 +98,18 @@ class Data:
     def __init__(self, days):
         self.now = timezone.now()
         self.since = self.now - timedelta(days=days) if days else None
+        self.capped_from = None  # when the events start, if the range held more than MAX_EVENTS
 
     @cached_property
     def events(self):
-        events = Event.objects.order_by("created")
+        """The newest MAX_EVENTS events in the range, oldest first."""
+        events = Event.objects.order_by("-created")
         if self.since:
             events = events.filter(created__gte=self.since)
-        return list(events.values("visitor_id", "session", "name", "path", "created", "data"))
+        events = list(events.values("visitor_id", "session", "name", "path", "created", "data")[:MAX_EVENTS])[::-1]
+        if len(events) == MAX_EVENTS:
+            self.capped_from = events[0]["created"]
+        return events
 
     @cached_property
     def visitors(self):
@@ -107,10 +118,10 @@ class Data:
     @cached_property
     def starts(self):
         """Session starts across all time, so "coming back" counts visits before the chosen range too."""
-        starts = defaultdict(dict)
-        for row in Event.objects.filter(visitor__in=self.visitors).values("visitor_id", "session", "created").order_by("created"):
-            starts[row["visitor_id"]].setdefault(row["session"], row["created"])
-        return {v: sorted(s.values()) for v, s in starts.items()}
+        starts = defaultdict(list)
+        for row in _session_starts(Event.objects.filter(visitor__in=self.visitors), "visitor_id"):
+            starts[row["visitor_id"]].append(row["start"])
+        return {v: sorted(s) for v, s in starts.items()}
 
     @cached_property
     def views(self):
@@ -140,15 +151,21 @@ def _pages(events):
     return views
 
 
+def _session_starts(events, *fields):
+    """One row per session of these events: the fields, the session and when it started. The database does the
+    grouping, so memory follows the number of sessions, not events."""
+    return events.values(*fields, "session").annotate(start=Min("created")).order_by()
+
+
 def _people():
     """Every RSVP, plus each person's session starts and browsers across all time. Signed-in people are
     keyed by Hack Club id (every browser they signed in on); the rest by the browser they RSVP'd from."""
     rsvps = list(RSVP.objects.select_related("visitor").order_by("-created"))
     linked = Q(visitor__hca_id__in={r.hca_id for r in rsvps if r.hca_id}) | Q(visitor__in={r.visitor_id for r in rsvps if r.visitor_id})
     starts, browsers = defaultdict(dict), defaultdict(set)
-    for row in Event.objects.filter(linked).values("visitor_id", "visitor__hca_id", "session", "created").order_by("created"):
+    for row in _session_starts(Event.objects.filter(linked), "visitor_id", "visitor__hca_id"):
         key = row["visitor__hca_id"] or row["visitor_id"]
-        starts[key].setdefault(row["session"], row["created"])
+        starts[key][row["session"]] = min(row["start"], starts[key].get(row["session"], row["start"]))
         browsers[key].add(row["visitor_id"])
     return rsvps, {k: sorted(v.values()) for k, v in starts.items()}, browsers
 
@@ -614,8 +631,11 @@ PANELS = {
 
 def build(days, view):
     """The numbers for one sub-tab of the metrics page, over the last `days` days (0 for all time)."""
-    page = PANELS[view](Data(days))
+    data = Data(days)
+    with _building:
+        page = PANELS[view](data)
     charts = page.setdefault("charts", [])
     for i, chart in enumerate(charts):
         chart["id"] = i
-    return {"days": str(days), "ranges": RANGES, "range_label": RANGES[str(days)], **page}
+    return {"days": str(days), "ranges": RANGES, "range_label": RANGES[str(days)], "capped_from": data.capped_from,
+            "max_events": MAX_EVENTS, **page}
