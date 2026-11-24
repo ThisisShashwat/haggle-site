@@ -27,9 +27,10 @@ class ShipForm(forms.Form):
     say whose Hackatime projects may be picked."""
 
     repo_url = forms.URLField(max_length=200, assume_scheme="https")
-    description = forms.CharField(widget=forms.Textarea(attrs={"rows": 4}), min_length=20, max_length=2000)
+    description = forms.CharField(widget=forms.Textarea(attrs={"rows": 4}), min_length=20, max_length=2000,
+                                  error_messages={"min_length": "Say what your model does, in at least 20 characters."})
     screenshot = forms.FileField(required=False)
-    hackatime_project = forms.CharField(max_length=300)
+    hackatime_project = forms.CharField(max_length=300, error_messages={"required": "Pick at least one Hackatime project."})
     lapse = forms.CharField(widget=forms.Textarea(attrs={"rows": 2}), max_length=2000, required=False)
     changes = forms.CharField(widget=forms.Textarea(attrs={"rows": 3}), max_length=2000, required=False)
 

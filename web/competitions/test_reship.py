@@ -100,7 +100,7 @@ class Reship(Pressing):
 
     def test_an_edited_field_is_still_checked_and_stays_open(self):
         page = self.again(description="too short").content.decode()
-        self.assertIn("Ensure this value has at least 20 characters", page)
+        self.assertIn("Say what your model does, in at least 20 characters.", page)
         self.assertIn(">too short</textarea>", page)
         self.assertEqual(page.count("data-edit>Edit</button>"), 3)
         self.assertIn("Paste the link to your public GitHub repo", self.again(repo_url="https://gitlab.com/ada/model").content.decode())

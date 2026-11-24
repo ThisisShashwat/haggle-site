@@ -549,6 +549,8 @@ class ReviewFixes(Pressing):
         ship = self.ship(hackatime_project="haggle, school-site,  Haggle ,")
         self.assertEqual(ship.hackatime_project, "haggle, school-site")
         self.assertContains(self.client.post(URL, self.form(hackatime_project=" , ")), "Pick at least one Hackatime project.")
+        self.assertContains(self.client.post(URL, self.form(hackatime_project="")), "Pick at least one Hackatime project.")
+        self.assertNotContains(self.client.post(URL, self.form(hackatime_project="")), "This field is required.")
 
     def test_each_hackatime_project_counts_from_its_own_last_ship_or_the_week_s_start(self):
         fakes = testing.offline(self, seconds=3600)
