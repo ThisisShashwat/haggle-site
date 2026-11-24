@@ -494,9 +494,9 @@ class ReviewFixes(Pressing):
         first = self.ship(hackatime_project="haggle")
         Ship.objects.filter(pk=first.pk).update(status=Ship.SCORED)
         fakes["snapshot"].return_value = testing.snapshot(commit="b" * 40)
-        second = self.ship(hackatime_project="Haggle, school-site")
+        second = self.ship(hackatime_project="Haggle, school-site")  # kept as Hackatime spells it, "haggle"
         windows = {call.args[3][0]: call.args[1] for call in fakes["stats"].call_args_list[1:]}
-        self.assertEqual(windows, {"Haggle": Ship.objects.get(pk=first.pk).created, "school-site": catalog.get("hour-detective").opens_at})
+        self.assertEqual(windows, {"haggle": Ship.objects.get(pk=first.pk).created, "school-site": catalog.get("hour-detective").opens_at})
         self.assertEqual(second.hackatime_seconds, 2 * 3600)  # one fake hour per project, added up
 
     def test_a_draft_screenshot_is_private(self):

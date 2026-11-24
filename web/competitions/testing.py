@@ -4,6 +4,8 @@ Not a test module itself (the name doesn't start with test)."""
 from datetime import datetime, timezone
 from unittest import mock
 
+from django.core.cache import cache
+
 from . import github, hackatime, lapse
 
 COMMIT, ROOT = "a" * 40, "b" * 40
@@ -30,14 +32,21 @@ def snapshot(**changes):
     return github.Snapshot(**(values | changes))
 
 
-def offline(test, snap=None, seconds=3 * 3600, hackatime_status="ok", trust="green", commits=(4, 120), timelapses=()):
-    """Patch every outside call for one test. Returns the mocks by name, so a test can change them."""
+PROJECTS = ("hour-detective", "haggle", "school-site", "site")  # the Hackatime projects a fake person has this week
+
+
+def offline(test, snap=None, seconds=3 * 3600, hackatime_status="ok", trust="green", commits=(4, 120), timelapse=None,
+            projects=PROJECTS):
+    """Patch every outside call for one test, and forget cached answers. Returns the mocks by name, so a test can
+    change them. Lapse is down unless `timelapse` is given (every link gets that answer)."""
+    cache.clear()
     fakes = {
         "snapshot": mock.patch.object(github, "snapshot", return_value=snap or snapshot()),
         "compare": mock.patch.object(github, "compare", return_value=commits),
         "commits_since": mock.patch.object(github, "commits_since", return_value=commits[0]),
         "stats": mock.patch.object(hackatime, "stats", return_value=hackatime.Stats(hackatime_status, seconds, trust)),
-        "timelapse": mock.patch.object(lapse, "timelapse", side_effect=list(timelapses) or None),
+        "projects": mock.patch.object(hackatime, "projects", return_value=[(name, 3600.0) for name in projects]),
+        "timelapse": mock.patch.object(lapse, "timelapse", return_value=timelapse or lapse.Timelapse("unavailable")),
     }
     started = {name: patch.start() for name, patch in fakes.items()}
     for patch in fakes.values():
