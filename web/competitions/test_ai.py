@@ -10,7 +10,7 @@ from django.test import SimpleTestCase, override_settings
 
 from config import haggle
 
-from . import ai, catalog, preflight
+from . import ai, catalog, issues, preflight
 
 WEEK = catalog.get("hour-detective")
 PREDICT = "import pandas as pd\nmodel = load()\npd.DataFrame().to_csv('predictions.csv')\n"
@@ -57,6 +57,14 @@ class Review(SimpleTestCase):
         with mock.patch.object(ai.requests, "post", return_value=_answer(answer)):
             _, found = _review()
         self.assertEqual(found, [{"code": "suspicious_code", "by": "ai", "file": "predict.py", "line": 2, "kind": "mining", "certain": True}])
+
+    def test_a_code_only_rules_find_is_never_asked_or_kept(self):
+        with mock.patch.object(ai.requests, "post", return_value=_answer([_item("fixed_path")])) as post:
+            self.assertEqual(_review(), ("ok", []))
+        self.assertNotIn("fixed_path", post.call_args.kwargs["json"]["messages"][0]["content"])
+        self.assertNotIn("fixed_path", ai.GUIDE)
+        self.assertLessEqual(ai.PREDICT_ONLY, set(issues.AI_REVIEW_CODES) | set(issues.AI_EXPLAIN_CODES))
+
 
     def test_one_finding_per_code(self):
         with mock.patch.object(ai.requests, "post", return_value=_answer([_item("not_a_model"), _item("not_a_model", line=1)])):

@@ -50,14 +50,13 @@ GUIDE = {
     "crash_missing_file": "the crash is a file predict.py opens that isn't there",
     "crash_missing_column": "the crash is a column predict.py uses that test.csv lacks",
     "crash_missing_module": "the crash is an import of a package that isn't installed",
-    "fixed_path": "predict.py uses a path from the author's own machine, Colab or Kaggle",
     "pip_no_package": "pip says a package doesn't exist under that name",
     "pip_no_version": "pip can't find the pinned version",
     "pip_build_failed": "pip failed building a package from source",
     "pip_conflict": "pip says two requirements conflict",
 }
 PREDICT_ONLY = {"wrong_output", "label_features", "log_not_reversed", "unseen_categories", "missing_values",
-                "trains_in_predict", "not_a_model", "crash_missing_file", "crash_missing_column", "crash_missing_module", "fixed_path"}
+                "trains_in_predict", "not_a_model", "crash_missing_file", "crash_missing_column", "crash_missing_module"}
 DESCRIPTION_CODES = {"description_unrelated"}
 SCREENSHOT_CODES = {"screenshot_unrelated", "screenshot_private"}
 PIP_CODES = {"pip_no_package", "pip_no_version", "pip_build_failed", "pip_conflict"}
