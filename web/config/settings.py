@@ -67,6 +67,7 @@ TEMPLATES = [
                 "rsvp.context_processors.admin",
                 "rsvp.context_processors.links",
                 "rsvp.context_processors.signed_in",
+                "competitions.context_processors.open_week",
             ],
             "builtins": [
                 "django.templatetags.static",

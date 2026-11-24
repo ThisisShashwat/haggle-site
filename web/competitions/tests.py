@@ -1,6 +1,11 @@
+from unittest import mock
+
 from django.core.cache import cache
 from django.test import TestCase
 
+from config import haggle
+
+from .test_ships import week_around_now, week_over
 from .views import _coins
 
 
@@ -105,3 +110,36 @@ class Seo(TestCase):
         for path in ("/", "/prizes/", "/shop/", "/guides/", "/competitions/", "/competitions/hour-detective/"):
             self.assertIn(f"<loc>https://haggle.hackclub.com{path}</loc>", xml)
         self.assertNotIn("/admin/", xml)
+
+
+class SidebarShipButton(TestCase):
+    """A primary Ship button at the top of the sidebar, which is also the phone's menu drawer, linking to the open
+    week's Ship tab; nothing when no week is open."""
+
+    SHIP = '<a href="/competitions/hour-detective/submit/" class="btn btn-primary'
+
+    def setUp(self):
+        cache.clear()
+
+    def drawer(self, url="/"):
+        """The drawer's markup: the one place the sidebar is included."""
+        page = self.client.get(url).content.decode()
+        return page[page.index('<div class="drawer-side'):]
+
+    def test_it_is_in_the_drawer_on_every_page_while_a_week_is_open(self):
+        with mock.patch.object(haggle, "WEEK_1", week_around_now()):
+            for url in ("/", "/prizes/", "/competitions/hour-detective/data/", "/guides/first-ship/"):
+                with self.subTest(url):
+                    drawer = self.drawer(url)
+                    self.assertIn(self.SHIP, drawer)
+                    self.assertLess(drawer.index(self.SHIP), drawer.index('href="/competitions/"'))  # above the menu
+
+    def test_signed_out_visitors_get_it_too(self):
+        with mock.patch.object(haggle, "WEEK_1", week_around_now()):
+            drawer = self.drawer()
+        self.assertRegex(drawer, r'(?s)data-track="ship-sidebar"><svg.*?</svg> Ship</a>')
+
+    def test_no_button_when_no_week_is_open(self):
+        for label, patches in (("over", {"WEEK_1": week_over()}), ("not launched", {"LAUNCHED": False})):
+            with self.subTest(label), mock.patch.multiple(haggle, **patches):
+                self.assertNotIn("/submit/", self.drawer())
