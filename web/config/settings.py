@@ -46,6 +46,7 @@ MIDDLEWARE = [
     "rsvp.middleware.visitor_cookies",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "django_ratelimit.middleware.RatelimitMiddleware",
 ]
 
 if DEBUG:
@@ -115,6 +116,7 @@ ASSUME_HTTPS = not DEBUG and os.environ.get("DJANGO_ASSUME_HTTPS", "1") == "1"
 # so a missing header or a comma-separated list falls back safely instead of crashing django-ratelimit.
 RATELIMIT_IP_HEADER = os.environ.get("RATELIMIT_IP_META_KEY") or None
 RATELIMIT_IP_META_KEY = "rsvp.middleware.client_ip" if RATELIMIT_IP_HEADER else None
+RATELIMIT_VIEW = "rsvp.views.too_many_tries"  # what a blocked request sees (the middleware above calls it)
 
 TAILWIND_CLI_USE_DAISY_UI = True
 TAILWIND_CLI_VERSION = "2.10.34"  # tailwind-cli-extra: Tailwind 4.3.3 + daisyUI 5.7.50

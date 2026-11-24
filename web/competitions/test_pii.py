@@ -104,7 +104,7 @@ class Export(Week):
 
     def test_downloads_are_rate_limited_per_staff_account(self):
         codes = [self.staff.post(EXPORT).status_code for _ in range(21)]
-        self.assertEqual(codes, [200] * 20 + [403])
+        self.assertEqual(codes, [200] * 20 + [429])
 
 
 @override_settings(PII_KEYS=[KEY], HCA_PII_SCOPES=False)

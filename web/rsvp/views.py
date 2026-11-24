@@ -42,6 +42,11 @@ def admin_only(view):
     return wrapped
 
 
+def too_many_tries(request, exception):
+    """The page for a request django-ratelimit blocked (RATELIMIT_VIEW)."""
+    return render(request, "429.html", status=429)
+
+
 @csrf_exempt
 @require_POST
 @ratelimit(key="ip", rate=haggle.RATE_LIMITS["tracker"], block=True)

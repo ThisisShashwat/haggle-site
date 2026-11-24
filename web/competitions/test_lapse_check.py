@@ -41,7 +41,7 @@ class LapseCheck(Pressing):
 
     def test_it_is_rate_limited_per_person(self):
         codes = [self.check("mine").status_code for _ in range(61)]
-        self.assertEqual((codes.count(200), codes[-1]), (60, 403))
+        self.assertEqual((codes.count(200), codes[-1]), (60, 429))
 
     def test_ship_refuses_a_link_lapse_cannot_find_and_names_it(self):
         page = self.client.post(URL, self.form(lapse=f"{LINK.format('mine')}\n{LINK.format('gone')}"))
