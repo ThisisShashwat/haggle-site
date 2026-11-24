@@ -1,6 +1,7 @@
 """Ships end to end, without Docker: the form, the queue, the runner API, scoring, boards and the playable page."""
 
 import csv
+import dataclasses
 import gzip
 import io
 import json
@@ -295,6 +296,15 @@ class ShipFlow(TestCase):
         self.assertNotContains(page, "secret row 1")  # predict.py's output is staff only
         self.assertContains(page, f"{ship.public_score:.4f}")
         self.assertNotContains(page, f"{ship.private_score:.4f}")  # the final score waits for the close
+        self.assertContains(page, "Lower is better.")
+
+    def test_the_ship_page_follows_the_metric_direction(self):
+        ship = make_ship(self.rsvp, status=Ship.SCORED, public_score=0.8)
+        higher = dataclasses.replace(competition(), metric=catalog.Metric("Accuracy", True, 0.5, 0.9))
+        with mock.patch.object(catalog, "get", return_value=higher):
+            page = self.client.get(f"/ships/{ship.pk}/")
+        self.assertContains(page, "Higher is better.")
+        self.assertNotContains(page, "Lower is better.")
 
     def test_bad_predictions_fail_with_a_reason(self):
         make_key()

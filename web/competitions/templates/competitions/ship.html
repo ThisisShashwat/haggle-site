@@ -45,7 +45,7 @@
     <p class="text-xs font-bold uppercase text-base-content/50">Final {{ competition.metric.name }}</p>
     <p class="text-2xl font-bold tabular-nums">{% if final %}{{ ship.private_score|floatformat:4 }}{% else %}<span class="text-base-content/40">after {{ competition.closes_at|date:"M j" }}</span>{% endif %}</p>
   </div>
-  <p class="self-center text-sm text-base-content/60">Lower is better. Guessing the same number for everything scores about {{ competition.metric.baseline }}.</p>
+  <p class="self-center text-sm text-base-content/60">{% if competition.metric.higher_is_better %}Higher{% else %}Lower{% endif %} is better. Guessing the same number for everything scores about {{ competition.metric.baseline }}.</p>
 </div>
 {% if owner %}
 <div class="mt-4 flex max-w-2xl flex-wrap items-center gap-2 rounded-box bg-base-200 p-3 text-sm">
