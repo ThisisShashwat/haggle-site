@@ -1,6 +1,7 @@
 """Pressing Ship: the draft, the checks, Ship anyway, Check again, holds, and the Slack messages around a run."""
 
 import json
+import re
 from unittest import mock
 
 from django.core.cache import cache
@@ -294,7 +295,7 @@ class GoalBar(Pressing):
 
     def test_the_goal_buttons_hide_behind_an_edit_button_until_it_is_opened(self):
         page = self.page()
-        self.assertRegex(page, r'(?s)<details class="group">\s*<summary[^>]*>.*?Edit.*?</summary>\s*<form method="post" action="/goal/"')  # closed: no `open`
+        self.assertRegex(page, r'(?s)<details class="group">\s*<summary[^>]*>.*?Edit.*?</summary>.*?<form method="post" action="/goal/".*?</details>')  # closed: no `open`
         self.assertIn(self.TOTAL.format("0", 10), page)  # still 10 h until they pick one, and the total shows without opening
         self.assertEqual(page.count('name="hours"'), 4)  # the 5, 10, 20 and 30 h buttons are in the page, inside the closed details
         self.assertNotIn("<details open", page)
@@ -312,10 +313,18 @@ class GoalBar(Pressing):
         self.assertIn('value="20" class="btn btn-sm btn-primary" aria-pressed="true"', page)
         self.assertIn("left: 10.0%", page)
 
-    def test_a_typed_goal_wins_over_the_button_enter_presses(self):
-        self.client.post("/goal/", {"hours": "5", "custom": "15", "next": URL})
+    def test_a_typed_goal_then_a_button_each_take_effect(self):
+        """The buttons and the Other box are separate forms: with a typed 15 showing in the box, pressing 20 h must
+        give 20 (it kept 15 when the box went along with the buttons)."""
+        self.client.post("/goal/", {"custom": "15", "next": URL})
         self.assertEqual(RSVP.objects.get(pk=self.rsvp.pk).goal, 15)
-        self.assertIn('placeholder="Other" aria-label="Your own goal in hours" value="15"', self.page())
+        page = self.page()
+        self.assertIn('placeholder="Other" aria-label="Your own goal in hours" required value="15"', page)
+        buttons_form = re.search(r'<form[^>]*class="contents">(.*?)</form>', page, re.S)[1]
+        self.assertIn('name="hours"', buttons_form)
+        self.assertNotIn('name="custom"', buttons_form)
+        self.client.post("/goal/", {"hours": "20", "next": URL})
+        self.assertEqual(RSVP.objects.get(pk=self.rsvp.pk).goal, 20)
 
     def test_a_goal_at_or_under_the_minimum_or_over_the_top_is_refused(self):
         for bad in ("2", "0", "-5", "101", "abc", "", "7.5"):

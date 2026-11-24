@@ -16,7 +16,7 @@
 {% if ship.status == "draft" and not ship.checked_at %}
 <section class="mt-6 max-w-3xl">
   <h2 class="text-xl font-bold">We haven't finished checking your repo</h2>
-  <form method="post" action="{% url 'ship_check' ship.pk %}" class="mt-4">{% csrf_token %}<button class="btn btn-primary">Check again</button></form>
+  <form method="post" action="{% url 'ship_check' ship.pk %}" class="mt-4">{% csrf_token %}<button class="btn btn-primary" data-busy="Checking your repo">Check again</button></form>
 </section>
 
 {% elif ship.status == "draft" %}
@@ -28,8 +28,8 @@
   </p>
   <c-checklist :items="checklist" />
   <div class="mt-6 flex flex-wrap gap-3">
-    {% if not blocked %}<form method="post" action="{% url 'ship_go' ship.pk %}">{% csrf_token %}<button class="btn btn-primary">{% icon "cloud-upload" "size-5" %} {% if checklist %}Ship anyway{% else %}Ship it{% endif %}</button></form>{% endif %}
-    <form method="post" action="{% url 'ship_check' ship.pk %}">{% csrf_token %}<button class="btn">Check again</button></form>
+    {% if not blocked %}<form method="post" action="{% url 'ship_go' ship.pk %}">{% csrf_token %}<button class="btn btn-primary" data-busy="Shipping">{% icon "cloud-upload" "size-5" %} {% if checklist %}Ship anyway{% else %}Ship it{% endif %}</button></form>{% endif %}
+    <form method="post" action="{% url 'ship_check' ship.pk %}">{% csrf_token %}<button class="btn" data-busy="Checking your repo">Check again</button></form>
     <a href="{% url 'submit' competition.slug %}" class="btn btn-ghost">Change the form</a>
   </div>
   <p class="mt-3 text-sm text-base-content/60">Pushed a fix? Check again reads your repo's newest commit. Checking doesn't use up your ships; shipping does.</p>

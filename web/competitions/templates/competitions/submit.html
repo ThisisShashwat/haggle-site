@@ -104,7 +104,7 @@
       {% endif %}
     </fieldset>
     <div class="mt-8 flex flex-wrap items-center gap-4">
-      <button type="submit" class="btn btn-primary btn-lg" {% if blocked %}disabled{% endif %}>{% icon "cloud-upload" "size-5" %} Ship</button>
+      <button type="submit" class="btn btn-primary btn-lg" data-busy="Checking your repo" {% if blocked %}disabled{% endif %}>{% icon "cloud-upload" "size-5" %} Ship</button>
       <p class="text-sm text-base-content/60">{% if me and left_today is not None %}{{ left_today }} of {{ daily_limit }} ships left today. {% else %}{{ daily_limit }} ships a day. {% endif %}Scored in a few minutes.</p>
       <p class="w-full text-sm text-base-content/60">Ship as often as you like, up to {{ daily_limit }} a day. Once the week closes and every ship is in, a person reviews your projects and you get coins for the hours they approve.</p>
     </div>

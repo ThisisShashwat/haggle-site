@@ -7,17 +7,24 @@
       <span class="btn btn-sm btn-soft"><span class="group-open:hidden">Edit</span><span class="hidden group-open:inline">Close</span></span>
       {% if goal.hit %}<span class="ml-auto font-bold text-success">Goal hit. Raise it?</span>{% endif %}
     </summary>
-    <form method="post" action="{% url 'set_goal' %}" class="mt-3 flex flex-wrap items-center gap-2">
-      {% csrf_token %}
-      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+    {# Two forms, so a button sends only its hours and the Other box (and Enter in it) only the typed number. #}
+    <div class="mt-3 flex flex-wrap items-center gap-2">
       <span class="mr-1 text-sm font-bold">Your goal</span>
-      {% for h in goal.choices %}<button name="hours" value="{{ h }}" class="btn btn-sm {% if h == goal.goal %}btn-primary{% else %}btn-soft{% endif %}"{% if h == goal.goal %} aria-pressed="true"{% endif %}>{{ h }} h</button>{% endfor %}
-      <label class="input input-sm w-28 {% if goal.goal not in goal.choices %}input-primary{% endif %}">
-        <input type="number" name="custom" min="{{ goal.lowest }}" max="{{ goal.highest }}" step="1" placeholder="Other" aria-label="Your own goal in hours" {% if goal.goal not in goal.choices %}value="{{ goal.goal }}"{% endif %}>
-        <span class="text-base-content/50">h</span>
-      </label>
-      <button class="btn btn-sm btn-ghost">Set</button>
-    </form>
+      <form method="post" action="{% url 'set_goal' %}" class="contents">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        {% for h in goal.choices %}<button name="hours" value="{{ h }}" class="btn btn-sm {% if h == goal.goal %}btn-primary{% else %}btn-soft{% endif %}"{% if h == goal.goal %} aria-pressed="true"{% endif %}>{{ h }} h</button>{% endfor %}
+      </form>
+      <form method="post" action="{% url 'set_goal' %}" class="flex items-center gap-2">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <label class="input input-sm w-28 {% if goal.goal not in goal.choices %}input-primary{% endif %}">
+          <input type="number" name="custom" min="{{ goal.lowest }}" max="{{ goal.highest }}" step="1" placeholder="Other" aria-label="Your own goal in hours" required {% if goal.goal not in goal.choices %}value="{{ goal.goal }}"{% endif %}>
+          <span class="text-base-content/50">h</span>
+        </label>
+        <button class="btn btn-sm btn-ghost">Set</button>
+      </form>
+    </div>
   </details>
   <div class="relative mt-4 pb-6">
     <div class="h-5 overflow-hidden rounded-full bg-base-300" role="progressbar" aria-label="Hours shipped this week" aria-valuemin="0" aria-valuemax="{{ goal.goal }}" aria-valuenow="{{ goal.hours }}">
