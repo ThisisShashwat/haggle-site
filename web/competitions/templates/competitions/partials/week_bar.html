@@ -6,5 +6,5 @@
     {% for w in weeks %}<a href="?week={{ w.slug }}" class="btn join-item btn-sm {% if w == competition %}btn-primary{% endif %}">{{ w.round_label }}</a>{% endfor %}
   </div>
   {% endif %}
-  {% if export %}<form method="post" action="{% url 'reviews_export' %}?week={{ competition.slug }}">{% csrf_token %}<button class="btn btn-ghost btn-sm" title="Holds names, birthdays and addresses. Each download is logged and told to the staff channel.">{% icon "download" "size-4" %} Approved projects (CSV)</button></form>{% endif %}
+  {% if export %}<form method="post" action="{% url 'reviews_export' %}?week={{ competition.slug }}">{% csrf_token %}<button class="btn btn-ghost btn-sm" title="Approved projects for Hack Club HQ: names, emails, Slack ids and the projects. Never birthdays or addresses.">{% icon "download" "size-4" %} Approved projects (CSV)</button></form>{% endif %}
 </section>
