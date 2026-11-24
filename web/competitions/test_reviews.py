@@ -17,7 +17,7 @@ from config import haggle
 from rsvp import dashboard
 from rsvp.models import RSVP
 
-from . import catalog, issues, leaderboard, projects, reviews, ships, staff_ships, ysws
+from . import catalog, issues, leaderboard, projects, reviews, ships, staff_ships, telescreen, ysws
 from .models import Ship, WeekReview
 from .test_ships import PNG, week_around_now
 
@@ -871,6 +871,56 @@ class ShipNumbers(Pages):
         self.story()
         html = self.html(f"/admin/reviews/projects/?week={SLUG}")
         self.assertIn(f"""Ship <a href="/ships/{self.a3.pk}/" class="link font-bold">#3</a> hasn't run""", html)
+
+
+LAPSE = "https://lapse.hackclub.com/timelapse/"
+TELESCREEN = "https://telescreen.hackclub.com/workbench/"
+
+
+class Telescreen(Pages):
+    """Staff open a person's Hackatime account and each Lapse timelapse of their ships in Telescreen, in a new tab."""
+
+    def test_the_links_are_built_from_the_ids_and_escaped(self):
+        self.assertEqual(telescreen.hackatime("4242"), f"{TELESCREEN}hackatime/overview?u=4242")
+        self.assertEqual(telescreen.timelapse("4242", "Ab_-9"), f"{TELESCREEN}lapse?u=4242&t=Ab_-9")
+        self.assertEqual(telescreen.hackatime('1&x="<b>'), f"{TELESCREEN}hackatime/overview?u=1%26x%3D%22%3Cb%3E")
+        self.assertEqual((telescreen.hackatime(None), telescreen.timelapse("", "Ab")), ("", ""))
+
+    def test_the_person_page_has_their_hackatime_and_each_timelapse_once(self):
+        RSVP.objects.filter(pk=self.ada.pk).update(hackatime_id="4242")
+        ship(self.ada, 0, lapse=f"{LAPSE}one\n{LAPSE}two?share=1#t")
+        ship(self.ada, 5, lapse=f"{LAPSE}two\n{LAPSE}three")
+        ship(self.bo, 0, lapse=f"{LAPSE}bos")
+        html = self.html(self.page_url)
+        self.assertIn(f'<a href="{TELESCREEN}hackatime/overview?u=4242" target="_blank" rel="noopener noreferrer" class="btn btn-xs">Telescreen</a>', html)
+        self.assertIn("3 timelapses on their ships", html)
+        for found in ("one", "two", "three"):
+            self.assertEqual(html.count(f'href="{LAPSE}{found}"'), 1, found)
+            self.assertIn(f'href="{TELESCREEN}lapse?u=4242&amp;t={found}" target="_blank"', html)
+        self.assertLess(html.index(f"{LAPSE}one"), html.index(f"{LAPSE}two"))
+        self.assertIn("ships #1, #2", html)  # "two" was on both ships
+        self.assertNotIn("share=1", html)
+        self.assertNotIn("bos", html)
+
+    def test_without_hackatime_the_lapse_links_stay_and_telescreen_goes(self):
+        ship(self.ada, lapse=f"{LAPSE}one")
+        html = self.html(self.page_url)
+        self.assertIn("Hackatime: not connected", html)
+        self.assertIn(f'href="{LAPSE}one"', html)
+        self.assertNotIn("telescreen", html)
+
+    def test_no_timelapses_says_so(self):
+        ship(self.ada)
+        self.assertIn("no timelapses on their ships", self.html(self.page_url))
+
+    def test_the_queue_projects_and_ships_tabs_link_each_person_with_hackatime(self):
+        RSVP.objects.filter(pk=self.ada.pk).update(hackatime_id="4242")
+        ship(self.ada)
+        ship(self.bo)
+        for url in (self.queue_url, f"/admin/reviews/projects/?week={SLUG}", "/admin/ships/"):
+            html = self.html(url)
+            self.assertEqual(html.count(f'href="{TELESCREEN}hackatime/overview?u=4242"'), 1, url)
+            self.assertEqual(html.count(TELESCREEN), 1, url)  # Bo has no Hackatime id
 
 
 class Cleanup(TestCase):

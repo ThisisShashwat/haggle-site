@@ -16,7 +16,7 @@ from config import haggle
 from rsvp.models import RSVP
 from rsvp.views import _back_to, admin_only
 
-from . import catalog, issues, notify, projects, reviews, ysws
+from . import catalog, issues, lapse, notify, projects, reviews, telescreen, ysws
 from .models import Ship, WeekReview, hours_text
 
 
@@ -62,7 +62,7 @@ def review(request, rsvp_id, slug):
     return render(request, "competitions/review.html", {
         **_shell(competition, None), "rsvp": rsvp, "saved": saved, "form": form,
         "inputs": [(project, form["hours"].get(project.key, "")) for project in mine], "most": reviews.week_hours(competition),
-        "totals": _totals(mine), "projects": [_shown(project, competition, names) for project in mine],
+        "totals": _totals(mine), "projects": [_shown(project, competition, names) for project in mine], "lapses": _lapses(rsvp, mine),
     })
 
 
@@ -166,6 +166,17 @@ def _posted(post):
 def _totals(mine):
     return {"projects": len(mine), "ships": sum(len(p.rows) for p in mine), "commits": sum(p.commits for p in mine),
             "hours": sum((p.hours for p in mine), Decimal(0))}
+
+
+def _lapses(rsvp, mine):
+    """Every Lapse timelapse on the person's ships this week, once each, in the order they first shipped it, with the
+    ship numbers that listed it. Both links are rebuilt from the timelapse id, never copied from what was typed."""
+    found = {}
+    for ship in sorted((row.ship for project in mine for row in project.rows), key=lambda s: (s.created, s.pk)):
+        for timelapse_id in filter(None, map(lapse.parse, ship.lapse.split())):
+            found.setdefault(timelapse_id, []).append(ship.number)
+    return [{"id": found_id, "lapse": lapse.link(found_id), "telescreen": telescreen.timelapse(rsvp.hackatime_id, found_id), "ships": numbers}
+            for found_id, numbers in found.items()]
 
 
 def _names(mine):

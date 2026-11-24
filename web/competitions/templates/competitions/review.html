@@ -14,9 +14,23 @@
     <p class="mt-1 text-sm text-base-content/70">
       Hack Club: {{ rsvp.verification_status|default:"unknown" }} · {% if rsvp.ysws_eligible %}eligible{% elif rsvp.ysws_eligible is False %}not eligible{% else %}eligibility unknown{% endif %}
     </p>
+    <p class="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-base-content/70">
+      Hackatime: {% if rsvp.hackatime_id %}{{ rsvp.hackatime_id }}
+      <a href="{{ rsvp|telescreen_hackatime }}" target="_blank" rel="noopener noreferrer" class="btn btn-xs">Telescreen</a>{% else %}not connected{% endif %}
+    </p>
     <p class="mt-1 text-sm font-bold tabular-nums">
       {{ totals.projects }} project{{ totals.projects|pluralize }} · {{ totals.ships }} ship{{ totals.ships|pluralize }} · {{ totals.hours|hours }} h · {{ totals.commits }} commit{{ totals.commits|pluralize }}
     </p>
+    <div class="mt-3 text-sm">
+      <p class="font-bold">Lapse <span class="font-normal text-base-content/50">{% if lapses %}{{ lapses|length }} timelapse{{ lapses|pluralize }} on their ships{% else %}no timelapses on their ships{% endif %}</span></p>
+      {% for t in lapses %}
+      <p class="mt-1 flex flex-wrap items-center gap-x-2">
+        <a href="{{ t.lapse }}" target="_blank" rel="noopener noreferrer" class="link font-mono text-xs break-all">{{ t.id }}</a>
+        <span class="text-xs text-base-content/60">ship{{ t.ships|length|pluralize }} {% for n in t.ships %}#{{ n }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>
+        {% if t.telescreen %}<a href="{{ t.telescreen }}" target="_blank" rel="noopener noreferrer" class="btn btn-xs">Telescreen</a>{% endif %}
+      </p>
+      {% endfor %}
+    </div>
   </div>
   <a href="{% url 'reviews' %}?week={{ competition.slug }}" class="btn btn-ghost btn-sm">All reviews</a>
 </section>

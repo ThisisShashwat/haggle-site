@@ -6,6 +6,7 @@ from django import template
 from django.conf import settings
 from django.utils.safestring import mark_safe
 
+from competitions import telescreen
 from competitions.models import hours_text
 
 register = template.Library()
@@ -26,6 +27,12 @@ def icon(name, css="size-6"):
 @register.filter
 def markdown(text):
     return mark_safe(md.markdown(text, extensions=["tables", "fenced_code"]))
+
+
+@register.filter
+def telescreen_hackatime(rsvp):
+    """The person's Hackatime account in Telescreen, or "" when they never connected one. Staff pages only."""
+    return telescreen.hackatime(rsvp.hackatime_id)
 
 
 @register.filter

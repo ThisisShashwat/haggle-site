@@ -5,6 +5,7 @@
   <div class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-base-300 px-5 py-3 text-sm">
     <a href="{% url 'review' project.owner.pk competition.slug %}" class="link font-bold">{{ project.owner.name|default:project.owner.email }}</a>
     <span class="text-base-content/60">{{ project.owner.slack_id|default:"no Slack id" }}</span>
+    {% if project.owner.hackatime_id %}<a href="{{ project.owner|telescreen_hackatime }}" target="_blank" rel="noopener noreferrer" class="btn btn-xs">Telescreen</a>{% endif %}
     <span class="ml-auto text-base-content/60">{% if item.review %}{{ item.review.get_status_display }}{% else %}Not reviewed{% endif %}</span>
     <a href="{% url 'review' project.owner.pk competition.slug %}" class="btn btn-sm {% if item.review %}btn-ghost{% else %}btn-primary{% endif %}">Review</a>
   </div>

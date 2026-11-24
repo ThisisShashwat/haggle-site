@@ -24,6 +24,11 @@ def parse(text):
     return match.group(1) if match else None
 
 
+def link(timelapse_id):
+    """The timelapse's page on Lapse, rebuilt from its id, so a stored link's extra query or fragment never reaches a page."""
+    return f"https://lapse.hackclub.com/timelapse/{timelapse_id}"
+
+
 def timelapse(timelapse_id):
     try:
         response = outbound.get(URL, params={"id": timelapse_id})

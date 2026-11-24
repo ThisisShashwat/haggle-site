@@ -1,3 +1,3 @@
-{# One person in a staff table: name, leaderboard name and Slack id. Staff pages only. #}
+{# One person in a staff table: name, leaderboard name, Slack id and their Hackatime account in Telescreen. Staff pages only. #}
 <p class="font-bold">{{ rsvp.name|default:rsvp.email }}</p>
-<p class="text-xs text-base-content/60">{% if rsvp.display_name %}{{ rsvp.display_name }} · {% endif %}{{ rsvp.slack_id|default:"no Slack id" }}</p>
+<p class="text-xs text-base-content/60">{% if rsvp.display_name %}{{ rsvp.display_name }} · {% endif %}{{ rsvp.slack_id|default:"no Slack id" }}{% if rsvp.hackatime_id %} · <a href="{{ rsvp|telescreen_hackatime }}" target="_blank" rel="noopener noreferrer" class="link">Telescreen</a>{% endif %}</p>
