@@ -135,6 +135,30 @@ class Repo(Rules):
         for hint in ("PREDICT.PY", "Pip Install", "PYTHON", "Requirements"):
             self.assertEqual(self.repo(readme=" ".join(["word"] * 30) + " " + hint), [], hint)
 
+    def test_a_starter_template_readme(self):
+        for opening in ("# Getting Started with Create React App\n\nThis project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).\n",
+                        "# React + Vite\n\nThis template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.\n",
+                        "# React + TypeScript + Vite\n\nThis template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.\n",
+                        "This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).\n\n## Getting Started\n",
+                        "# Welcome to your Lovable project\n\n## Project info\n\n**URL**: https://lovable.dev/projects/abc\n",
+                        "# Welcome to your Expo app \U0001f44b\n\nThis is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).\n"):
+            self.assertEqual(self.repo(readme=opening), [{"code": "readme_template", "by": "rule"}], opening)
+
+    def test_the_template_opening_is_read_loosely(self):
+        for readme in ("\n\n  # GETTING STARTED WITH CREATE REACT APP\n", "Welcome to your Lovable project\n=====\n", "## **Welcome to your Lovable project**\n",
+                       "# welcome to your lovable project"):
+            self.assertEqual(codes(self.repo(readme=readme)), ["readme_template"], readme)
+
+    def test_a_starter_readme_that_was_written_in_is_not_a_template(self):
+        kept = "# React + Vite\n\nMy model of project hours. Run python predict.py after pip install -r requirements.txt, it writes predictions.csv.\n"
+        self.assertEqual(self.repo(readme=kept + "More words. " * 15), [])
+        self.assertEqual(codes(self.repo(readme=kept)), ["readme_thin"])  # written in, but under 30 words: the old rule
+
+    def test_the_template_is_only_the_opening_line(self):
+        for readme in ("# Hour Detective\n\nSee the Getting Started with Create React App page. " * 3, "My dashboard is React + Vite. " * 20,
+                       "# My model\n\nWelcome to your Lovable project, said nobody.\n"):
+            self.assertEqual(codes(self.repo(readme=readme)), ["readme_thin"], readme)
+
     def test_one_commit(self):
         self.assertEqual(codes(self.repo(total_commits=1)), ["one_commit"])
         self.assertEqual(self.repo(total_commits=2), [])

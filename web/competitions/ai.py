@@ -79,7 +79,10 @@ Use file "description" or "screenshot" with line 0 for those. Never repeat a cod
 def review(competition, files, tree, description, screenshot, screenshot_type, found):
     """Before the run. `files` maps names (predict.py, requirements.txt, the README's name) to text; `tree` is
     [(path, size)]; `found` the rule findings so far. Returns (status, findings)."""
-    codes = [c for c in issues.AI_REVIEW_CODES if c not in _codes(found)]
+    known = _codes(found)
+    if "readme_template" in known:  # that already says the README needs writing
+        known.add("readme_thin")
+    codes = [c for c in issues.AI_REVIEW_CODES if c not in known]
     nonce = secrets.token_hex(8)
     shown = _limited(files)
     parts = [_text(_brief(competition)), _text(_found(found)), _text(_tree(tree, nonce))]

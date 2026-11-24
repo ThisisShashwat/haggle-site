@@ -100,6 +100,13 @@ class PressShip(Pressing):
         self.assertEqual(ship.status, Ship.QUEUED)
         self.assertContains(self.client.get(URL), "4 of 5 ships left today.")
 
+    def test_a_starter_template_readme_is_a_fix(self):
+        starter = b"# Welcome to your Lovable project\n\n## Project info\n\n**URL**: https://lovable.dev/projects/abc\n"
+        testing.offline(self, snap=testing.snapshot(files={"predict.py": testing.PREDICT, "README.md": starter, "requirements.txt": b""}))
+        ship = self.ship()
+        self.assertEqual((ship.status, self.codes(ship)), (Ship.DRAFT, ["readme_template"]))
+        self.assertContains(self.client.get(f"/ships/{ship.pk}/"), "Your README is still the starter template. Say what your model does and how to run it.")
+
     def test_check_again_reads_the_newest_commit(self):
         bad = testing.PREDICT.replace(b"predictions.csv", b"out.csv")
         fakes = testing.offline(self, snap=testing.snapshot(files={"predict.py": bad, "README.md": testing.README}))

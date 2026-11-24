@@ -24,6 +24,17 @@ DATA_EXTENSIONS = (".csv", ".tsv", ".parquet", ".feather", ".jsonl")
 OUR_DATA = ("train.csv", "test.csv")
 HEAVY = {"tensorflow", "tensorflow_cpu", "torch", "torchvision", "torchaudio", "jax", "jaxlib", "transformers"}
 README_HINTS = ("predict.py", "pip install", "python", "requirements")
+# How the README of a freshly generated project opens: Create React App, Vite's React templates, create-next-app,
+# Lovable, create-expo-app. Compared with the README's first line, markdown and case taken off.
+STARTER_README_OPENINGS = (
+    "getting started with create react app",
+    "react + vite",
+    "react + typescript + vite",
+    "this is a next.js project bootstrapped with",
+    "welcome to your lovable project",
+    "welcome to your expo app",
+)
+MARKDOWN_LINK = re.compile(r"\[([^\]]*)\]\([^)]*\)")
 # Import name -> the name on PyPI, for the ones that differ. ALSO_PROVIDE: other PyPI names that give the same import.
 PIP_NAMES = {"sklearn": "scikit-learn", "cv2": "opencv-python", "PIL": "pillow", "yaml": "PyYAML", "bs4": "beautifulsoup4",
              "skimage": "scikit-image", "dateutil": "python-dateutil", "dotenv": "python-dotenv", "Crypto": "pycryptodome",
@@ -115,9 +126,22 @@ def _data_file_findings(tree):
 def _readme_findings(readme):
     if readme is None:
         return [finding("readme_missing")]
-    if len(readme.split()) < 30 or not any(hint in readme.lower() for hint in README_HINTS):
+    if _starter_readme(readme):
+        return [finding("readme_template")]
+    if len(readme.split()) < 30 or not _says_how_to_run(readme):
         return [finding("readme_thin")]
     return []
+
+
+def _says_how_to_run(readme):
+    return any(hint in readme.lower() for hint in README_HINTS)
+
+
+def _starter_readme(readme):
+    """Still opens like a starter template and never mentions predict.py, Python or requirements: nobody has written it."""
+    opening = next((line for line in readme.splitlines() if line.strip()), "")
+    opening = MARKDOWN_LINK.sub(r"\1", opening).replace("`", "").replace("*", "").lstrip("# ").lower()
+    return opening.startswith(STARTER_README_OPENINGS) and not _says_how_to_run(readme)
 
 
 # predict.py ------------------------------------------------------------------------------------

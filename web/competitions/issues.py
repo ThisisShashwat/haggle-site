@@ -44,6 +44,7 @@ CATALOG = {
     "data_committed": Issue(TIP, "{name} is in your repo. We put our own train.csv and test.csv next to predict.py, so yours gets replaced."),
     "readme_missing": Issue(TIP, "There's no README. Hack Club needs one that says what your project is and how to run it.", flag=True),
     "readme_thin": Issue(TIP, "Your README doesn't say how to run your project. Add the steps."),
+    "readme_template": Issue(FIX, "Your README is still the starter template. Say what your model does and how to run it."),
     "one_commit": Issue(TIP, "Your repo has only one commit. Hack Club wants to see your history, not one upload.", flag=True),
 
     # predict.py and requirements.txt
