@@ -84,6 +84,7 @@ class Invites(TestCase):
         self.inviter.refresh_from_db()
         self.assertIn(f'value="https://haggle.hackclub.com/i/{self.inviter.invite_code}/"', page)
         self.assertIn("1 joined, 1 count so far.", page)
+        self.assertIn('href="https://pfp.hackclub.com/c/haggle"', page)  # the profile picture button
         self.assertEqual(self.client.get("/settings/").context["invites"]["coins"], 0)
         code = self.inviter.invite_code
         self.client.get("/settings/")
