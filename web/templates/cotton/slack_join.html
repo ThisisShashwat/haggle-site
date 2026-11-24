@@ -1,10 +1,10 @@
-{# A Join Slack button, by slack.way_in: the bot adds them to #haggle and #haggle-help, a link to #haggle, or join Hack Club Slack first. `look` is the button's classes. #}
-<c-vars way track look="btn btn-primary" />
+{# A Join Slack button, by slack.way_in: the bot adds them to #haggle and #haggle-help, a link to #haggle, or join Hack Club Slack first. `look` is the button's classes, `label` the bot button's text (Settings uses "Rejoin" for people already in). #}
+<c-vars way track look="btn btn-primary" label="Join #haggle" />
 {% if way == "invite" %}
 <form method="post" action="{% url 'rsvp_slack' %}">
   {% csrf_token %}
   <input type="hidden" name="next" value="{{ request.get_full_path }}">
-  <button class="{{ look }}" data-track="{{ track }}">{% icon "slack" "size-5" %} Join #haggle</button>
+  <button class="{{ look }}" data-track="{{ track }}">{% icon "slack" "size-5" %} {{ label }}</button>
 </form>
 {% elif way == "channel" %}
 <a href="{{ slack_channel_url }}" target="_blank" rel="noopener" class="{{ look }}" data-track="{{ track }}">{% icon "slack" "size-5" %} Open #haggle</a>
