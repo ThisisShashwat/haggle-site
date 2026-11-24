@@ -186,6 +186,8 @@ GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN", "")
 # each only if its key is set. No key at all: the AI check is off and ships go on without it.
 AI_API_KEY = os.environ.get("AI_API_KEY", "")
 AI_FALLBACK_KEYS = {name: os.environ.get(f"{name.upper()}_API_KEY", "") for name in ("horizon", "kavyansh", "devansh")}
+if "test" in sys.argv:  # no test holds a real key (a .env may): the ones that need a key set their own and mock requests
+    AI_API_KEY, AI_FALLBACK_KEYS = "", {}
 
 # This server's own address, for links in Slack messages. Canonical links always point at haggle.SITE_URL; a test
 # server sets its own here so its DMs and alerts link to itself, and its alerts say they come from a test server.
