@@ -13,6 +13,7 @@ from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.utils import timezone
+from PIL import Image
 
 from config import haggle
 from rsvp import identity
@@ -23,7 +24,7 @@ from .models import AnswerKey, Ship
 
 TOKEN = "test-runner-token"
 AUTH = {"HTTP_AUTHORIZATION": f"Bearer {TOKEN}"}
-PNG = b"\x89PNG\r\n\x1a\n" + b"\0" * 64
+PNG = testing.image("PNG")
 COLUMNS = ["project_id", "num_commits", "lines_of_code", "project_category", "hours_spent", "log_hours", "hours_bucket"]
 
 
@@ -171,7 +172,7 @@ class ShipFlow(TestCase):
         response = self.client.post("/competitions/hour-detective/submit/", self.form(repo_url="https://github.com/ada/hour-detective.git/"))
         ship = Ship.objects.get()
         self.assertRedirects(response, f"/ships/{ship.pk}/")
-        self.assertEqual((ship.status, ship.repo_url, ship.screenshot_type), (Ship.QUEUED, "https://github.com/ada/hour-detective", "image/png"))
+        self.assertEqual((ship.status, ship.repo_url, ship.screenshot_type), (Ship.QUEUED, "https://github.com/ada/hour-detective", "image/webp"))
         self.assertContains(self.client.get(f"/ships/{ship.pk}/"), "In the queue.")
 
     def test_the_ship_form_never_asks_for_a_name(self):
@@ -211,15 +212,14 @@ class ShipFlow(TestCase):
 
     def test_an_animated_screenshot_is_refused_and_a_still_webp_is_not(self):
         self.sign_in()
-        apng = b"\x89PNG\r\n\x1a\n" + (8).to_bytes(4, "big") + b"acTL" + b"\0" * 12
-        animated_webp = b"RIFF\0\0\0\0WEBPVP8X" + (10).to_bytes(4, "little") + b"\x02" + b"\0" * 9
+        frames = {"save_all": True, "append_images": [Image.new("RGB", (4, 3), "black")]}
+        apng, animated_webp = testing.image("PNG", **frames), testing.image("WEBP", **frames)
         for name, data, kind in (("a.png", apng, "image/png"), ("a.webp", animated_webp, "image/webp")):
             with self.subTest(name):
                 response = self.client.post("/competitions/hour-detective/submit/", self.form(screenshot=SimpleUploadedFile(name, data, kind)))
                 self.assertContains(response, "Use a still screenshot, not an animation.")
         self.assertFalse(Ship.objects.exists())
-        still = b"RIFF\0\0\0\0WEBPVP8 " + (3).to_bytes(4, "little") + b"\1\2\3\0"
-        self.client.post("/competitions/hour-detective/submit/", self.form(screenshot=SimpleUploadedFile("a.webp", still, "image/webp")))
+        self.client.post("/competitions/hour-detective/submit/", self.form(screenshot=SimpleUploadedFile("a.webp", testing.image("WEBP"), "image/webp")))
         self.assertEqual(Ship.objects.get().screenshot_type, "image/webp")
 
     def test_lapse_links_are_kept_once_each_in_order(self):

@@ -11,10 +11,6 @@ from .models import names
 MAX_PROJECTS = 10
 MAX_LAPSE_LINKS = 20
 
-# The first bytes of the image types we accept. Checked instead of trusting the browser's content type,
-# so nobody can upload HTML or SVG and have it served from our domain.
-IMAGE_TYPES = ((b"\x89PNG\r\n\x1a\n", "image/png"), (b"\xff\xd8\xff", "image/jpeg"))
-
 
 SAVED = ("repo_url", "description", "hackatime_project", "lapse")  # on a re-ship, filled from the last ship
 HACKATIME_DOWN = "We couldn't read your Hackatime projects. Try again in a minute."
@@ -56,22 +52,17 @@ class ShipForm(forms.Form):
         return url
 
     def clean_screenshot(self):
-        """(bytes, content type) of a PNG, JPEG or WebP no bigger than SCREENSHOT_MAX_MB. None chosen on a re-ship: the
-        last ship's own, never anyone else's."""
+        """(bytes, content type) of a still PNG, JPEG or WebP no bigger than SCREENSHOT_MAX_MB, shrunk and re-encoded
+        (images.py). None chosen on a re-ship: the last ship's own, never anyone else's."""
         upload = self.cleaned_data["screenshot"]
         if not upload:
             return bytes(self.last.screenshot), self.last.screenshot_type
         if upload.size > haggle.SCREENSHOT_MAX_MB * 2**20:
             raise forms.ValidationError(f"Keep the screenshot under {haggle.SCREENSHOT_MAX_MB} MB.")
-        data = upload.read()
-        kind = next((k for magic, k in IMAGE_TYPES if data.startswith(magic)), None)
-        if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
-            kind = "image/webp"
-        if kind is None:
-            raise forms.ValidationError("The screenshot must be a PNG, JPEG or WebP image.")
-        if images.animated(data, kind):
-            raise forms.ValidationError("Use a still screenshot, not an animation.")
-        return data, kind
+        try:
+            return images.screenshot(upload.read())
+        except images.Refused as refused:
+            raise forms.ValidationError(str(refused)) from None
 
     def clean_hackatime_project(self):
         """One or more of the person's own Hackatime projects: each one's hours count from its own last ship, so none twice."""

@@ -16,7 +16,7 @@ from .models import Ship
 from .test_preflight import URL, Pressing
 from .test_ships import PNG, TOKEN, make_ship
 
-JPEG = b"\xff\xd8\xff" + b"\1" * 64
+JPEG = testing.image("JPEG")
 DID = "Trained on log hours and added two features."
 REQUIRED_FILE = re.compile(r'<input type="file"[^>]*\brequired\b')
 
@@ -79,15 +79,16 @@ class Reship(Pressing):
         ship = self.latest()
         self.assertRedirects(response, f"/ships/{ship.pk}/", fetch_redirect_response=False)
         self.assertEqual((ship.status, ship.commit), (Ship.QUEUED, "c" * 40))
-        self.assertEqual((bytes(ship.screenshot), ship.screenshot_type), (PNG, "image/png"))
+        self.assertEqual((bytes(ship.screenshot), ship.screenshot_type), (bytes(self.first.screenshot), self.first.screenshot_type))
         self.assertEqual(ship.changes, DID)
         for name in ("repo_url", "description", "hackatime_project", "lapse"):
             self.assertEqual(getattr(ship, name), getattr(self.first, name), name)
 
     def test_a_new_screenshot_replaces_it_and_is_checked_like_any_upload(self):
-        self.again(screenshot=SimpleUploadedFile("new.jpg", JPEG, "image/jpeg"))
+        self.again(screenshot=SimpleUploadedFile("new.jpg", testing.image("JPEG", color="red"), "image/jpeg"))
         ship = self.latest()
-        self.assertEqual((bytes(ship.screenshot), ship.screenshot_type), (JPEG, "image/jpeg"))
+        self.assertEqual(ship.screenshot_type, "image/webp")
+        self.assertNotEqual(bytes(ship.screenshot), bytes(self.first.screenshot))  # the new one, stored as WebP
         Ship.objects.filter(pk=ship.pk).delete()
         page = self.again(screenshot=SimpleUploadedFile("x.png", b"<html>", "image/png")).content.decode()
         self.assertIn("The screenshot must be a PNG, JPEG or WebP image.", page)
@@ -136,7 +137,7 @@ class Reship(Pressing):
         self.assertNotIn("bo/theirs", page)
         self.assertNotIn(f"/ships/{theirs.pk}/screenshot/", page)
         self.again()
-        self.assertEqual(bytes(self.latest().screenshot), PNG)
+        self.assertEqual(bytes(self.latest().screenshot), bytes(self.first.screenshot))  # Ada's own, not Bo's
         cy = RSVP.objects.create(email="c@example.com", name="Cy", hca_id="ident!c", slack_id="U0CY", display_name="Cy",
                                  hackatime_connected_at=timezone.now())
         self.sign_in_as(cy)  # never shipped: the full form, and no screenshot to borrow

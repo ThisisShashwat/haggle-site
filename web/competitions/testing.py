@@ -1,10 +1,12 @@
 """Fakes for tests that press Ship: GitHub, Hackatime and Lapse answer from here, never the network.
 Not a test module itself (the name doesn't start with test)."""
 
+import io
 from datetime import datetime, timezone
 from unittest import mock
 
 from django.core.cache import cache
+from PIL import Image
 
 from . import github, hackatime, lapse
 
@@ -20,6 +22,13 @@ pd.DataFrame({"project_id": test["project_id"], "hours_spent": model.predict(tes
 """
 README = (b"# Hour Detective\n\nA gradient boosted model that guesses how many hours a project took from its git history and code size. "
           b"Install with pip install -r requirements.txt, then run python predict.py next to train.csv and test.csv. It writes predictions.csv.\n")
+
+
+def image(kind="PNG", size=(4, 3), color="white", **options):
+    """A real little image file, for uploads that are read with Pillow."""
+    out = io.BytesIO()
+    Image.new("RGB", size, color).save(out, kind, **options)
+    return out.getvalue()
 
 
 def snapshot(**changes):
