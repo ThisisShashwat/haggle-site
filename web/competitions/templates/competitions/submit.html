@@ -43,10 +43,10 @@
         </label>
       </div>
       <div data-field>
-        {% if "screenshot" in form.frozen %}<c-saved-field label="Screenshot"><img src="{% url 'ship_screenshot' form.last.pk %}" alt="Your last ship's screenshot" class="max-h-48 rounded-box"></c-saved-field>{% endif %}
+        {% if "screenshot" in form.frozen %}<c-saved-field label="Screenshot"><img src="{% url 'ship_screenshot' form.kept.pk %}" alt="Your screenshot" class="max-h-48 rounded-box"></c-saved-field>{% endif %}
         <label class="block" {% if "screenshot" in form.frozen %}hidden{% endif %}>
           <span class="font-bold">Screenshot</span>
-          <input type="file" name="screenshot" accept="image/png,image/jpeg,image/webp" class="file-input mt-2 w-full {% if form.screenshot.errors %}file-input-error{% endif %}" {% if not form.last %}required{% endif %}>
+          <input type="file" name="screenshot" accept="image/png,image/jpeg,image/webp" class="file-input mt-2 w-full {% if form.screenshot.errors %}file-input-error{% endif %}" {% if not form.kept %}required{% endif %}>
           {% for e in form.screenshot.errors %}<span class="mt-1 block text-sm text-error">{{ e }}</span>{% endfor %}
           <span class="mt-1 block text-sm text-base-content/60">Your code or notebook running. PNG, JPEG or WebP.</span>
         </label>
@@ -146,5 +146,5 @@
 {% endif %}
 <script src="{% static 'js/hackatime_picker.js' %}" defer></script>
 <script src="{% static 'js/lapse.js' %}" defer></script>
-{% if form.last %}<script src="{% static 'js/reship.js' %}" defer></script>{% endif %}
+{% if form.kept %}<script src="{% static 'js/reship.js' %}" defer></script>{% endif %}
 {% endblock %}

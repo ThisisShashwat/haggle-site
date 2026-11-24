@@ -373,13 +373,13 @@ class WaitingText(Pressing):
         RSVP.objects.filter(pk=self.rsvp.pk).update(slack_id="")
         page = self.page()
         self.assertIn(f"{self.LEAVE} Your result will be here, and under Your ships on the Ship tab.", page)
-        self.assertNotIn("DM", page)
+        self.assertNotIn("Slack DM", page)
 
     @override_settings(SLACK_BOT_TOKEN="")
     def test_no_bot_means_no_dm_promise(self):
         page = self.page()
         self.assertIn(f"{self.LEAVE} Your result will be here", page)
-        self.assertNotIn("DM", page)
+        self.assertNotIn("Slack DM", page)
 
     @override_settings(SLACK_BOT_TOKEN="xoxb-test")
     def test_anyone_else_just_sees_that_it_refreshes(self):
@@ -395,7 +395,7 @@ class WaitingText(Pressing):
                 page = self.client.get(url).content.decode()
                 self.assertIn("This page refreshes by itself.", page)
                 self.assertNotIn("Feel free to leave", page)
-                self.assertNotIn("DM", page)
+                self.assertNotIn("Slack DM", page)  # not just "DM": the page's random CSRF token can hold those letters
 
 
 class ShipTabAside(Pressing):

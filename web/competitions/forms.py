@@ -18,9 +18,10 @@ HACKATIME_DOWN = "We couldn't read your Hackatime projects. Try again in a minut
 
 class ShipForm(forms.Form):
     """The Ship tab's form. `last` is the person's own latest ship this week that isn't a draft: then the form starts
-    from its values, its screenshot is reused unless a new one is chosen, and they say what they did since. Every
-    field is still posted and checked; only the reused screenshot comes from the server. `person` and `competition`
-    say whose Hackatime projects may be picked."""
+    from its values, its screenshot is reused unless a new one is chosen, and they say what they did since. `draft` is
+    their own open draft (a press of Ship the checks stopped): its values go on top, so "Change the form" brings back
+    what they typed, and its screenshot is the one reused. Every field is still posted and checked; only the reused
+    screenshot comes from the server. `person` and `competition` say whose Hackatime projects may be picked."""
 
     repo_url = forms.URLField(max_length=200, assume_scheme="https")
     description = forms.CharField(widget=forms.Textarea(attrs={"rows": 4}), min_length=20, max_length=2000,
@@ -30,19 +31,23 @@ class ShipForm(forms.Form):
     lapse = forms.CharField(widget=forms.Textarea(attrs={"rows": 2}), max_length=2000, required=False)
     changes = forms.CharField(widget=forms.Textarea(attrs={"rows": 3}), max_length=2000, required=False)
 
-    def __init__(self, *args, last=None, person=None, competition=None, **kwargs):
+    def __init__(self, *args, last=None, draft=None, person=None, competition=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.last, self.person, self.competition = last, person, competition
-        self.fields["screenshot"].required = last is None
+        self.kept = draft or last  # whose screenshot is used when none is chosen
+        self.fields["screenshot"].required = self.kept is None
         self.fields["changes"].required = last is not None
         if last:
             self.initial = {name: getattr(last, name) for name in SAVED}
+        if draft:
+            self.initial |= {name: getattr(draft, name) for name in (*SAVED, "changes")}
 
     @cached_property
     def frozen(self):
-        """Fields shown read-only, as last shipped: on a re-ship, each one still as saved and without an error."""
+        """Fields shown read-only, as last shipped: on a re-ship, each one still as saved and without an error. A kept
+        screenshot shows as saved too, with Edit to choose another."""
         if self.last is None:
-            return set()
+            return {"screenshot"} if self.kept and not self["screenshot"].errors else set()
         same = {name for name in SAVED if _same(self[name].value(), getattr(self.last, name)) and not self[name].errors}
         return same | ({"screenshot"} if not self["screenshot"].errors else set())
 
@@ -54,10 +59,10 @@ class ShipForm(forms.Form):
 
     def clean_screenshot(self):
         """(bytes, content type) of a still PNG, JPEG or WebP no bigger than SCREENSHOT_MAX_MB, shrunk and re-encoded
-        (images.py). None chosen on a re-ship: the last ship's own, never anyone else's."""
+        (images.py). None chosen: the one kept from their own draft or last ship, never anyone else's."""
         upload = self.cleaned_data["screenshot"]
         if not upload:
-            return bytes(self.last.screenshot), self.last.screenshot_type
+            return bytes(self.kept.screenshot), self.kept.screenshot_type
         if upload.size > haggle.SCREENSHOT_MAX_MB * 2**20:
             raise forms.ValidationError(f"Keep the screenshot under {haggle.SCREENSHOT_MAX_MB} MB.")
         try:

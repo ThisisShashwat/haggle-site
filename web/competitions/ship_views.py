@@ -68,8 +68,9 @@ def submit(request, slug):
         return _to_sign_in(competition)
     mine = list(Ship.objects.filter(rsvp=me, competition=slug).exclude(status=Ship.DRAFT)
                 .defer("screenshot", "predictions", "log", "demo_log", "predict_py")[:20]) if me else []
+    draft = Ship.objects.filter(rsvp=me, competition=slug, status=Ship.DRAFT).defer("predictions", "log", "demo_log", "predict_py").first() if me else None
     form = ShipForm(request.POST or None, request.FILES or None, last=mine[0] if mine else None,  # their own latest ship
-                    person=me, competition=competition)
+                    draft=draft, person=me, competition=competition)
     if request.method == "POST" and not blocked and form.is_valid():
         ship, blocked = (None, TOO_MANY_CHECKS) if _too_many_checks(request) else ships.draft(me, competition, form.cleaned_data)
         if ship:
