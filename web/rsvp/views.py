@@ -159,6 +159,7 @@ def invite(request, code):
     inviter = RSVP.objects.filter(invite_code=code, signed_in_at__isnull=False).first()
     if inviter and not identity.known(request):
         request.session["invited_by"] = inviter.pk
+        messages.info(request, inviter.board_name, extra_tags="invited")  # "<name> invited you" on the home page (partials/invited.html)
     return redirect("home")
 
 

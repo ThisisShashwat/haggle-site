@@ -37,6 +37,7 @@
         {% for message in messages %}
         {% if "joined" in message.tags %}{% include "partials/joined.html" %}
         {% elif "offer-slack" in message.tags %}{% include "partials/slack_offer.html" %}
+        {% elif "invited" in message.tags %}{% include "partials/invited.html" %}
         {% else %}<div role="alert" class="alert {% if message.level_tag == 'success' %}alert-success{% else %}alert-error{% endif %} mt-4">{{ message }}</div>{% endif %}
         {% endfor %}
         {% block content %}{% endblock %}

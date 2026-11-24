@@ -49,9 +49,16 @@ class Invites(TestCase):
         self.assertIsNone(self.sign_up("/i/nope/").invited_by)
         self.assertIsNone(RSVP.objects.get(hca_id=PERSON["sub"]).invited_by)
 
+    def test_the_link_says_who_invited_you_once(self):
+        self.inviter.display_name = "AdaCodes"
+        self.inviter.save()
+        self.assertContains(self.client.get(self.link(), follow=True), "AdaCodes invited you to haggle!")
+        self.assertNotContains(self.client.get("/"), "invited you")  # once only
+        self.assertNotContains(self.client.get("/i/nope/", follow=True), "invited you")
+
     def test_a_link_opened_while_signed_in_is_ignored(self):
         self.sign_up()
-        self.client.get(self.link())
+        self.assertNotContains(self.client.get(self.link(), follow=True), "invited you")
         self.assertNotIn("invited_by", self.client.session)
 
     def test_every_three_who_get_more_than_two_hours_approved_earn_a_coin(self):
