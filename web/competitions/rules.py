@@ -424,6 +424,11 @@ def description_findings(description):
     return found + ([finding("description_unfinished")] if UNFINISHED.search(description) else [])
 
 
+def changes_findings(changes):
+    """The re-ship box ("What did you do since your last ship?"). It's empty on a week's first ship, which has no such box."""
+    return [finding("changes_short")] if 0 < len((changes or "").split()) < 8 else []
+
+
 def pip_findings(log):
     log = log or ""
     return _pip_missing(log) + _pip_build_failed(log) + _pip_conflict(log)

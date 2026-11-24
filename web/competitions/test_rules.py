@@ -591,6 +591,21 @@ class Description(Rules):
         self.assertEqual(codes(self.sound(rules.description_findings("WIP"))), ["description_short", "description_unfinished"])
 
 
+class Changes(Rules):
+    def test_under_eight_words_is_short(self):
+        self.assertEqual(self.sound(rules.changes_findings("More features.")), [{"code": "changes_short", "by": "rule"}])
+        self.assertEqual(codes(self.sound(rules.changes_findings("one two three four five six seven"))), ["changes_short"])
+        self.assertEqual(codes(self.sound(rules.changes_findings("fixed\nthe\nbug"))), ["changes_short"])
+
+    def test_eight_words_is_enough(self):
+        self.assertEqual(rules.changes_findings("one two three four five six seven eight"), [])
+        self.assertEqual(rules.changes_findings("Added lag features and spent most of the time on encoding."), [])
+
+    def test_nothing_to_say_is_the_first_ship_not_a_short_answer(self):
+        for none in ("", None, "   "):
+            self.assertEqual(rules.changes_findings(none), [], repr(none))
+
+
 class Pip(Rules):
     def pip(self, log):
         return self.sound(rules.pip_findings(log))

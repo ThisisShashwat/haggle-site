@@ -127,6 +127,7 @@ def _rules(ship, snap, competition):
         found += rules.requirements_findings(texts["requirements.txt"])
     found += rules.text_for_ai_findings({name: texts[name] for name in ("predict.py", readme) if name in texts} | {"description": ship.description, "changes": ship.changes})
     found += rules.description_findings(ship.description)
+    found += rules.changes_findings(ship.changes)
     found += _same_commit(ship)
     return [_clean(f) for f in found]
 
