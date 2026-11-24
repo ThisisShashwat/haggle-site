@@ -2,6 +2,7 @@ import re
 
 from django import forms
 
+from competitions import ai
 from config import haggle
 
 from .models import RSVP
@@ -26,6 +27,8 @@ class NameForm(forms.Form):
         others = RSVP.objects.exclude(pk=self.person.pk) if self.person else RSVP.objects.all()
         if others.filter(display_name__iexact=name).exists():
             raise forms.ValidationError("Someone already has that name. Pick another.")
+        if ai.inappropriate_name(name):  # last, so a typo or a taken name never waits on the AI
+            raise forms.ValidationError("Pick a different name.")
         return name
 
 
