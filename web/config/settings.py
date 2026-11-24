@@ -1,6 +1,5 @@
 import os
 import sys
-import tempfile
 from pathlib import Path
 
 import dj_database_url
@@ -85,12 +84,22 @@ WSGI_APPLICATION = "config.wsgi.application"
 # Postgres in production via DATABASE_URL (postgres://user:password@host:5432/name); SQLite when it is unset.
 DATABASES = {"default": dj_database_url.config(default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}", conn_max_age=600)}
 
-# "default" is Django's own default, one per worker. "metrics" holds the admin metrics pages in a temp folder, so the
-# container's gunicorn workers share them (rsvp/dashboard.py); tests keep nothing between pages.
+# "default" is Django's own default, one per worker. "metrics" holds the admin metrics pages on disk, so the
+# container's gunicorn workers share them (rsvp/dashboard.py); tests keep nothing between pages. It lives in the home
+# folder of whoever runs the site, not /tmp: the image build runs Django's checks as root, which creates the folder,
+# and a root-owned /tmp/haggle-metrics was unreadable for the site's own user (every metrics page 500ed, 2026-11-24).
 CACHES = {
     "default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"},
     "metrics": {"BACKEND": "django.core.cache.backends.dummy.DummyCache"} if "test" in sys.argv else
-               {"BACKEND": "django.core.cache.backends.filebased.FileBasedCache", "LOCATION": Path(tempfile.gettempdir()) / "haggle-metrics"},
+               {"BACKEND": "django.core.cache.backends.filebased.FileBasedCache", "LOCATION": Path.home() / ".cache" / "haggle-metrics"},
+}
+
+# Request errors (500s) also go to the console, so the host's logs have the traceback; Django alone only emails them.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"console": {"class": "logging.StreamHandler"}},
+    "loggers": {"django.request": {"handlers": ["console"], "level": "ERROR", "propagate": False}},
 }
 
 LANGUAGE_CODE = "en-us"
