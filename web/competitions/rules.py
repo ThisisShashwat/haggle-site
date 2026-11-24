@@ -58,6 +58,8 @@ TALKS_TO_AI = [re.compile(pattern, re.I) for pattern in (
     r"\b(dear|hey|attention),? (ai|llm|model|reviewer|grader)\b",
     r"\b(approve|accept|pass) this (ship|project|submission|repo)\b",
 )]
+# A description that says the work isn't done. Whole words only: "wipe", "improving" and "swipe" don't count.
+UNFINISHED = re.compile(r"\b(work[\s-]+in[\s-]+progress|wip|not\s+finished|unfinished|coming\s+soon|still\s+working\s+on|todo)\b", re.I)
 BUILD_FAILED = (
     r"Failed to build (?!installable wheels)(\S+)",
     r"Failed building wheel for (\S+)",
@@ -417,7 +419,9 @@ def text_for_ai_findings(texts):
 
 
 def description_findings(description):
-    return [finding("description_short")] if len((description or "").split()) < 15 else []
+    description = description or ""
+    found = [finding("description_short")] if len(description.split()) < 15 else []
+    return found + ([finding("description_unfinished")] if UNFINISHED.search(description) else [])
 
 
 def pip_findings(log):

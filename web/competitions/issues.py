@@ -80,6 +80,7 @@ CATALOG = {
 
     # The description and the screenshot
     "description_short": Issue(TIP, "Say what your model does and what you tried, in at least 15 words."),
+    "description_unfinished": Issue(TIP, "Your description says it's unfinished. Describe what your model does now; you can ship again later."),
     "description_unrelated": Issue(TIP, "Your description doesn't seem to be about this project.", flag=True),
     "screenshot_unrelated": Issue(TIP, "Your screenshot doesn't seem to show this project. Show your notebook, a chart or your results.", flag=True),
     "screenshot_private": Issue(FIX, "Your screenshot may show a password, a token, an email or other private details, and ship pages are public. Crop or replace it."),

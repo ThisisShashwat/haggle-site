@@ -107,6 +107,12 @@ class PressShip(Pressing):
         self.assertEqual((ship.status, self.codes(ship)), (Ship.DRAFT, ["readme_template"]))
         self.assertContains(self.client.get(f"/ships/{ship.pk}/"), "Your README is still the starter template. Say what your model does and how to run it.")
 
+    def test_a_description_that_says_unfinished_is_a_tip(self):
+        testing.offline(self)
+        ship = self.ship(description="Work in progress: a gradient boosted model on log hours, tuned with five fold cross validation.")
+        self.assertEqual((ship.status, self.codes(ship)), (Ship.DRAFT, ["description_unfinished"]))
+        self.assertContains(self.client.get(f"/ships/{ship.pk}/"), "Your description says it&#x27;s unfinished. Describe what your model does now; you can ship again later.")
+
     def test_check_again_reads_the_newest_commit(self):
         bad = testing.PREDICT.replace(b"predictions.csv", b"out.csv")
         fakes = testing.offline(self, snap=testing.snapshot(files={"predict.py": bad, "README.md": testing.README}))

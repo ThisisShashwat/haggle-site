@@ -573,6 +573,23 @@ class Description(Rules):
         self.assertEqual(rules.description_findings(" ".join(["w"] * 15)), [])
         self.assertEqual(rules.description_findings("A model of hours.\n" * 10), [])
 
+    def test_unfinished(self):
+        padding = " the model guesses hours from commits and lines of code, tuned with cross validation."
+        for text in ("Work in progress:" + padding, "work-in-progress." + padding, "WIP" + padding, "Wip: " + padding, "It is not finished." + padding,
+                     "Unfinished." + padding, "Coming soon: more features." + padding, "Still working on features." + padding,
+                     "TODO: add features." + padding, "Still\nworking   on it." + padding, padding + " Todo."):
+            self.assertEqual(self.sound(rules.description_findings(text)), [{"code": "description_unfinished", "by": "rule"}], text)
+
+    def test_ordinary_words_are_not_unfinished(self):
+        padding = " the model guesses hours from commits and lines of code, tuned with cross validation."
+        for text in ("I'm improving the model." + padding, "Wipe the cache, swipe left, wiper blades." + padding, "Training finishes in a minute." + padding,
+                     "Finished and shipped." + padding, "A to do list app, to-do items and progress bars." + padding, "Working on a fix, still tuning." + padding,
+                     "Wipro and wipeout and towipe." + padding):
+            self.assertEqual(rules.description_findings(text), [], text)
+
+    def test_short_and_unfinished_both_show(self):
+        self.assertEqual(codes(self.sound(rules.description_findings("WIP"))), ["description_short", "description_unfinished"])
+
 
 class Pip(Rules):
     def pip(self, log):
