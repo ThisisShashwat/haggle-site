@@ -1,5 +1,6 @@
 <aside class="flex min-h-full w-60 flex-col bg-base-100">
   <div class="flex h-16 shrink-0 items-center px-6">{% include "partials/wordmark.html" %}</div>
+  {% if open_week %}<div class="px-3 pt-2"><a href="{% url 'submit' open_week.slug %}" class="btn btn-primary h-11 w-full rounded-full text-[15px]" data-track="ship-sidebar">{% icon "cloud-upload" "size-5" %} Ship</a></div>{% endif %}
   <ul class="menu w-full gap-1 px-3 pt-2 text-[15px]">
     <c-nav-link href="{% url 'home' %}" icon="home" name="home">Home</c-nav-link>
     <c-nav-link href="{% url 'competitions' %}" icon="trophy" name="competitions">Competitions</c-nav-link>
