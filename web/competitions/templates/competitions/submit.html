@@ -55,13 +55,13 @@
         <div class="block" data-picker data-url="{% url 'hackatime_projects' competition.slug %}" {% if "hackatime_project" in form.frozen %}hidden{% endif %}>
           <span class="font-bold">Hackatime projects</span>
           <input type="hidden" name="hackatime_project" value="{{ form.hackatime_project.value|default:'' }}">
-          <div class="input relative mt-2 h-auto min-h-10 w-full flex-wrap items-center gap-1.5 py-1.5 {% if form.hackatime_project.errors %}input-error{% endif %}" data-box>
+          <div class="input relative mt-2 h-auto min-h-10 w-full cursor-text flex-wrap items-center gap-1.5 py-1.5 {% if form.hackatime_project.errors %}input-error{% endif %}" data-box>
             {% icon "clock" "size-5 shrink-0 opacity-50" %}
             <input type="text" class="h-7! w-auto! min-w-28 flex-1" placeholder="Search your projects" autocomplete="off" aria-label="Search your Hackatime projects" data-search>
           </div>
-          <ul class="mt-1 hidden max-h-64 overflow-y-auto rounded-box border border-base-300 bg-base-100 shadow" data-list></ul>
+          <ul class="mt-1 hidden max-h-64 overflow-y-auto rounded-box border border-base-300 bg-base-100 shadow" data-list data-none="None of your Hackatime projects this week match."></ul>
           {% for e in form.hackatime_project.errors %}<span class="mt-1 block text-sm text-error">{{ e }}</span>{% endfor %}
-          <span class="mt-1 block text-sm text-base-content/60" data-hint>Pick every project you worked on. Each counts from when the week opened, or from its last ship.</span>
+          <span class="mt-1 block text-sm text-base-content/60" data-hint data-failed="We couldn't list your Hackatime projects. Reload the page in a minute." data-empty="No Hackatime time this week yet. Code with Hackatime on, then reload the page.">Pick every project you worked on. Each counts from when the week opened, or from its last ship.</span>
         </div>
       </div>
       <div data-lapse>

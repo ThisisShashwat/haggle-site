@@ -54,6 +54,12 @@ class Picker(Pressing):
         self.assertEqual(self.client.get(PICKER).json(), {"projects": []})
         self.assertContains(self.client.post(URL, self.form()), "Not in your Hackatime this week: hour-detective.")
 
+    def test_the_page_says_why_there_is_nothing_to_pick(self):
+        page = self.client.get(URL)
+        self.assertContains(page, "Reload the page in a minute.")  # Hackatime didn't answer
+        self.assertContains(page, "No Hackatime time this week yet.")
+        self.assertContains(page, "None of your Hackatime projects this week match.")
+
     def test_signed_out_nothing_is_asked(self):
         fakes = testing.offline(self)
         self.client.logout()
