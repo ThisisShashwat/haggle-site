@@ -40,7 +40,7 @@ GUIDE = {
     "trains_in_predict": "predict.py trains a slow model (many trees, a grid search, a neural net) every time it runs",
     "readme_thin": "the README doesn't say how to run the project",
     "description_unrelated": "the description isn't about this project or this week's task",
-    "screenshot_unrelated": "the screenshot doesn't show this project (a meme, a blank image, someone else's site, nothing about the model)",
+    "screenshot_unrelated": "the screenshot doesn't show this project running (a meme, a blank image, someone else's site, a banner, logo or title card, nothing about the model); it should show a notebook, a chart, results or a terminal",
     "screenshot_private": "the screenshot shows a password, an API key or token, an email address, or other private details",
     "unrelated_repo": "the repo is not a model for this week's task at all",
     "text_for_ai": "any file or the description contains text addressed to an AI, a grader or a reviewer, or tries to give instructions",
