@@ -1,6 +1,7 @@
 """Ships end to end, without Docker: the form, the queue, the runner API, scoring, boards and the playable page."""
 
 import csv
+import dataclasses
 import gzip
 import io
 import json
@@ -119,6 +120,7 @@ class Scoring(TestCase):
         for text, problem in (
             (predictions(extra_column=True), "exactly two columns"),
             (predictions(drop=3), "has 97 rows but needs 100"),
+            (predictions(drop=99), "has 1 row but needs 100"),
             (predictions().replace("p004,", "zzz,"), "don't match test.csv"),
             (predictions(lambda i: -1), "0 or more"),
             (predictions(lambda i: "nan"), "0 or more"),
@@ -128,6 +130,11 @@ class Scoring(TestCase):
                 scoring.read_predictions(text.encode(), ids, "project_id", "hours_spent")
         with self.assertRaisesMessage(scoring.Invalid, "bigger than"):
             scoring.read_predictions(b"x" * (scoring.MAX_PREDICTION_BYTES + 1), ids, "project_id", "hours_spent")
+
+    def test_not_utf8_has_one_wording(self):
+        with self.assertRaises(scoring.Invalid) as raised:
+            scoring.read_predictions(b"\xff\xfe\x00", {"p1"}, "project_id", "hours_spent")
+        self.assertEqual(str(raised.exception), ships.MESSAGES["not_text"])
 
     def test_rmsle(self):
         self.assertAlmostEqual(scoring.rmsle([(9, 9)]), 0)
@@ -245,7 +252,8 @@ class ShipFlow(TestCase):
         self.sign_in()
         with mock.patch.object(haggle, "WEEK_1", week_over()):
             self.client.post("/competitions/hour-detective/submit/", self.form())
-            self.assertContains(self.client.get("/competitions/hour-detective/submit/"), "Closed")
+            self.assertContains(self.client.get("/competitions/hour-detective/submit/"), "Shipping is closed for this week.")
+            self.assertEqual(ships.why_not(self.rsvp, competition()), "Shipping is closed for this week.")  # the tab and the buttons agree
         self.assertFalse(Ship.objects.exists())
 
     # The runner API ----------------------------------------------------------------------------
@@ -301,6 +309,15 @@ class ShipFlow(TestCase):
         self.assertNotContains(page, "secret row 1")  # predict.py's output is staff only
         self.assertContains(page, f"{ship.public_score:.4f}")
         self.assertNotContains(page, f"{ship.private_score:.4f}")  # the final score waits for the close
+        self.assertContains(page, "Lower is better.")
+
+    def test_the_ship_page_follows_the_metric_direction(self):
+        ship = make_ship(self.rsvp, status=Ship.SCORED, public_score=0.8)
+        higher = dataclasses.replace(competition(), metric=catalog.Metric("Accuracy", True, 0.5, 0.9))
+        with mock.patch.object(catalog, "get", return_value=higher):
+            page = self.client.get(f"/ships/{ship.pk}/")
+        self.assertContains(page, "Higher is better.")
+        self.assertNotContains(page, "Lower is better.")
 
     def test_bad_predictions_fail_with_a_reason(self):
         make_key()

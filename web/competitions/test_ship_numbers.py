@@ -150,6 +150,11 @@ class InSlack(Running):
         self.assertIn(f"/ships/{RANDOM_ID}/|ship #1> by `Ada Lovelace`", line)
         self.assertNotIn(f"#{RANDOM_ID}", line)
 
+    def test_the_after_run_alert_starts_with_a_warning_emoji(self):
+        ship = make_ship(self.rsvp, status=Ship.QUEUED)
+        notify.finished(ship, [{"code": "lapse_not_theirs", "by": "rule"}])
+        self.assertTrue(self.staff.call_args.args[0].startswith(":warning: Flagged: "))
+
     def test_a_held_ship_is_announced_with_its_number(self):
         held = make_ship(self.rsvp, id=RANDOM_ID, status=Ship.HELD)
         notify.shipped(held)

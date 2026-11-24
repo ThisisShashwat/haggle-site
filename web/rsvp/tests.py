@@ -7,6 +7,7 @@ from django.core.cache import cache
 from django.http import HttpResponseRedirect
 from django.test import TestCase, override_settings
 from django.utils import timezone
+from django_ratelimit.exceptions import Ratelimited
 
 from . import dashboard, hackatime_link
 from .models import RSVP, Event, Visitor
@@ -23,6 +24,12 @@ class Tracking(TestCase):
 
     def beacon(self, payload, ua=CHROME):
         return self.client.post("/t/", json.dumps(payload), content_type="text/plain", headers={"User-Agent": ua})
+
+    def test_a_blocked_request_gets_the_friendly_429_page(self):
+        with mock.patch("rsvp.views.tracking.ingest", side_effect=Ratelimited):
+            response = self.beacon({"name": "pageview", "path": "/"})
+        self.assertContains(response, "Too many tries.", status_code=429)
+        self.assertTemplateUsed(response, "base.html")
 
     def test_pageview_creates_visitor_with_country_from_timezone(self):
         self.client.get("/", headers={"User-Agent": CHROME})
@@ -222,9 +229,10 @@ class SignUp(TestCase):
 
     def test_rsvp_spam_is_rate_limited(self):
         with mock.patch("rsvp.hackclub.redirect_to_signin", return_value=TO_HACK_CLUB):
-            codes = [self.client.post("/rsvp/", {"email": f"a{i}@example.com"}).status_code for i in range(31)]
-        self.assertEqual(codes[:30], [302] * 30)
-        self.assertEqual(codes[30], 403)
+            responses = [self.client.post("/rsvp/", {"email": f"a{i}@example.com"}) for i in range(31)]
+        self.assertEqual([r.status_code for r in responses[:30]], [302] * 30)
+        self.assertContains(responses[30], "Too many tries.", status_code=429)
+        self.assertTemplateUsed(responses[30], "base.html")  # in the site's own layout, not a bare 403
 
     def test_bad_email_is_rejected(self):
         response = self.client.post("/rsvp/", {"email": "nope"})

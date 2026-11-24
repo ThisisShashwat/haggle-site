@@ -9,6 +9,8 @@ import io
 import math
 import random
 
+from django.template.defaultfilters import pluralize
+
 MAX_PREDICTION_BYTES = 2 * 2**20
 
 
@@ -92,13 +94,13 @@ def read_predictions(data, expected_ids, id_column, target_column, exact=True):
     try:
         text = data.decode("utf-8-sig")
     except UnicodeDecodeError:
-        raise Invalid("predictions.csv is not UTF-8 text.") from None
+        raise Invalid("predictions.csv isn't UTF-8 text.") from None
     header, rows = _table(text, "predictions.csv", (id_column, target_column))
     if sorted(header) != sorted([id_column, target_column]):  # never echo the header: predict.py wrote it, and it could carry hidden rows
         raise Invalid(f"predictions.csv must have exactly two columns, {id_column} and {target_column}."
                       + (f" It has {len(header)}." if exact else ""))
     if len(rows) != len(expected_ids):
-        raise Invalid((f"predictions.csv has {len(rows)} rows but needs {len(expected_ids)}" if exact else
+        raise Invalid((f"predictions.csv has {len(rows)} row{pluralize(len(rows))} but needs {len(expected_ids)}" if exact else
                        "predictions.csv has the wrong number of rows") + ", one for every project in test.csv.")
     guesses = {row[id_column]: _hours(row[target_column]) for row in rows}
     if set(guesses) != set(expected_ids):

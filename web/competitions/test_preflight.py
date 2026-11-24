@@ -7,12 +7,13 @@ from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.utils import timezone
+from django.utils.html import escape
 
 from config import haggle
 from rsvp import identity, slack
 from rsvp.models import RSVP
 
-from . import ai, catalog, hackatime, testing
+from . import ai, catalog, hackatime, issues, ship_views, testing
 from .models import Ship
 from .test_ships import AUTH, DEMO, PNG, TOKEN, make_key, make_ship, predictions, week_around_now
 
@@ -193,6 +194,8 @@ class PressShip(Pressing):
         testing.offline(self, seconds=6 * 3600, commits=(2, 50))
         ship = self.ship()
         self.assertIn({"code": "few_commits", "by": "rule", "hours": "6.0", "commits": 2}, ship.findings)
+        self.assertIn("and 2 commits.", issues.text({"code": "few_commits", "hours": "6.0", "commits": 2}))
+        self.assertIn("and 1 commit.", issues.text({"code": "few_commits", "hours": "2.0", "commits": 1}))
 
     def test_no_time_on_a_first_ship_names_the_project(self):
         testing.offline(self, seconds=0)
@@ -545,6 +548,14 @@ class ReviewFixes(Pressing):
         self.client.post(URL, self.form())
         self.assertFalse(Ship.objects.filter(rsvp=self.rsvp).exists())
 
+    def test_too_many_checks_promises_no_time(self):
+        testing.offline(self)
+        with mock.patch.object(ship_views, "_too_many_checks", return_value=True):
+            page = self.client.post(URL, self.form()).content.decode()
+        self.assertIn(escape(f"That's {haggle.PREFLIGHTS_PER_DAY} checks in a day. Try again later."), page)
+        self.assertNotIn("tomorrow", page)
+        self.assertFalse(Ship.objects.filter(rsvp=self.rsvp).exists())
+
     def test_the_picker_lists_this_week_s_projects_with_hours(self):
         week = catalog.get("hour-detective")
         with mock.patch.object(hackatime, "projects", return_value=[("haggle", 5400.0), ("site", 360.0)]) as projects:
@@ -560,6 +571,8 @@ class ReviewFixes(Pressing):
         ship = self.ship(hackatime_project="haggle, school-site,  Haggle ,")
         self.assertEqual(ship.hackatime_project, "haggle, school-site")
         self.assertContains(self.client.post(URL, self.form(hackatime_project=" , ")), "Pick at least one Hackatime project.")
+        self.assertContains(self.client.post(URL, self.form(hackatime_project="")), "Pick at least one Hackatime project.")
+        self.assertNotContains(self.client.post(URL, self.form(hackatime_project="")), "This field is required.")
 
     def test_each_hackatime_project_counts_from_its_own_last_ship_or_the_week_s_start(self):
         fakes = testing.offline(self, seconds=3600)
