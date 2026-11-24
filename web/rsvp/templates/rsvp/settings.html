@@ -43,7 +43,7 @@
     <p class="mt-3 text-base-content/70">Every {{ invites.per_coin }} friends who join through your link and get more than {{ invites.min_hours }} hours approved earn you 1 free coin. Only new sign-ups count.</p>
     <div class="join mt-4 w-full">
       <input id="invite-link" class="input join-item w-full" value="{{ invite_link }}" readonly onfocus="this.select()" aria-label="Your invite link">
-      <button type="button" class="btn join-item" data-track="copy-invite" onclick="navigator.clipboard.writeText(document.getElementById('invite-link').value).then(() => this.textContent = 'Copied')">{% icon "copy" "size-4" %} Copy</button>
+      <button type="button" class="btn join-item" data-track="copy-invite" onclick="const link = document.getElementById('invite-link'); link.select(); navigator.clipboard.writeText(link.value).then(() => this.textContent = 'Copied', () => {})">{% icon "copy" "size-4" %} Copy</button>
     </div>
     <p class="mt-3 text-sm text-base-content/60">{{ invites.joined }} joined, {{ invites.counted }} count so far.</p>
   </div>
