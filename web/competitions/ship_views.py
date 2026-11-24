@@ -187,14 +187,12 @@ def _tracked(me, competition):
 
 def _goal(me, competition):
     """The Ship tab's goal bar: this week's Hackatime hours across all their projects against the goal they picked,
-    with the mark a project needs to count. With two or more projects, the ones still under that mark are named, since
-    the bar's total can pass it while each project is short."""
+    with the mark a project needs to count (reached once every project has it)."""
     mine = projects.for_person(me, competition)
     hours, goal = _tenths(sum(p.seconds for p in mine)), me.goal
     return {"hours": hours, "goal": goal, "hit": hours >= goal, "fill": min(100, int(hours * 100 / goal)),
             "mark": round(haggle.PROJECT_MIN_HOURS * 100 / goal, 1), "min_hours": haggle.PROJECT_MIN_HOURS,
             "counted": bool(mine) and all(p.counts for p in mine),
-            "short": [{"repo_url": p.repo_url, "hours": _tenths(p.seconds)} for p in mine if not p.counts] if len(mine) > 1 else [],
             "choices": haggle.GOAL_CHOICES, "lowest": haggle.PROJECT_MIN_HOURS + 1, "highest": haggle.GOAL_MAX_HOURS}
 
 
