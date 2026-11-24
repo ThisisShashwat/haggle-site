@@ -94,7 +94,7 @@ def read_predictions(data, expected_ids, id_column, target_column, exact=True):
     try:
         text = data.decode("utf-8-sig")
     except UnicodeDecodeError:
-        raise Invalid("predictions.csv is not UTF-8 text.") from None
+        raise Invalid("predictions.csv isn't UTF-8 text.") from None
     header, rows = _table(text, "predictions.csv", (id_column, target_column))
     if sorted(header) != sorted([id_column, target_column]):  # never echo the header: predict.py wrote it, and it could carry hidden rows
         raise Invalid(f"predictions.csv must have exactly two columns, {id_column} and {target_column}."

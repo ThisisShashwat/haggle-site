@@ -39,7 +39,7 @@ MESSAGES = {
     "no_predictions": "predict.py finished but didn't write predictions.csv next to itself.",
     "too_big": "predictions.csv is too big. It should hold only the id and the guess, one row per project.",
     "bad_predictions": "predictions.csv isn't right.",
-    "not_text": "predictions.csv isn't plain UTF-8 text.",
+    "not_text": "predictions.csv isn't UTF-8 text.",
     "copy_failed": "Your repo and its installed packages are too big for us to run (over 1 GB).",
     "runner_error": "Something broke on our side, not yours. Ask in #haggle-help and we'll run it again.",
 }

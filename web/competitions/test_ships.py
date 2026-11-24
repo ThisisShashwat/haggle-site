@@ -129,6 +129,11 @@ class Scoring(TestCase):
         with self.assertRaisesMessage(scoring.Invalid, "bigger than"):
             scoring.read_predictions(b"x" * (scoring.MAX_PREDICTION_BYTES + 1), ids, "project_id", "hours_spent")
 
+    def test_not_utf8_has_one_wording(self):
+        with self.assertRaises(scoring.Invalid) as raised:
+            scoring.read_predictions(b"\xff\xfe\x00", {"p1"}, "project_id", "hours_spent")
+        self.assertEqual(str(raised.exception), ships.MESSAGES["not_text"])
+
     def test_rmsle(self):
         self.assertAlmostEqual(scoring.rmsle([(9, 9)]), 0)
         self.assertAlmostEqual(scoring.rmsle([(math.e - 1, 0)]), 1)
