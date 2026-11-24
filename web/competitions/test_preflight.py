@@ -372,6 +372,13 @@ class WaitingText(Pressing):
                 self.assertNotIn("DM", page)
 
 
+class ShipTabAside(Pressing):
+    def test_the_first_ship_link_says_it_is_a_guide_and_has_a_guide_icon(self):
+        page = self.client.get(URL).content.decode()
+        self.assertRegex(page, r'(?s)<a href="/guides/first-ship/"[^>]*>\s*<svg[^>]*>.*?</svg>\s*Guide: your first ship</a>')
+        self.assertNotIn(">Your first ship</a>", page)
+
+
 @override_settings(RUNNER_TOKEN=TOKEN, AI_API_KEY="")
 class Running(TestCase):
     """Setup and helpers for a run's result; no tests of its own."""

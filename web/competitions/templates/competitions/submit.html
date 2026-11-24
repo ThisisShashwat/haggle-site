@@ -111,7 +111,7 @@
 3f9a1c0b2e,12.5</code></pre>
       <p class="text-base-content/70">One row for each project in <code>test.csv</code>. It runs twice: on 20 public projects for your ship's page, then on the hidden ones for your score. No internet, {{ runner.minutes }} minutes and {{ runner.memory }} per run, CPU only.</p>
       <p class="text-base-content/70">Python {{ runner.python }} with {% for name, version in runner.packages %}{{ name }} {{ version }}{% if not forloop.last %}, {% endif %}{% endfor %} installed. Anything else goes in <code>requirements.txt</code> (installed with internet first, {{ runner.install_minutes }} minutes max). Save your model with the same scikit-learn version, or pin yours in <code>requirements.txt</code>.</p>
-      <a href="{% url 'guide' 'first-ship' %}" class="link font-bold">Your first ship</a>
+      <a href="{% url 'guide' 'first-ship' %}" class="link inline-flex items-center gap-2 font-bold">{% icon "docs" "size-5" %} Guide: your first ship</a>
     </div>
   </aside>
 </div>
