@@ -90,7 +90,7 @@ def _read(slug, name):
 
 
 def _dates(span):
-    """("2026-11-20 00:00", "2026-11-29 23:59") in UTC, as the round's opening and closing times."""
+    """("2026-11-20 00:00", "2026-12-02 23:59") in UTC, as the round's opening and closing times."""
     opens, closes = (datetime.fromisoformat(t).replace(tzinfo=dt_timezone.utc) for t in span)
     return {"opens_at": opens, "closes_at": closes}
 

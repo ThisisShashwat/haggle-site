@@ -9,7 +9,7 @@ Page wording lives in the templates; each week's text lives in competitions/cont
 LAUNCHED = True  # launched 2026-11-20 (Shashwat). False: the site only collects RSVPs and every week says "Starts at launch"
 RSVP_GOAL = 200  # before launch: the home page bar fills up to this, and the FAQ names it
 DATA_REPO = "https://github.com/ThisisShashwat/haggle-data"  # public: each week's data as release assets (2026-11-21)
-WEEK_1 = ("2026-11-20 00:00", "2026-11-29 23:59")  # UTC: Week 1 opens at launch, closes Sunday night (Shashwat, 2026-11-20)
+WEEK_1 = ("2026-11-20 00:00", "2026-12-02 23:59")  # UTC: Week 1 opens at launch, closes Wednesday 2 Dec (Shashwat, 2026-11-24; it was Sunday 29 Nov)
 SUBMISSIONS_PER_DAY = 5  # ships a day per person, reset at midnight UTC; shown in the rules
 SHIPPING_OPENS = None  # a date like "Monday 23 Nov" locks the Ship tab and says when it opens; None once ships work (runner branch, 2026-11-22)
 
