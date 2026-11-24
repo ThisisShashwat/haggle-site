@@ -55,7 +55,7 @@ def _result(ship):
 
 
 def _alert(ship, findings):
-    slack.post_staff(f"{_test()}Flagged: {_who(ship)}. {_texts(findings)} <{_url(reverse('reviews'))}|Reviews>")
+    slack.post_staff(f"{_test()}:warning: Flagged: {_who(ship)}. {_texts(findings)} <{_url(reverse('reviews'))}|Reviews>")
 
 
 def _held(ship):
