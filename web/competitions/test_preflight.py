@@ -270,6 +270,7 @@ class GoalBar(Pressing):
 
     def test_before_any_ship_the_bar_is_empty_and_never_the_old_small_target(self):
         page = self.page()
+        self.assertIn("Your personal goal</p>", page)
         self.assertIn(self.TOTAL.format("0", 10), page)
         self.assertIn("width: 0%", page)
         self.assertNotIn("Your projects", page)

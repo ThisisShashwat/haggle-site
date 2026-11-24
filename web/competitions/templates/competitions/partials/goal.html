@@ -1,5 +1,6 @@
 {# The Ship tab's goal bar: Hackatime hours shipped this week against the goal the person picked, with the mark a project needs to count. The goal buttons hide behind Edit (10 h until they pick one). #}
-<section class="mb-8 rounded-box border border-base-300 p-5" aria-label="Your goal this week">
+<section class="mb-8 rounded-box border border-base-300 p-5" aria-label="Your personal goal this week">
+  <p class="mb-1 text-sm font-bold text-base-content/60">Your personal goal</p>
   <details class="group">
     <summary class="flex cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-2">
       <span><b class="text-3xl tabular-nums">{{ goal.hours|hours }}</b> <span class="text-lg">of <b class="tabular-nums">{{ goal.goal }} h</b> shipped this week</span></span>
