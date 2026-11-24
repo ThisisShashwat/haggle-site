@@ -13,16 +13,19 @@ from django.utils import timezone
 from config import haggle
 from rsvp.models import RSVP
 
+from . import sealed
+
 
 class AnswerKey(models.Model):
     """The hidden rows of one week. Only the runner ever sees the features (as test.csv); the answers and the
-    public/final split never leave this table. Demo rows are public projects from train.csv that every ship guesses
-    in a separate run, before the hidden rows reach it, for its playable page."""
+    public/final split never leave this table. Both are stored encrypted under HIDDEN_ROWS_KEY (sealed.py). Demo rows
+    are public projects from train.csv that every ship guesses in a separate run, before the hidden rows reach it, for
+    its playable page."""
 
     competition = models.CharField(max_length=50, unique=True)
-    features = models.BinaryField()  # gzip of the hidden test.csv: rows shuffled, label columns removed
+    features = models.BinaryField()  # sealed gzip of the hidden test.csv: rows shuffled, label columns removed
     demo_features = models.BinaryField(default=b"")  # gzip of the demo test.csv, same columns
-    answers = models.BinaryField()  # gzip CSV: id, target, public (hidden rows only)
+    answers = models.BinaryField()  # sealed gzip CSV: id, target, public (hidden rows only)
     demo = models.BinaryField()  # gzip CSV: the demo rows with every column, their real target included
     hidden_rows = models.PositiveIntegerField()
     demo_rows = models.PositiveIntegerField()
@@ -37,13 +40,13 @@ class AnswerKey(models.Model):
         return self.uploaded.strftime("%Y%m%d%H%M%S")
 
     def features_csv(self):
-        return gzip.decompress(bytes(self.features))
+        return gzip.decompress(sealed.unlock(self.features))
 
     def demo_features_csv(self):
         return gzip.decompress(bytes(self.demo_features))
 
     def answers_csv(self):
-        return gzip.decompress(bytes(self.answers)).decode()
+        return gzip.decompress(sealed.unlock(self.answers)).decode()
 
     def demo_csv(self):
         return gzip.decompress(bytes(self.demo)).decode()

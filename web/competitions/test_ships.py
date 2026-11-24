@@ -18,7 +18,7 @@ from config import haggle
 from rsvp import identity
 from rsvp.models import RSVP
 
-from . import catalog, scoring, ships, testing
+from . import catalog, keys, scoring, ships, testing
 from .models import AnswerKey, Ship
 
 TOKEN = "test-runner-token"
@@ -57,9 +57,9 @@ def competition():
 
 def make_key():
     built = scoring.build_key(HIDDEN, DEMO, competition(), 30, rng=random.Random(1))
-    return AnswerKey.objects.create(
-        competition="hour-detective", hidden_rows=built["hidden_rows"], demo_rows=built["demo_rows"],
-        **{k: gzip.compress(built[k].encode()) for k in ("features", "demo_features", "answers", "demo")})
+    key = keys.fill(AnswerKey(competition="hour-detective"), built)
+    key.save()
+    return key
 
 
 def make_ship(rsvp, **fields):

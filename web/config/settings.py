@@ -142,17 +142,20 @@ AUTHLIB_OAUTH_CLIENTS = {
 # Personal data for Hack Club HQ's YSWS database (rsvp/pii.py, docs/20-pii.md). PII_KEY: one or more Fernet keys, comma
 # separated, newest first; only in the server's environment, never derived from SECRET_KEY, so a database dump or a
 # leaked SECRET_KEY reveals nothing. Unset: no personal data and no Hackatime token is stored at all.
-def _fernet_keys(value):
-    """The keys in a comma-separated value. A typo stops the server instead of quietly storing nothing."""
-    keys = [key.strip() for key in value.split(",") if key.strip()]
+def _fernet_keys(name):
+    """The keys in a comma-separated environment variable. A typo stops the server instead of quietly storing nothing."""
+    keys = [key.strip() for key in os.environ.get(name, "").split(",") if key.strip()]
     try:
         [Fernet(key) for key in keys]
     except ValueError:
-        raise ImproperlyConfigured("PII_KEY holds something that isn't a Fernet key (docs/20-pii.md).") from None
+        raise ImproperlyConfigured(f"{name} holds something that isn't a Fernet key.") from None
     return keys
 
 
-PII_KEYS = _fernet_keys(os.environ.get("PII_KEY", ""))
+PII_KEYS = _fernet_keys("PII_KEY")
+# The hidden rows and their answers at rest (competitions/sealed.py, docs/17-runner.md): Fernet keys like PII_KEY but their
+# own, so neither key opens the other's data. Unset: no answer key can be uploaded. A test run gets a throwaway key.
+HIDDEN_ROWS_KEYS = _fernet_keys("HIDDEN_ROWS_KEY") or ([Fernet.generate_key().decode()] if "test" in sys.argv else [])
 # HCA_PII_SCOPES=1 also asks Hack Club Auth for birthdate and address. Only an app HQ made "HQ official" may ask: for any
 # other app every sign-in fails. On, it also blocks shipping until a person's address and birthday are stored.
 HCA_PII_SCOPES = os.environ.get("HCA_PII_SCOPES") == "1"
