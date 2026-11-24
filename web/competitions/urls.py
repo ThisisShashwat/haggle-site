@@ -17,6 +17,7 @@ urlpatterns = [
     path("ships/<int:pk>/check/", ship_views.check_again, name="ship_check"),
     path("competitions/<slug:slug>/submit/", ship_views.submit, name="submit"),
     path("competitions/<slug:slug>/hackatime-projects/", ship_views.hackatime_projects, name="hackatime_projects"),
+    path("lapse-check/", ship_views.lapse_check, name="lapse_check"),
     path("ships/<int:pk>/try/", ship_views.try_ship, name="ship_try"),
     path("tries/<str:key>/", ship_views.trial_status, name="trial"),
     path("runner/claim/", runner_api.claim, name="runner_claim"),

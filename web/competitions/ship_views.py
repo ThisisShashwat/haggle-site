@@ -4,7 +4,6 @@ import logging
 from decimal import ROUND_DOWN, Decimal
 
 from django.contrib import messages
-from django.core.cache import cache
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -15,10 +14,10 @@ from django_ratelimit.core import is_ratelimited
 from django_ratelimit.decorators import ratelimit
 
 from config import haggle
-from rsvp import hackatime_link, identity, slack
+from rsvp import identity, slack
 from rsvp.models import RSVP
 
-from . import catalog, hackatime, issues, preflight, projects, scoring, ships, trials
+from . import catalog, issues, lapse, lookups, preflight, projects, scoring, ships, trials
 from .forms import ShipForm
 from .models import AnswerKey, Ship, Trial
 from .views import competition_or_404, tab_context
@@ -69,7 +68,8 @@ def submit(request, slug):
         return _to_sign_in(competition)
     mine = list(Ship.objects.filter(rsvp=me, competition=slug).exclude(status=Ship.DRAFT)
                 .defer("screenshot", "predictions", "log", "demo_log", "predict_py")[:20]) if me else []
-    form = ShipForm(request.POST or None, request.FILES or None, last=mine[0] if mine else None)  # their own latest ship
+    form = ShipForm(request.POST or None, request.FILES or None, last=mine[0] if mine else None,  # their own latest ship
+                    person=me, competition=competition)
     if request.method == "POST" and not blocked and form.is_valid():
         ship, blocked = (None, TOO_MANY_CHECKS) if _too_many_checks(request) else ships.draft(me, competition, form.cleaned_data)
         if ship:
@@ -236,14 +236,31 @@ def trial_status(request, key):
 
 @require_GET
 def hackatime_projects(request, slug):
-    """The signed-in person's Hackatime projects with their hours since the week opened, for the Ship form's picker.
-    `projects` is null when Hackatime didn't say (private stats, no Slack id, down): the form then takes typed names."""
+    """The signed-in person's Hackatime projects with their hours since the week opened, for the Ship form's picker: the
+    only names the form takes (ShipForm checks again). `projects` is null when Hackatime didn't say (private stats and
+    no token, down), and empty when it has no time for them this week."""
     competition, me = competition_or_404(slug), _me(request)
     if me is None:
         raise Http404("Sign in first")
-    key = f"hackatime-projects:{me.pk}:{slug}"
-    found = cache.get(key)
+    found = lookups.hackatime_projects(me, competition)
+    return JsonResponse({"projects": None if found is None else
+                         [{"name": name, "hours": round(seconds / 3600, 1)} for name, seconds in found]})
+
+
+@require_GET
+@ratelimit(key=_person_key, rate="60/m", block=True)
+def lapse_check(request):
+    """One link from a Lapse row of the Ship form: the timelapse's real recorded minutes and whether Lapse lists the
+    signed-in person as its owner, or that Lapse can't find it (`not_found`) or didn't answer (`unavailable`). The
+    owner's Slack id itself is never sent. ShipForm checks again on Ship."""
+    me = _me(request)
+    if me is None:
+        raise Http404("Sign in first")
+    found = lapse.parse(request.GET.get("link", ""))
     if found is None:
-        found = hackatime.projects(me.slack_id, competition.opens_at, timezone.now(), hackatime_link.token_of(me)) or []
-        cache.set(key, found, 60)
-    return JsonResponse({"projects": [{"name": name, "hours": round(seconds / 3600, 1)} for name, seconds in found] or None})
+        return JsonResponse({"status": "invalid"}, status=400)
+    timelapse = lookups.timelapse(found)
+    if timelapse.status != "ok":
+        return JsonResponse({"status": timelapse.status})
+    return JsonResponse({"status": "ok", "minutes": round(timelapse.seconds / 60),
+                         "mine": bool(me.slack_id) and timelapse.owner == me.slack_id})
