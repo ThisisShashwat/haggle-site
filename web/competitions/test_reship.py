@@ -106,7 +106,7 @@ class Reship(Pressing):
         self.assertIn("Say what your model does, in at least 20 characters.", page)
         self.assertIn(">too short</textarea>", page)
         self.assertEqual(page.count("data-edit>Edit</button>"), 3)
-        self.assertIn("Paste the link to your public GitHub repo", self.again(repo_url="https://gitlab.com/ada/model").content.decode())
+        self.assertIn("Paste the link to your GitHub repo",self.again(repo_url="https://gitlab.com/ada/model").content.decode())
         self.assertEqual(Ship.objects.count(), 1)
 
     def test_what_they_did_is_needed_from_the_second_ship(self):

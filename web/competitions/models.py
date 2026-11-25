@@ -102,6 +102,9 @@ class Ship(models.Model):
 
     # Pre-flight (docs/19-ship-checks.md). The project is the GitHub repo: its id survives renames.
     repo_id = models.BigIntegerField(null=True, blank=True, db_index=True)
+    # Read through the haggle GitHub App because it was private, and not seen public since: make_repos_public must make
+    # it public after the close, and the staff CSV leaves it out until then (docs/22-private-repos.md).
+    private = models.BooleanField(default=False)
     root_commit = models.CharField(max_length=40, blank=True, db_index=True)  # the first commit: links copies of one history
     predict_sha = models.CharField(max_length=64, blank=True, db_index=True)  # sha256 of predict.py at `commit`
     predict_py = models.TextField(blank=True)  # predict.py at `commit`, first 30,000 characters: for the AI after a failed run, and staff

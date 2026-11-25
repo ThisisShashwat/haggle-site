@@ -54,7 +54,7 @@ class ShipForm(forms.Form):
     def clean_repo_url(self):
         url = self.cleaned_data["repo_url"].strip().removesuffix("/").removesuffix(".git")
         if not re.fullmatch(haggle.SHIP_REPO_PATTERN, url):
-            raise forms.ValidationError("Paste the link to your public GitHub repo, like https://github.com/you/hour-detective.")
+            raise forms.ValidationError("Paste the link to your GitHub repo, like https://github.com/you/hour-detective.")
         return url
 
     def clean_screenshot(self):

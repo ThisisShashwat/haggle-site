@@ -17,7 +17,7 @@ from config import haggle
 from rsvp import identity, slack
 from rsvp.models import RSVP
 
-from . import catalog, issues, lapse, lookups, preflight, projects, scoring, ships, trials
+from . import catalog, github_app, issues, lapse, lookups, preflight, projects, scoring, ships, trials
 from .forms import ShipForm
 from .models import AnswerKey, Ship, Trial
 from .views import competition_or_404, tab_context
@@ -79,6 +79,7 @@ def submit(request, slug):
         "form": form, "blocked": blocked, "sign_in_again": blocked == ships.DETAILS_MISSING, "mine": mine, "person": me,
         "left_today": me and max(0, haggle.SUBMISSIONS_PER_DAY - ships.ships_today(me, competition)),
         "tracked": _tracked(me, competition) if me else None,
+        "github_app_url": github_app.install_url(),
         "goal": _goal(me, competition) if me else None,
         "runner": {"python": haggle.RUNNER_PYTHON, "packages": haggle.RUNNER_PACKAGES, "minutes": haggle.RUN_MINUTES,
                    "install_minutes": haggle.INSTALL_MINUTES, "memory": haggle.RUN_MEMORY},

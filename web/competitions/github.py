@@ -1,7 +1,9 @@
-"""Facts about a ship's public GitHub repo, from GitHub's public API. It works without a token at a low rate limit;
-GITHUB_TOKEN raises it. The owner and name come from a repo link the Ship form already checked, and the request
-URLs are built here. `repo_facts` is the hours check's quick look. `snapshot`, `compare` and `commits_since` are the
-pre-flight's: they read the repo at one pinned commit, so the code we check is the code we run."""
+"""Facts about a ship's GitHub repo, from GitHub's API. It works without a token at a low rate limit; GITHUB_TOKEN
+raises it. A private repo is read through the haggle GitHub App (github_app.py) with a read token for that repo alone,
+which the Snapshot carries for the reads after the first. The owner and name come from a repo link the Ship form
+already checked, and the request URLs are built here. `repo_facts` is the hours check's quick look. `snapshot`,
+`compare` and `commits_since` are the pre-flight's: they read the repo at one pinned commit, so the code we check is
+the code we run."""
 
 import re
 from concurrent.futures import ThreadPoolExecutor
@@ -12,7 +14,7 @@ from urllib.parse import quote
 import requests
 from django.conf import settings
 
-from . import outbound
+from . import github_app, outbound
 
 REPO = re.compile(r"https://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)")
 FULL_NAME = re.compile(r"([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)")
@@ -42,8 +44,9 @@ def repo_facts(repo_url, start, end):
 
 @dataclass
 class Snapshot:
-    """Status "ok"; "missing" (no such public repo: a private one looks the same); "empty" (no commits); "unavailable"
-    (GitHub didn't answer, or answered something we can't read)."""
+    """Status "ok"; "missing" (no such repo we can read: not there, or private without the haggle app); "app_all" (private,
+    and the app was given all their repos: refused); "empty" (no commits); "unavailable" (GitHub didn't answer, or
+    answered something we can't read)."""
 
     status: str
     repo_id: int | None = None
@@ -59,12 +62,29 @@ class Snapshot:
     tree_truncated: bool = False  # GitHub cut the tree short, so `tree` is not every file
     files: dict = field(default_factory=dict)  # path -> bytes, for the files in READ and the READMEs, each cut at MAX_FILE_BYTES
     cut: set = field(default_factory=set)  # the paths in `files` that were cut
+    private: bool = False  # read through the haggle GitHub App: GitHub hides it from everyone else
+    token: str = ""  # the app's read token for this repo alone, for the reads after the first; revoke it when done
+
+
+def repo_name(repo_url):
+    """"owner/name" from a repo link, or ""."""
+    match = REPO.fullmatch(repo_url or "")
+    return "/".join(match.groups()) if match and _base("/".join(match.groups())) else ""
+
+
+def is_public(full_name):
+    """Whether anyone can see "owner/name": False for a private or deleted repo, None when GitHub didn't say (down, or
+    the repo was renamed)."""
+    base = _base(full_name)
+    return _public(base) if base else False
 
 
 def snapshot(repo_url):
     """The repo at the head of its default branch. When a step fails after the repo itself was read, the Snapshot
-    is "unavailable" but keeps what was read, so the caller still knows the repo's id."""
+    is "unavailable" but keeps what was read, so the caller still knows the repo's id. The caller revokes `token`."""
     snap, branch = _find_repo(repo_url)
+    if snap.status == "missing":  # no such repo, or a private one: try the haggle GitHub App
+        snap, branch = _through_app(repo_url)
     if snap.status != "ok":
         return snap
     base = _base(snap.full_name)
@@ -73,37 +93,58 @@ def snapshot(repo_url):
         return snap
     snap.status = _read_tree(snap, base)
     if snap.status == "ok":
-        snap.files, snap.cut = _read_files(base, snap.commit, snap.tree)
+        snap.files, snap.cut = _read_files(base, snap.commit, snap.tree, snap.token)
     return snap
 
 
-def compare(full_name, base, head):
+def _through_app(repo_url):
+    """A repo GitHub hides from us, read through the haggle GitHub App when they installed it on just the repos they
+    chose. "missing" when it isn't installed there; "app_all" when it was given all their repos."""
+    name = repo_name(repo_url)
+    found = github_app.installation(name)
+    if found is None:
+        return Snapshot("missing"), ""
+    if not found.selected:
+        return Snapshot("app_all"), ""
+    token = github_app.token(found, name, github_app.READ)
+    if not token:
+        return Snapshot("unavailable"), ""
+    snap, branch = _find_repo(repo_url, token)
+    if snap.status != "ok":
+        github_app.revoke(token)
+        return snap, branch
+    snap.token = token
+    return snap, branch
+
+
+def compare(full_name, base, head, token=""):
     """(commits from `base` to `head`, lines changed in them), or (None, None) when GitHub can't say. GitHub lists
     at most 300 changed files, so for a bigger change the lines are a floor."""
     repo = _base(full_name)
     if repo is None or not (_is_sha(base) and _is_sha(head)):
         return None, None
-    body = _body(_call(f"{repo}/compare/{base}...{head}"))
+    body = _body(_call(f"{repo}/compare/{base}...{head}", token=token))
     try:
         return body["ahead_by"], sum(changed["changes"] for changed in body["files"])
     except BAD_SHAPE:
         return None, None
 
 
-def commits_since(full_name, commit, since):
+def commits_since(full_name, commit, since, token=""):
     """How many commits reachable from `commit` were made at or after `since` (a datetime), or None when GitHub can't say."""
     repo = _base(full_name)
     if repo is None or not _is_sha(commit):
         return None
-    response = _call(f"{repo}/commits", params={"sha": commit, "since": _iso(since), "per_page": 1})
+    response = _call(f"{repo}/commits", params={"sha": commit, "since": _iso(since), "per_page": 1}, token=token)
     items = _body(response)
     return _count(response, len(items)) if isinstance(items, list) else None
 
 
-def _call(url, method="GET", accept="application/vnd.github+json", **kwargs):
+def _call(url, method="GET", accept="application/vnd.github+json", token="", **kwargs):
+    """`token`: a private repo's read token from the haggle app; otherwise GITHUB_TOKEN, if set."""
     headers = {"Accept": accept}
-    if settings.GITHUB_TOKEN:
-        headers["Authorization"] = f"Bearer {settings.GITHUB_TOKEN}"
+    if token or settings.GITHUB_TOKEN:
+        headers["Authorization"] = f"Bearer {token or settings.GITHUB_TOKEN}"
     try:
         return outbound.get(url, method, headers=headers, **kwargs)
     except outbound.Unreachable:
@@ -163,30 +204,31 @@ def _count(response, alone):
     return None if "next" in response.links else alone
 
 
-def _find_repo(repo_url):
-    """(Snapshot, default branch). Status "ok" with the repo's facts filled in, or just the failing status."""
+def _find_repo(repo_url, token=""):
+    """(Snapshot, default branch). Status "ok" with the repo's facts filled in, or just the failing status. A private
+    repo is "missing" unless it is read with the app's `token`."""
     match = REPO.fullmatch(repo_url)
     base = _base("/".join(match.groups())) if match else None
     if base is None:
         return Snapshot("missing"), ""
-    response = _call(base)
+    response = _call(base, token=token)
     if response is not None and response.status_code == 301:  # renamed or moved: follow it once
         moved = outbound.json_of(response)
         url = moved.get("url", "") if isinstance(moved, dict) else ""
-        response = _call(url) if isinstance(url, str) and MOVED.fullmatch(url) else None
+        response = _call(url, token=token) if isinstance(url, str) and MOVED.fullmatch(url) else None
     if response is None or response.status_code not in (200, 404):
         return Snapshot("unavailable"), ""
     if response.status_code == 404:
         return Snapshot("missing"), ""
-    return _read_repo(outbound.json_of(response))
+    return _read_repo(outbound.json_of(response), bool(token))
 
 
-def _read_repo(body):
+def _read_repo(body, through_app):
     try:
-        if body["private"]:
+        if body["private"] and not through_app:
             return Snapshot("missing"), ""
         snap = Snapshot(
-            "ok", repo_id=body["id"], full_name=body["full_name"], size_kb=body["size"],
+            "ok", repo_id=body["id"], full_name=body["full_name"], size_kb=body["size"], private=bool(body["private"]),
             fork_of=(body.get("parent") or {}).get("full_name", "") if body["fork"] else "",
             template=(body.get("template_repository") or {}).get("full_name", ""),
             created_at=datetime.fromisoformat(body["created_at"]).astimezone(UTC),
@@ -208,7 +250,7 @@ def _first_sha(response):
 
 def _read_history(snap, base, branch):
     """Fills in commit, total_commits and root_commit. Returns "ok", "empty" or "unavailable"."""
-    response = _call(base + "/commits", params={"sha": branch, "per_page": 1})
+    response = _call(base + "/commits", params={"sha": branch, "per_page": 1}, token=snap.token)
     if response is not None and response.status_code == 409:  # GitHub's answer for a repo with no commits at all
         return "empty"
     snap.commit = _first_sha(response)
@@ -220,13 +262,13 @@ def _read_history(snap, base, branch):
     if snap.total_commits == 1:
         snap.root_commit = snap.commit
     else:  # the last page of the same list, pinned to the head so a push in between can't shift it
-        snap.root_commit = _first_sha(_call(base + "/commits", params={"sha": snap.commit, "per_page": 1, "page": snap.total_commits}))
+        snap.root_commit = _first_sha(_call(base + "/commits", params={"sha": snap.commit, "per_page": 1, "page": snap.total_commits}, token=snap.token))
     return "ok" if snap.root_commit else "unavailable"
 
 
 def _read_tree(snap, base):
     """Fills in tree and tree_truncated. Returns "ok" or "unavailable"."""
-    body = _body(_call(f"{base}/git/trees/{snap.commit}", params={"recursive": 1}))
+    body = _body(_call(f"{base}/git/trees/{snap.commit}", params={"recursive": 1}, token=snap.token))
     try:
         tree = [(item["path"], item["size"]) for item in body["tree"] if item["type"] == "blob"]
         truncated = bool(body["truncated"])
@@ -236,21 +278,21 @@ def _read_tree(snap, base):
     return "ok"
 
 
-def _read_files(base, commit, tree):
+def _read_files(base, commit, tree, token=""):
     """({path: bytes}, {paths that were cut}) for the files worth reading, fetched all at once. A file that can't be fetched is left out."""
     top = {path for path, _ in tree if "/" not in path}  # nothing in subfolders
     readmes = sorted(path for path in top if path.lower().startswith("readme"))[:MAX_READMES]
     paths = [path for path in READ if path in top] + readmes
     with ThreadPoolExecutor() as pool:
-        fetched = dict(zip(paths, pool.map(lambda path: _fetch_file(base, commit, path), paths)))
+        fetched = dict(zip(paths, pool.map(lambda path: _fetch_file(base, commit, path, token), paths)))
     got = {path: result for path, result in fetched.items() if result}
     return {path: data for path, (data, _) in got.items()}, {path for path, (_, was_cut) in got.items() if was_cut}
 
 
-def _fetch_file(base, commit, path):
+def _fetch_file(base, commit, path, token=""):
     """(the file's bytes cut at MAX_FILE_BYTES, whether they were cut), or None when GitHub didn't give the file.
     The body is streamed and dropped after one byte more than the limit, so a huge file costs little."""
-    response = _call(f"{base}/contents/{quote(path)}", params={"ref": commit}, accept="application/vnd.github.raw", stream=True)
+    response = _call(f"{base}/contents/{quote(path)}", params={"ref": commit}, accept="application/vnd.github.raw", stream=True, token=token)
     if response is None:
         return None
     try:

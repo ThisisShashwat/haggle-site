@@ -33,6 +33,9 @@ PY = haggle.RUNNER_PYTHON
 CATALOG = {
     # The repo, read at the pinned commit
     "repo_missing": Issue(BLOCK, "No public repo at that link. Is it private, or is the link misspelled?"),
+    # the same, once private repos can ship through the haggle GitHub App (docs/22-private-repos.md)
+    "repo_hidden": Issue(BLOCK, "We can't see a repo at that link. Check the link. If it's private, install the haggle app on it first: the link is under the repo box."),
+    "repo_app_all": Issue(BLOCK, "The haggle app can see all your repos. In GitHub's settings, give it only the repo you're shipping."),
     "repo_empty": Issue(BLOCK, "Your repo has no commits yet. Push your code first."),
     "github_down": Issue(TIP, "We couldn't reach GitHub to check your repo, so these checks are incomplete. We'll still run it."),
     "no_predict": Issue(BLOCK, "There's no predict.py at the top of your repo."),

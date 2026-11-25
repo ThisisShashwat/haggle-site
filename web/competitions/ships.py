@@ -110,7 +110,7 @@ def next_number(rsvp, competition):
 
 
 # A draft's pre-flight results, emptied whenever it is checked from a new form.
-FRESH_DRAFT = {"commit": "", "repo_id": None, "root_commit": "", "predict_sha": "", "predict_py": "", "findings": [],
+FRESH_DRAFT = {"commit": "", "repo_id": None, "private": False, "root_commit": "", "predict_sha": "", "predict_py": "", "findings": [],
                "ai_status": "", "checked_at": None, "hackatime_seconds": None, "commits_since": None, "lines_changed": None}
 
 

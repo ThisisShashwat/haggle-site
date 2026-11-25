@@ -31,7 +31,7 @@
           <span class="font-bold">GitHub repo</span>
           <span class="input mt-2 w-full {% if form.repo_url.errors %}input-error{% endif %}">{% icon "github" "size-5 opacity-50" %}<input type="url" name="repo_url" value="{{ form.repo_url.value|default:'' }}" placeholder="https://github.com/you/hour-detective" required></span>
           {% for e in form.repo_url.errors %}<span class="mt-1 block text-sm text-error">{{ e }}</span>{% endfor %}
-          <span class="mt-1 block text-sm text-base-content/60">Public, with a <code>predict.py</code> at the top, and a commit at least every 60 minutes of coding.</span>
+          <span class="mt-1 block text-sm text-base-content/60">{% if github_app_url %}Public, or private with <a href="{{ github_app_url }}" class="link" target="_blank" rel="noopener">the haggle app</a> on just this repo (it makes the repo public when the week closes). With{% else %}Public, with{% endif %} a <code>predict.py</code> at the top, and a commit at least every 60 minutes of coding.</span>
         </label>
       </div>
       <div data-field>

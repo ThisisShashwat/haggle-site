@@ -21,7 +21,7 @@ from config import haggle
 from rsvp import hackatime_link
 from rsvp.models import RSVP
 
-from . import ai, github, hackatime, issues, lapse, notify, rules, ships
+from . import ai, github, github_app, hackatime, issues, lapse, notify, rules, ships
 from .models import Ship, names
 
 TEXT_FILES = ("predict.py", "requirements.txt")
@@ -40,8 +40,15 @@ class Outside:
 
 def check(ship, competition):
     """Fill a draft's pre-flight fields and findings. Returns the ship as checked; it is saved only if it is still
-    the same draft (same pk, still a draft, same form)."""
+    the same draft (same pk, still a draft, same form). A private repo's read token is revoked when the check ends."""
     snap = github.snapshot(ship.repo_url)
+    try:
+        return _check(ship, competition, snap)
+    finally:
+        github_app.revoke(snap.token)
+
+
+def _check(ship, competition, snap):
     findings = _repo_status(snap)
     if snap.commit:
         _pin(ship, snap)
@@ -95,7 +102,9 @@ def hold(findings):
 
 def _repo_status(snap):
     if snap.status == "missing":
-        return [_f("repo_missing")]
+        return [_f("repo_hidden" if github_app.configured() else "repo_missing")]
+    if snap.status == "app_all":
+        return [_f("repo_app_all")]
     if snap.status == "empty":
         return [_f("repo_empty")]
     if snap.status != "ok":
@@ -105,7 +114,7 @@ def _repo_status(snap):
 
 def _pin(ship, snap):
     """The code we check is the code the runner clones: it fetches exactly this commit."""
-    ship.commit, ship.repo_id, ship.root_commit = snap.commit, snap.repo_id, snap.root_commit
+    ship.commit, ship.repo_id, ship.root_commit, ship.private = snap.commit, snap.repo_id, snap.root_commit, snap.private
     predict = snap.files.get("predict.py")
     ship.predict_sha = hashlib.sha256(predict).hexdigest() if predict is not None and "predict.py" not in snap.cut else ""
     ship.predict_py = _decode(predict or b"")[:PREDICT_CHARS]
@@ -208,9 +217,9 @@ def _outside(ship, snap, previous, windows, commits_since):
     with ThreadPoolExecutor() as pool:
         stats = pool.submit(hackatime.total, slack_id, windows, now, token) if slack_id or token else None
         if previous and previous.commit and snap.full_name:
-            work = pool.submit(github.compare, snap.full_name, previous.commit, snap.commit)
+            work = pool.submit(github.compare, snap.full_name, previous.commit, snap.commit, snap.token)
         elif snap.commit and snap.full_name:
-            work = pool.submit(lambda: (github.commits_since(snap.full_name, snap.commit, commits_since), None))
+            work = pool.submit(lambda: (github.commits_since(snap.full_name, snap.commit, commits_since, snap.token), None))
         else:
             work = None
         lapses = [pool.submit(lapse.timelapse, found) for found in map(lapse.parse, ship.lapse.splitlines()) if found]

@@ -205,8 +205,8 @@ class ShipFlow(TestCase):
     def test_bad_fields_are_refused(self):
         self.sign_in()
         for field, value, problem in (
-            ("repo_url", "https://gitlab.com/ada/x", "public GitHub repo"),
-            ("repo_url", "https://github.com/ada/x/tree/main", "public GitHub repo"),
+            ("repo_url", "https://gitlab.com/ada/x", "your GitHub repo"),
+            ("repo_url", "https://github.com/ada/x/tree/main", "your GitHub repo"),
             ("screenshot", SimpleUploadedFile("x.png", b"<html><script>alert(1)</script>", "image/png"), "PNG, JPEG or WebP"),
             ("lapse", "javascript:alert(1)", "Each link must be a Lapse timelapse"),
             ("lapse", "https://youtube.com/watch?v=lapse", "Each link must be a Lapse timelapse"),
