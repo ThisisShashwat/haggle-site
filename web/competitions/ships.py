@@ -28,7 +28,7 @@ DETAILS_MISSING = "Add your address and birthday to your Hack Club account at au
 LOG_CHARS = 20_000
 
 MESSAGES = {
-    "clone_failed": "We couldn't clone your repo. Check that it's public and that the link is right.",
+    "clone_failed": "We couldn't clone your repo. Check the link, and that it's public or has the haggle app.",
     "no_predict": "Your repo has no predict.py at the top level.",
     "install_failed": "pip couldn't install your requirements.txt. The end of its output is below.",
     "install_timeout": f"Cloning your repo and installing requirements.txt took longer than {haggle.INSTALL_MINUTES} minutes.",
@@ -159,6 +159,8 @@ def finish(ship, report, competition):
     commit = str(report.get("commit", ""))
     if ship.commit and COMMIT.fullmatch(commit) and commit != ship.commit:
         code = "runner_error"  # it ran other code than the pre-flight checked: run it again on the pinned commit
+    if code == "clone_failed" and ship.private and ship.attempts < MAX_ATTEMPTS:
+        code = "runner_error"  # a private clone needs a fresh token from GitHub, which may have hiccuped: try again
     ship.commit = ship.commit or (commit if COMMIT.fullmatch(commit) else "")
     ship.seconds = _number(report.get("seconds"))
     ship.install_log = _text(report.get("install_log"))

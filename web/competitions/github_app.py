@@ -18,10 +18,13 @@ from django.conf import settings
 from . import outbound
 
 API = "https://api.github.com"
-READ = {"contents": "read"}
-ADMIN = {"administration": "write"}
+READ = {"contents": "read", "metadata": "read"}
+ADMIN = {"administration": "write", "metadata": "read"}  # metadata: to check the repo's id before changing it
 FULL_NAME = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
-TOKEN = re.compile(r"ghs_[A-Za-z0-9]{20,250}")  # the shape of GitHub's installation tokens
+# GitHub's installation tokens, old (ghs_ and 36 letters and digits) and since 2026 stateless (ghs_<app id>_<JWT>,
+# about 520 characters with dots, dashes and underscores). GitHub says to treat them as opaque; this only keeps out
+# anything that isn't one, so nothing else reaches a URL or a header.
+TOKEN = re.compile(r"ghs_[A-Za-z0-9._-]{36,2000}")
 
 
 @dataclass(frozen=True)
@@ -40,10 +43,14 @@ def install_url():
 
 
 def installation(full_name):
-    """The app's installation on "owner/name", or None: not installed there, not set up, or GitHub didn't answer."""
+    """The app's installation on "owner/name"; False when it isn't installed there (or the app isn't set up); None
+    when GitHub didn't answer, or answered something else (a renamed repo's redirect, a rate limit)."""
     if not configured() or not _valid(full_name):
-        return None
-    body = _json(_call("GET", f"{API}/repos/{full_name}/installation", _app_jwt()))
+        return False
+    response = _call("GET", f"{API}/repos/{full_name}/installation", _app_jwt())
+    if response is not None and response.status_code == 404:
+        return False
+    body = _json(response)
     try:
         return Installation(int(body["id"]), body["repository_selection"] == "selected")
     except (KeyError, TypeError, ValueError):
@@ -52,7 +59,7 @@ def installation(full_name):
 
 def token(found, full_name, permissions):
     """A token for this one repo with only `permissions`, or None. Never for an installation on all their repos."""
-    if found is None or not found.selected or not _valid(full_name):
+    if not found or not found.selected or not _valid(full_name):
         return None
     body = _json(_call("POST", f"{API}/app/installations/{found.id}/access_tokens", _app_jwt(),
                        json={"repositories": [full_name.split("/")[1]], "permissions": permissions}), 201)
@@ -61,7 +68,8 @@ def token(found, full_name, permissions):
 
 
 def read_token(full_name):
-    """A Contents-read token for this one repo, or None when the app isn't installed on just the repos they chose."""
+    """A Contents-read token for this one repo, or None when the app isn't installed on just the repos they chose
+    (or GitHub didn't answer)."""
     return token(installation(full_name), full_name, READ)
 
 
@@ -71,11 +79,15 @@ def revoke(made):
         _call("DELETE", f"{API}/installation/token", made)
 
 
-def make_public(full_name):
-    """Make one repo public. "public" once GitHub says it is (made so now, or it already was), else why not:
-    "not_installed", "all_repos" (refused, never touched), or "unavailable" (GitHub didn't answer or refused)."""
+def make_public(full_name, repo_id):
+    """Make the repo with this id, found by its name, public. "public" once GitHub says it is (made so now, or it
+    already was), else why not: "not_installed", "all_repos" (refused, never touched), "replaced" (that name is
+    another repo now: renamed or deleted and made again; never touched), or "unavailable" (GitHub didn't answer or
+    refused: run it again)."""
     found = installation(full_name)
     if found is None:
+        return "unavailable"
+    if not found:
         return "not_installed"
     if not found.selected:
         return "all_repos"
@@ -83,6 +95,9 @@ def make_public(full_name):
     if admin is None:
         return "unavailable"
     try:
+        repo = _json(_call("GET", f"{API}/repos/{full_name}", admin))
+        if not isinstance(repo, dict) or repo.get("id") != repo_id:
+            return "unavailable" if repo is None else "replaced"
         repo = _json(_call("PATCH", f"{API}/repos/{full_name}", admin, json={"private": False}))
     finally:
         revoke(admin)

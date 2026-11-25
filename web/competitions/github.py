@@ -79,6 +79,21 @@ def is_public(full_name):
     return _public(base) if base else False
 
 
+def seen_by_id(repo_id):
+    """How the repo with this id looks now, whatever it's called: (True, "owner/name") when public, (False, "") when
+    GitHub hides it (private or deleted), (None, "") when GitHub didn't say."""
+    response = _call(f"https://api.github.com/repositories/{int(repo_id)}")
+    if response is None or response.status_code not in (200, 404):
+        return None, ""
+    if response.status_code == 404:
+        return False, ""
+    body = outbound.json_of(response)
+    try:
+        return (False, "") if body["private"] else (True, body["full_name"])
+    except BAD_SHAPE:
+        return None, ""
+
+
 def snapshot(repo_url):
     """The repo at the head of its default branch. When a step fails after the repo itself was read, the Snapshot
     is "unavailable" but keeps what was read, so the caller still knows the repo's id. The caller revokes `token`."""
@@ -87,22 +102,33 @@ def snapshot(repo_url):
         snap, branch = _through_app(repo_url)
     if snap.status != "ok":
         return snap
+    try:
+        _read_rest(snap, branch)
+    except Exception:  # the caller never gets the token to revoke
+        github_app.revoke(snap.token)
+        raise
+    return snap
+
+
+def _read_rest(snap, branch):
     base = _base(snap.full_name)
     snap.status = _read_history(snap, base, branch)
     if snap.status != "ok":
-        return snap
+        return
     snap.status = _read_tree(snap, base)
     if snap.status == "ok":
         snap.files, snap.cut = _read_files(base, snap.commit, snap.tree, snap.token)
-    return snap
 
 
 def _through_app(repo_url):
     """A repo GitHub hides from us, read through the haggle GitHub App when they installed it on just the repos they
-    chose. "missing" when it isn't installed there; "app_all" when it was given all their repos."""
+    chose. "missing" when it isn't installed there; "app_all" when it was given all their repos; "unavailable" when
+    GitHub didn't say."""
     name = repo_name(repo_url)
     found = github_app.installation(name)
     if found is None:
+        return Snapshot("unavailable"), ""
+    if not found:
         return Snapshot("missing"), ""
     if not found.selected:
         return Snapshot("app_all"), ""
