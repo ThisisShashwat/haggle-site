@@ -353,6 +353,13 @@ class Export(Week):
         self.assertEqual([dict(zip(HEADER, r))["Optional - Override Hours Spent"] for r in table[1:]], ["5.00", "2.50"])
         self.assertEqual(table[2][1], f"{haggle.SITE_URL}/ships/{self.second.pk}/")
 
+    def test_a_repo_still_private_is_left_out_until_it_is_made_public(self):
+        Ship.objects.filter(pk=self.last.pk).update(private=True)  # its latest ship read it through the haggle app
+        self.approve(hours={"7": "5", "8": "2.5"})
+        self.assertEqual([r[0] for r in self.table()[1:]], ["https://github.com/ada/second"])
+        Ship.objects.filter(repo_id=7).update(private=False)  # what make_repos_public does once GitHub says it's public
+        self.assertEqual([r[0] for r in self.table()[1:]], ["https://github.com/ada/model", "https://github.com/ada/second"])
+
     def test_only_approved_reviews_of_that_week_count(self):
         self.approve(status="changes")
         self.assertEqual(len(self.table()), 1)  # the header only

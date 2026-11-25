@@ -27,12 +27,14 @@ COLUMNS = (
 
 def rows(competition):
     """A dict by column name for every approved project of the week with hours above 0 that counts (at least
-    haggle.PROJECT_MIN_HOURS across its ships), oldest decision first."""
+    haggle.PROJECT_MIN_HOURS across its ships), oldest decision first. A repo still private is left out: Unified
+    needs public code, so run make_repos_public first (docs/22-private-repos.md)."""
     approved = WeekReview.objects.filter(competition=competition.slug, status=WeekReview.APPROVED)
     for review in approved.select_related("rsvp").order_by("reviewed_at", "pk").iterator():
         mine = {project.key: project for project in projects.for_person(review.rsvp, competition)}
         for key, hours in review.project_hours.items():
-            if key in mine and mine[key].counts and Decimal(hours) > 0:  # under 2 h a project doesn't count
+            # under 2 h a project doesn't count
+            if key in mine and mine[key].counts and not mine[key].private and Decimal(hours) > 0:
                 yield row(review, competition, mine[key], Decimal(hours))
 
 

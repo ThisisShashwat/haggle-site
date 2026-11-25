@@ -57,6 +57,12 @@ class Project:
     def alerts(self):
         return sum(len(issues.alerts(row.ship.findings)) for row in self.rows)
 
+    @property
+    def private(self):
+        """Still private when last seen: staff can't open it on GitHub, and it can't go to Unified until
+        make_repos_public has made it public (docs/22-private-repos.md)."""
+        return self.rows[-1].ship.private
+
 
 @dataclass
 class Person:
