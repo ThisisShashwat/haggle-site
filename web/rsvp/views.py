@@ -1,7 +1,7 @@
 from datetime import timedelta
 from functools import wraps
 
-from competitions import invites
+from competitions import github_app, invites
 from config import haggle
 from django.contrib import messages
 from django.contrib.auth import login, logout
@@ -137,7 +137,8 @@ def pick_name(request):
 
 
 def settings_page(request):
-    """A signed-in person's settings: their leaderboard name, Hackatime, Slack and their invite link."""
+    """A signed-in person's settings: their leaderboard name, Hackatime, Slack, the haggle GitHub app (when it's set up)
+    and their invite link."""
     me = identity.signed_in(request)
     if me is None:
         return _sign_in_first(request)
@@ -150,7 +151,8 @@ def settings_page(request):
         "nav": "settings", "form": form, "person": me, "slack_way": slack.way_in(me),
         "invite_link": request.build_absolute_uri(reverse("invite", args=[me.ensure_invite_code()])),
         "invites": {"joined": joined, "counted": counted, "coins": coins, "per_coin": haggle.INVITES_PER_COIN,
-                    "min_hours": haggle.INVITE_MIN_HOURS}})
+                    "min_hours": haggle.INVITE_MIN_HOURS},
+        "github_app_url": github_app.install_url()})
 
 
 def invite(request, code):

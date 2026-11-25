@@ -237,6 +237,14 @@ class PreFlight(Pressing):
         self.assertContains(self.client.get(f"/ships/{ship.pk}/"), "install the haggle app on it first")
         self.assertNotContains(self.client.get(URL), "github.com/apps/")  # no app set up: no link
 
+    def test_settings_has_the_app_card_only_once_the_app_is_set_up(self):
+        self.assertNotContains(self.client.get("/settings/"), "haggle GitHub app")
+        with app():
+            page = self.client.get("/settings/")
+        self.assertContains(page, "haggle GitHub app")
+        self.assertContains(page, 'href="https://github.com/apps/haggle-test/installations/new"')  # Install
+        self.assertContains(page, 'href="https://github.com/settings/installations"')  # Change repos
+
     def test_an_app_on_all_their_repos_is_a_blocker(self):
         testing.offline(self, snap=testing.snapshot(status="app_all", commit="", tree=[], files={}))
         self.assertEqual(self.codes(self.ship()), ["repo_app_all"])
