@@ -32,13 +32,7 @@
           <span class="input mt-2 w-full {% if form.repo_url.errors %}input-error{% endif %}">{% icon "github" "size-5 opacity-50" %}<input type="url" name="repo_url" value="{{ form.repo_url.value|default:'' }}" placeholder="https://github.com/you/hour-detective" required></span>
           {% for e in form.repo_url.errors %}<span class="mt-1 block text-sm text-error">{{ e }}</span>{% endfor %}
           <span class="mt-1 block text-sm text-base-content/60">Public, with a <code>predict.py</code> at the top, and a commit at least every 60 minutes of coding.</span>
-          {% if github_app_url %}
-          <span class="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-box bg-base-200 px-3 py-2 text-sm">
-            {% icon "private" "size-5 text-base-content/60" %}
-            <span>Want to ship a private repo? <a href="{{ github_app_url }}" class="link link-hover text-primary" target="_blank" rel="noopener">Add the haggle app</a></span>
-            <span class="text-base-content/60">It makes the repo public when the week closes.</span>
-          </span>
-          {% endif %}
+          {% if github_app_url %}<span class="mt-1 block text-sm text-base-content/60">Want to ship a private repo? <a href="{{ github_app_url }}" class="link link-hover text-base-content" target="_blank" rel="noopener">Add the haggle app</a>. It goes public when the week closes.</span>{% endif %}
         </label>
       </div>
       <div data-field>
