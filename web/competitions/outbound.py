@@ -1,5 +1,6 @@
-"""The only way the hours checks reach another site: a GET or HEAD to a short list of known hosts. A short timeout,
-no redirects, no retries. The URL is always built by our code from parts we parsed, never from a participant's link."""
+"""The only way the checks reach another site: a request to a short list of known hosts (GET or HEAD, plus the
+GitHub App's token and visibility calls). A short timeout, no redirects, no retries. The URL is always built by our
+code from parts we parsed, never from a participant's link."""
 
 from urllib.parse import urlsplit
 

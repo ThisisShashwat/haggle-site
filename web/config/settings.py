@@ -1,9 +1,14 @@
+import base64
+import binascii
 import os
 import sys
 from pathlib import Path
 
 import dj_database_url
 from cryptography.fernet import Fernet
+from cryptography.exceptions import UnsupportedAlgorithm
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
 from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
@@ -202,12 +207,38 @@ SHIP_ONLY = {a.strip().lower() if "@" in a else a.strip() for a in os.environ.ge
 # GitHub allows 60 calls an hour for the whole server, and one pre-flight makes about 9.
 GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN", "")
 
+
+# The haggle GitHub App (competitions/github_app.py, docs/22-private-repos.md): reads a private repo during the week and
+# makes it public after the close. GITHUB_APP_KEY is the app's private key, as the .pem text or its base64 on one line.
+# Only in the site's environment: never the runner's, never in the repo, a file or a log. Every token made from it is
+# narrowed to one repo. Unset: private repos can't be shipped, exactly as before.
+def _private_key(name):
+    """The private key in an environment variable as a key object, or None. A bad value stops the server instead of
+    quietly turning private repos off. The error never quotes the value."""
+    raw = os.environ.get(name, "").strip()
+    if not raw:
+        return None
+    try:
+        pem = raw.encode() if raw.startswith("-----BEGIN") else base64.b64decode(raw, validate=True)
+        key = serialization.load_pem_private_key(pem, password=None)
+    except (ValueError, TypeError, binascii.Error, UnsupportedAlgorithm):
+        key = None
+    if not isinstance(key, rsa.RSAPrivateKey):  # GitHub's app keys are RSA
+        raise ImproperlyConfigured(f"{name} isn't an RSA private key in PEM or the base64 of one.")
+    return key
+
+
+GITHUB_APP_ID = os.environ.get("GITHUB_APP_ID", "")
+GITHUB_APP_SLUG = os.environ.get("GITHUB_APP_SLUG", "")  # the app's name in its github.com/apps/<slug> link
+GITHUB_APP_KEY = _private_key("GITHUB_APP_KEY")  # Django's error pages hide settings named *KEY*
+
 # The AI check on ships (docs/19-ship-checks.md): Hack Club AI, then the fallbacks in config/haggle.py AI_FALLBACKS,
 # each only if its key is set. No key at all: the AI check is off and ships go on without it.
 AI_API_KEY = os.environ.get("AI_API_KEY", "")
 AI_FALLBACK_KEYS = {name: os.environ.get(f"{name.upper()}_API_KEY", "") for name in ("horizon", "kavyansh", "devansh")}
 if "test" in sys.argv:  # no test holds a real key (a .env may): the ones that need a key set their own and mock requests
     AI_API_KEY, AI_FALLBACK_KEYS = "", {}
+    GITHUB_APP_ID, GITHUB_APP_SLUG, GITHUB_APP_KEY = "", "", None
 
 # This server's own address, for links in Slack messages. Canonical links always point at haggle.SITE_URL; a test
 # server sets its own here so its DMs and alerts link to itself, and its alerts say they come from a test server.
