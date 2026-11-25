@@ -242,8 +242,8 @@ class PreFlight(Pressing):
         with app():
             page = self.client.get("/settings/")
         self.assertContains(page, "haggle GitHub app")
-        self.assertContains(page, 'href="https://github.com/apps/haggle-test/installations/new"')  # Install
-        self.assertContains(page, 'href="https://github.com/settings/installations"')  # Change repos
+        self.assertContains(page, 'href="https://github.com/apps/haggle-test/installations/new"')  # installs, or edits the repos
+        self.assertContains(page, "Install or edit")
 
     def test_an_app_on_all_their_repos_is_a_blocker(self):
         testing.offline(self, snap=testing.snapshot(status="app_all", commit="", tree=[], files={}))

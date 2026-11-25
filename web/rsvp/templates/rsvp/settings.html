@@ -39,9 +39,8 @@
     <div class="flex flex-wrap items-center gap-3">
       {% icon "github" "size-6 text-primary" %}
       <span class="flex-1 font-bold">haggle GitHub app</span>
-      <a href="{{ github_app_url }}" target="_blank" rel="noopener" class="btn btn-sm" data-track="github-app-install-settings">Install {% icon "external" "size-4" %}</a>
-      {# GitHub's documented place to change an installed app's repos (Settings, Applications, Installed GitHub Apps, Configure). #}
-      <a href="https://github.com/settings/installations" target="_blank" rel="noopener" class="btn btn-sm" data-track="github-app-repos-settings">Change repos {% icon "external" "size-4" %}</a>
+      {# Seen on Nest 2026-11-26: on an account that has the app, this same link opens its Configure page (pick repos). #}
+      <a href="{{ github_app_url }}" target="_blank" rel="noopener" class="btn btn-sm" data-track="github-app-settings">Install or edit {% icon "external" "size-4" %}</a>
     </div>
     <p class="mt-3 text-base-content/70">For private repos. Each repo you give it goes public when the week closes.</p>
   </div>
