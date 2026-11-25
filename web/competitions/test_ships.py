@@ -385,6 +385,26 @@ class ShipFlow(TestCase):
         self.assertEqual((response["Content-Type"], response.content), ("image/png", PNG))
         self.assertEqual(response["Content-Security-Policy"], "default-src 'none'")
 
+    def test_repo_and_description_stay_with_the_owner_until_the_week_closes(self):
+        ship = make_ship(self.rsvp, status=Ship.SCORED, public_score=0.7, repo_url="https://github.com/ada/secret-sauce",
+                         description="Gradient boosting on commit gaps", changes="Added a lines-per-commit feature")
+        hidden = ("secret-sauce", "Gradient boosting", "lines-per-commit", f"/ships/{ship.pk}/screenshot/")
+        visitor = self.client.get(f"/ships/{ship.pk}/")
+        for text in hidden:
+            self.assertNotContains(visitor, text)
+        self.assertContains(visitor, "The repo and description show here after")
+        self.sign_in()
+        mine = self.client.get(f"/ships/{ship.pk}/")
+        for text in hidden:
+            self.assertContains(mine, text)
+        self.assertContains(mine, "Only you can see this until")
+        self.client.logout()
+        with mock.patch.object(haggle, "WEEK_1", week_over()):
+            closed = self.client.get(f"/ships/{ship.pk}/")
+        for text in hidden:
+            self.assertContains(closed, text)
+        self.assertNotContains(closed, "Only you can see this")
+
     # Boards ------------------------------------------------------------------------------------
 
     def test_board_shows_each_persons_best_ship_and_ties_go_earlier(self):

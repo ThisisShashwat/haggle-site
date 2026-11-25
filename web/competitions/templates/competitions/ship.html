@@ -164,9 +164,12 @@
 </div>
 {% endif %}
 
+{# The repo, description and screenshot stay with their owner until the week closes, so nobody copies an approach mid-week. #}
+{% if owner or final %}
 <section class="mt-12 grid max-w-5xl gap-8 md:grid-cols-[1fr_360px]">
   <div class="min-w-0">
     <h2 class="text-xl font-bold">About this ship</h2>
+    {% if not final %}<p class="mt-1 text-sm text-base-content/50">Only you can see this until {{ competition.closes_at|date:"M j" }}.</p>{% endif %}
     <p class="mt-3 whitespace-pre-line wrap-anywhere text-base-content/80">{{ ship.description }}</p>
     {% if ship.changes %}
     <h3 class="mt-5 font-bold">Since the last ship</h3>
@@ -182,4 +185,7 @@
     <img src="{% url 'ship_screenshot' ship.pk %}" alt="Screenshot of this ship" class="w-full" loading="lazy">
   </a>
 </section>
+{% else %}
+<p class="mt-12 text-sm text-base-content/50">The repo and description show here after {{ competition.closes_at|date:"M j" }}.</p>
+{% endif %}
 {% endblock %}
